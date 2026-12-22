@@ -19,7 +19,7 @@ const KEYS := {
 	move_f = [KEY_W, KEY_UP], move_b = [KEY_S, KEY_DOWN], move_l = [KEY_A, KEY_LEFT], move_r = [KEY_D, KEY_RIGHT],
 	jump = [KEY_SPACE], descend = [KEY_CTRL], dash = [KEY_SHIFT], atk = [], guard = [], lock = [KEY_F], interact = [KEY_F],
 	q = [KEY_Q], e = [KEY_E], r = [KEY_R], c = [KEY_C], t = [KEY_T], b = [KEY_B],
-	pill1 = [KEY_1], pill2 = [KEY_2], pill3 = [KEY_3], pill4 = [KEY_4], heavy = [KEY_Z], burst = [KEY_X], refine = [KEY_V], pressure = [KEY_G], pause = [KEY_ESCAPE], sheet = [KEY_TAB], inv = [KEY_I],
+	pill1 = [KEY_1], pill2 = [KEY_2], pill3 = [KEY_3], pill4 = [KEY_4], heavy = [KEY_Z], burst = [KEY_X], refine = [KEY_V], pressure = [KEY_G], pause = [KEY_ESCAPE], sheet = [KEY_TAB], inv = [KEY_I], sheathe = [KEY_Y], map = [KEY_M],
 	look_l = [], look_r = [], look_u = [], look_d = [],
 }
 const PAD := {
@@ -191,6 +191,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		elif mode == "pause": pause(false)
 		elif mode == "dialog": hud.close_dialog()
 		get_viewport().set_input_as_handled(); return
+	if ev.is_action_pressed("map") and hud.screen == "map":
+		hud.toggle_map(); get_viewport().set_input_as_handled(); return
 	if ev.is_action_pressed("inv") and (mode == "play" or hud.screen in ["inv", "sheet"]):
 		hud.toggle_inv(); get_viewport().set_input_as_handled(); return
 	if mode != "play": return
@@ -204,7 +206,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev.is_echo(): return
 	if ev.is_action_pressed("interact") and player.interact_target:
 		player.press("interact"); return
-	for a in ["atk", "jump", "dash", "lock", "q", "e", "r", "c", "t", "b", "pill1", "pill2", "pill3", "pill4", "heavy", "burst", "refine", "pressure"]:
+	if ev.is_action_pressed("map"): hud.toggle_map(); get_viewport().set_input_as_handled(); return
+	for a in ["atk", "jump", "dash", "lock", "q", "e", "r", "c", "t", "b", "pill1", "pill2", "pill3", "pill4", "heavy", "burst", "refine", "pressure", "sheathe"]:
 		if ev.is_action_pressed(a): player.press(a); return
 	if ev.is_action_pressed("sheet"): hud.toggle_sheet()
 

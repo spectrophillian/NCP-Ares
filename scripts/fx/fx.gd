@@ -189,3 +189,86 @@ static func palm_mesh(col: Color, s: float) -> MeshInstance3D:
 	m.albedo_color = Color(col.r, col.g, col.b, 0.55); m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = 3.0; m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mi.material_override = m; mi.scale = Vector3.ONE * s; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
+
+## Breakthrough: grows grander with the realm. tier = realm index (0..11), big = a new major realm.
+## Low realms get a ring and a burst; then a pillar of light, repeated shockwaves, a vast turning
+## trigram seal, a spiral of sparks, lightning around you, and at the top a sky-wide seal and petals.
+static func ascend(at: Vector3, col: Color, tier: int, big: bool) -> void:
+	if not I: return
+	var t := float(tier) * (1.0 if big else 0.45)
+	var hot := col.lerp(Color.WHITE, 0.35)
+	ring(at, col, 6.0 + t * 1.6, 0.7 + t * 0.05)
+	burst(at + Vector3(0, 1.2, 0), hot, int(40 + t * 14), 7.0 + t * 0.8, 0.2, 0.9, -2.0)
+	kick(0.25 + t * 0.05, 0.04 if big else 0.0)
+	# pillar of light
+	if t >= 0.9:
+		var h := 14.0 + t * 7.0; var r := 0.7 + t * 0.22
+		var mi := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = r * 0.6; cm.bottom_radius = r; cm.height = h; cm.cap_top = false; cm.cap_bottom = false; cm.radial_segments = 10
+		mi.mesh = cm
+		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.albedo_color = Color(hot * 1.15, 1.0); m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = at + Vector3(0, h * 0.5, 0)
+		var life := 1.4 + t * 0.12
+		I._track(mi, life, func(n: MeshInstance3D, k: float):
+			var w := (1.0 - k) * (0.4 + 0.6 * smoothstep(0.0, 0.08, k))
+			n.scale = Vector3(w + 0.1, smoothstep(0.0, 0.12, k), w + 0.1)
+			(n.material_override as StandardMaterial3D).albedo_color.a = (1.0 - k) * 0.55)
+		var l := OmniLight3D.new(); l.light_color = hot; l.omni_range = 18.0 + t * 3.0; l.position = at + Vector3(0, 3, 0)
+		I._track(l, life, func(n: OmniLight3D, k: float): n.light_energy = (2.5 + t * 0.35) * (1.0 - k))
+	# shockwaves, one after another
+	var waves := int(t / 2.0)
+	for i in waves:
+		I.get_tree().create_timer(0.18 * (i + 1)).timeout.connect(func(): ring(at, col.lerp(Color.WHITE, 0.2 * i), 8.0 + t * 2.0 + i * 3.0, 0.6, 5.0))
+	# a vast turning seal on the ground
+	if t >= 2.5:
+		var kinds := ["bagua"]
+		if t >= 5.0: kinds.append("runes")
+		if t >= 7.0: kinds.append("star12")
+		for i in kinds.size():
+			var R := 3.2 + t * 0.4 + i * 1.8
+			var d := Taiji.disc(kinds[i], R, col, 0.7, 1.1)
+			d.position = at + Vector3(0, 0.06 + i * 0.01, 0)
+			var sp := (1.5 if i % 2 == 0 else -1.1) * (1.0 + t * 0.05)
+			I._track(d, 2.4 + t * 0.1, func(n: MeshInstance3D, k: float):
+				n.rotation.y = sp * k * 4.0
+				n.scale = Vector3.ONE * maxf(0.01, 1.0 - pow(1.0 - minf(k * 3.0, 1.0), 3.0))
+				(n.material_override as StandardMaterial3D).albedo_color.a = 0.7 * (1.0 - smoothstep(0.55, 1.0, k)))
+		var tj := Taiji.disc("taiji", 1.6 + t * 0.25, col, 1.0)
+		tj.position = at + Vector3(0, 0.08, 0)
+		I._track(tj, 2.4, func(n: MeshInstance3D, k: float):
+			n.rotation.y = -k * 9.0
+			n.scale = Vector3.ONE * maxf(0.01, sin(minf(k * 1.6, 1.0) * PI * 0.5))
+			(n.material_override as StandardMaterial3D).albedo_color.a = 1.0 - smoothstep(0.6, 1.0, k))
+	# a rising spiral of sparks
+	if t >= 4.5:
+		var n := int(18 + t * 3)
+		for i in n:
+			var k := float(i) / n
+			I.get_tree().create_timer(k * 1.2).timeout.connect(func():
+				var a := k * TAU * 3.0; var r := 1.2 + k * 1.5
+				burst(at + Vector3(cos(a) * r, 0.4 + k * (6.0 + t), sin(a) * r), hot, 6, 2.5, 0.16, 0.6, 0.0))
+	# heaven answers: lightning falls around you (harmless)
+	if t >= 6.5:
+		for i in int(2 + (t - 6.5)):
+			I.get_tree().create_timer(0.3 + i * 0.22).timeout.connect(func():
+				var a := randf() * TAU; var r := randf_range(6.0, 10.0 + t)
+				var x := at.x + cos(a) * r; var z := at.z + sin(a) * r
+				bolt(Vector3(x, Terrain.h(x, z), z), hot.lerp(Color("dff1ff"), 0.5)))
+	# the highest realms: a seal across the sky and drifting petals
+	if t >= 9.0:
+		var sky := Taiji.disc("star12", 30.0 + t * 2.0, col, 0.7, 1.0)
+		sky.position = at + Vector3(0, 40.0, 0)
+		I._track(sky, 4.0, func(n: MeshInstance3D, k: float):
+			n.rotation.y = k * 2.0
+			n.scale = Vector3.ONE * maxf(0.01, smoothstep(0.0, 0.25, k))
+			(n.material_override as StandardMaterial3D).albedo_color.a = 0.35 * (1.0 - smoothstep(0.6, 1.0, k)))
+		var sky2 := Taiji.disc("taiji", 12.0 + t, col, 0.8)
+		sky2.position = at + Vector3(0, 40.2, 0)
+		I._track(sky2, 4.0, func(n: MeshInstance3D, k: float):
+			n.rotation.y = -k * 4.0
+			n.scale = Vector3.ONE * maxf(0.01, smoothstep(0.05, 0.3, k))
+			(n.material_override as StandardMaterial3D).albedo_color.a = 0.45 * (1.0 - smoothstep(0.6, 1.0, k)))
+		for i in 6:
+			I.get_tree().create_timer(0.4 * i).timeout.connect(func(): burst(at + Vector3(randf_range(-6, 6), 12.0, randf_range(-6, 6)), Color("ffc8d8"), 24, 3.0, 0.14, 3.0, 1.2, 0.0))
+		kick(0.9, 0.12)

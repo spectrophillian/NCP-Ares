@@ -113,6 +113,7 @@ func on_foe_killed(e: Foe) -> void:
 	if lock_is(e): player().lock = null
 	if e.type == "boss": win(); return
 	G.on_kill(e.type)
+	G.add_mast(G.WEAPONS[G.cur_weapon()].mast, 3.0)
 	# essence: a share of a stage at the foe's own rank, so weaker foes give less and less
 	var xp: float = G.qi_need(e.lv) * e.stats.xp / 100.0 * (1.4 if G.path == "beast" else 1.0)
 	for i in 5: _orb(e.chest(), xp / 5.0, false)
@@ -194,12 +195,15 @@ func hurt_foe(e: Foe, mul: float, knock: float, from: Vector3, heavy: bool) -> v
 	Fx.kick(0.28 if heavy else 0.1, 0.085 if heavy else 0.045)
 	var p := player(); p.qi = minf(p.max_qi(), p.qi + 2.0)
 
-func melee(p: Player, reach: float, mul: float, knock: float, heavy: bool, cone: float) -> void:
+## Returns how many foes were hit (masteries grow with hits).
+func melee(p: Player, reach: float, mul: float, knock: float, heavy: bool, cone: float) -> int:
+	var n := 0
 	for e in foes:
 		if not is_instance_valid(e) or not e.alive(): continue
 		var d := p.flat_dist(e)
 		if d < reach + (0.7 if e.size > 1.0 else 0.0) and absf(e.global_position.y - p.global_position.y) < 2.2 and (p.fwd().dot(p.dir_to(e)) > cone or d < 1.0):
-			hurt_foe(e, mul, knock, p.global_position, heavy)
+			hurt_foe(e, mul, knock, p.global_position, heavy); n += 1
+	return n
 
 func slam(p: Player, radius: float, mul: float, big: bool) -> void:
 	Fx.kick(0.6 if big else 0.3, 0.06)
@@ -376,9 +380,9 @@ func level_up() -> void:
 	var r: Dictionary = G.realm_data()
 	var big := G.lvl % G.MINORS == 0
 	Sfx.play("gong", 0.0, 1.0, 0.0)
-	Fx.ring(p.global_position, r.aura, 15.0 if big else 8.0, 1.0 if big else 0.7)
-	Fx.burst(p.chest(), r.aura, 110 if big else 50, 13.0 if big else 8.0, 0.24, 1.0, -2.0)
-	Fx.kick(0.5 if big else 0.2)
+	if big and G.realm() >= 3: Sfx.play("thunder", -6.0, 0.8, 0.0)
+	Fx.ascend(p.global_position, r.aura, G.realm(), big)
+	G.add_mast("qi", 30.0 if big else 6.0)
 	for e in foes:
 		if is_instance_valid(e) and e.alive() and p.flat_dist(e) < (12.0 if big else 6.0): hurt_foe(e, 0.6, 14.0, p.global_position, true)
 	if big:
@@ -397,9 +401,8 @@ func body_up() -> void:
 	var big := G.blvl % G.MINORS == 0
 	var col := Color("ffb070")
 	Sfx.play("gong", -2.0, 0.8, 0.0); Sfx.play("hit_heavy", -4.0)
-	Fx.ring(p.global_position, col, 12.0 if big else 6.0, 0.8)
-	Fx.burst(p.chest(), col, 90 if big else 40, 10.0 if big else 6.0, 0.2, 0.8, -2.0)
-	Fx.kick(0.4 if big else 0.18)
+	Fx.ascend(p.global_position, col, G.brealm(), big)
+	G.add_mast("body", 30.0 if big else 6.0)
 	if big: Main.I.hud.banner(G.BODY[G.brealm()].n, "Your body is remade. Health and strength surge.", 4.0)
 	else: Main.I.hud.banner("Body Tempered", G.body_name(), 2.4)
 	G.changed.emit(); G.save()

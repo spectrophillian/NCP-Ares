@@ -30,7 +30,7 @@ var bug_was_paused := false
 var _bug := {}                     # what to restore on close
 const BUG_CATS := ["Visual", "Gameplay", "Movement / physics", "Combat", "UI", "Audio", "Performance", "Other"]
 
-var settings := {sens = 1.0, invert = false, volume = 0.8, calm = false, fullscreen = true}
+var settings := {sens = 1.0, invert = false, volume = 0.8, calm = false, fullscreen = true, fps = false}
 var paint: Control
 var ui: Control
 var loading: Control
@@ -403,6 +403,7 @@ func show_settings(back: Callable) -> void:
 	_toggle(v, "Invert vertical look", "invert", back)
 	_toggle(v, "Reduce screen shake", "calm", back)
 	_toggle(v, "Fullscreen", "fullscreen", back)
+	_toggle(v, "Show FPS", "fps", back)
 	var sp := Control.new(); sp.custom_minimum_size.y = 20; v.add_child(sp)
 	_btn(v, "BACK", func(): Main.I.save_settings(); back.call())
 	_focus_first(v)
@@ -442,6 +443,13 @@ func toggle_guide(topic := "") -> void:
 	_clear(); screen = "guide"
 	ui.add_child(Guide.new(self, topic))
 
+func toggle_map() -> void:
+	if screen == "map": close_dialog(); return
+	if screen != "game" or Main.I.mode != "play": return
+	Main.I.dialog(true)
+	_clear(); screen = "map"
+	ui.add_child(MapView.new(self))
+
 func toggle_inv() -> void:
 	if screen == "inv": close_dialog(); return
 	if screen != "game" and screen != "sheet": return
@@ -461,7 +469,7 @@ func _show_sheet(tab: String) -> void:
 	var v := _center_panel(1080)
 	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 6); v.add_child(hb)
 	var act: Button
-	for tb in [["status", "Cultivation"], ["techs", "Techniques"], ["inv", "Inventory (I)"], ["guide", "Guide (H)"]]:
+	for tb in [["status", "Cultivation"], ["mast", "Masteries"], ["techs", "Techniques"], ["inv", "Inventory (I)"], ["guide", "Guide (H)"]]:
 		var b := _btn(hb, ("▸ " if tb[0] == tab else "  ") + tb[1], func():
 			if tb[0] == "inv": toggle_inv()
 			elif tb[0] == "guide": toggle_guide()
@@ -473,6 +481,7 @@ func _show_sheet(tab: String) -> void:
 		"gear": _sheet_gear(v)
 		"herbs": _sheet_herbs(v)
 		"techs": _sheet_techs(v)
+		"mast": _sheet_mast(v)
 	_btn(v, "Close", close_dialog)
 	act.grab_focus.call_deferred()
 
@@ -532,6 +541,30 @@ func _sheet_herbs(v: Control) -> void:
 			else: Sfx.play("orb0", -4.0, 0.8)
 			_show_sheet("herbs"))
 	if G.elixirs.is_empty(): v.add_child(_label("No elixirs. Alchemist Lu will let you use her cauldron.", sans, 17, DIM))
+
+func _sheet_mast(v: Control) -> void:
+	v.add_child(_label("Arms  ·  in hand: %s%s" % [G.weapon_name(), "  (sheathed, Y to draw)" if G.sheathed else "  (Y to sheathe and fight bare-handed)"], serif, 26, GOLD))
+	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 8); v.add_child(hb)
+	for w in ["jian", "dao"]:
+		var wd: Dictionary = G.WEAPONS[w]
+		var owned := G.weapons.has(w)
+		var lbl := "%s %s  ·  ×%.2f dmg, ×%.2f speed%s" % [wd.g, wd.n, wd.dmg, wd.speed, "  ·  equipped" if G.weapon == w else ("" if owned else "  ·  Forge-master Bo sells one")]
+		var b := _btn(hb, lbl, func():
+			G.weapon = w; Main.I.player.dress(); G.changed.emit(); G.save(); Sfx.play("clank", -6.0)
+			_show_sheet("mast"), owned and G.weapon != w)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(_label("Masteries  ·  rise with use; every level adds to what it governs (max 100)", serif, 24, GOLD))
+	for k in G.MASTERIES:
+		var md: Dictionary = G.MASTERIES[k]
+		var l := G.mast_lvl(k)
+		var x := float(G.mast.get(k, 0.0))
+		var lo := G.mast_xp(l); var hi := G.mast_xp(l + 1)
+		var frac := 1.0 if l >= G.MAST_MAX else clampf((x - lo) / (hi - lo), 0.0, 1.0)
+		var bar := ""
+		for i in 20: bar += "■" if i < int(frac * 20.0) else "□"
+		var head := "%s %s  ·  %d %s  ·  +%d%% %s" % [md.g, md.n, l, G.mast_rank(k), roundi(md.per * l * 100.0), md.d]
+		v.add_child(_label(head, sans, 20, PAPER if l > 0 else DIM))
+		v.add_child(_label("      %s  %s    %s" % [bar, "max" if l >= G.MAST_MAX else "%s / %s" % [G.fmt(x - lo), G.fmt(hi - lo)], md.how], sans, 16, JADE if l > 0 else DIM))
 
 func _sheet_techs(v: Control) -> void:
 	v.add_child(_label("Techniques  ·  manuals are carried by certain foes and hidden in chests", serif, 26, GOLD))
@@ -800,7 +833,7 @@ func _concoct_page(id: String, who: String, note := "") -> void:
 func _do_concoct(id: String, who: String, rid: String, best: bool) -> void:
 	var res := G.concoct(rid, best)
 	Sfx.play("cast", -4.0, 0.6); Sfx.play("gong", -16.0, 1.4, 0.0)
-	var msg := "The lid rattles, then smoke. A Failed Pill. It still holds a little qi." if not res.ok else "The cauldron sings. A %s-grade %s!" % [G.GRADES[res.grade], G.RECIPES[rid].n]
+	var msg := "The lid rattles, then smoke. A Failed Pill. It still holds a little qi." if not res.ok else ("The cauldron sings. A %s-grade %s!" % [G.GRADES[res.grade], G.RECIPES[rid].n]) + ("  Your mastery coaxed it a grade higher." if res.get("lucky", false) else "")
 	_concoct_page(id, who, msg)
 
 func _smith_page(id: String, who: String, note := "") -> void:
@@ -814,6 +847,11 @@ func _smith_page(id: String, who: String, note := "") -> void:
 			_smith_page(id, who, "Strap these on and feel the ground pull at you."), G.stones >= cost and ok)
 	else:
 		_btn(v, "钧 Mountain Weights    you carry the heaviest I have", func(): pass, false)
+	if not G.weapons.has("dao"):
+		var dp := int(G.WEAPONS.dao.price * G.stone_scale())
+		_btn(v, "刀 Dao saber    %s stones    heavier, wider cuts (blade mastery)" % G.fmt(dp), func():
+			G.stones -= dp; G.weapons.dao = true; G.save(); Sfx.play("coin", -4.0); Sfx.play("clank", -6.0)
+			_smith_page(id, who, "A dao wants a firm wrist. Swap blades in your cultivation record (Tab, Masteries)."), G.stones >= dp)
 	for slot in ["sword", "robe"]:
 		for tier in 2:
 			if int(G.gear[slot]) >= tier: continue
@@ -963,6 +1001,9 @@ func _paint(c: Control) -> void:
 			_paint_boss(c, S, m)
 			_paint_hints(c, S, m)
 	if screen in ["game", "title", "pause", "win"]: _paint_banner(c, S)
+	if settings.fps and screen != "loading":
+		var fps := Engine.get_frames_per_second()
+		_txt(c, sans_b, Vector2(22, 34), "%d FPS" % fps, 20, JADE if fps >= 55 else (GOLD if fps >= 30 else Color("ff7060")), HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
 	if screen == "game": _paint_toasts(c, S)
 
 func _logo(c: Control, S: Vector2, y: float, a := 1.0) -> void:

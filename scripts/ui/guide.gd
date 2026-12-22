@@ -9,7 +9,12 @@ const PAGES := [
 		"2.  Meditate (C) in a spirit array to gather qi. When the qi bar is full, break through (B).",
 		"3.  Train your body (T) in the training yard by the gate. Fighting also trains it.",
 		"4.  Buy pills from Alchemist Lu, open chests (F) and gather glowing herbs (F) in the wild.",
-		"Press I for your inventory, Tab for your cultivation record, H for this guide and F8 to report a bug."]],
+		"Press I for your inventory, Tab for your cultivation record, M for the map, H for this guide and F8 to report a bug."]],
+	["map", "The map", [
+		"Press M for the map of the valley. It marks the sect, landmarks and the people you can speak to.",
+		"气 marks qi pools to meditate in and 练 marks training grounds; faded ones need a higher realm. Hover a mark to read it.",
+		"Press 1 to show herb patches and 2 to show foes (red ones are awake). The gold circle is your current goal.",
+		"Mouse wheel or + / − zooms, drag or the arrow keys pan, C centres on you."]],
 	["qi", "Qi and realms", [
 		"Your Qi realm sets your strike and unlocks arts. There are 12 realms of 9 stages, from Mortal to Golden Immortal.",
 		"Meditate (C) to gather qi. Spirit arrays multiply it: the Sect Spirit Array ×2, the Pine Glade ×4, the Ley Font ×10, the Summit ×25 and the Cloud Sea Terrace ×80. The stronger arrays need a higher realm.",
@@ -34,7 +39,14 @@ const PAGES := [
 		"Shift dodges; hold it to sprint. F (or middle mouse) locks on.",
 		"Arts cost qi: Qi Palm (Q), Mountain Fall (E, from Qi Condensation) and Flying Swords (R, from Foundation).",
 		"Foes match your Qi level plus their zone's offset. Their label shows their Qi and Body realm: red means above you.",
-		"Elites (Iron Tiger Wu, the Renegade Sect Master, the Wardens) carry a big health bar and drop gear and manuals."]],
+		"Elites (Iron Tiger Wu, the Renegade Sect Master, the Wardens) carry a big health bar and drop gear and manuals.",
+		"Y sheathes your blade on your back and you fight bare-handed: quicker blows, shorter reach, and your Body realm adds to them. Y again draws it.",
+		"Swimming: you cannot dodge in the water. Hold Shift to swim faster."]],
+	["mast", "Weapons and masteries", [
+		"Two blades: the Jian (balanced, quick) and the Dao (slower, wider cuts that bite deeper), sold by Forge-master Bo. Switch in Tab → Masteries.",
+		"Masteries rise with use, to level 100: Sword, Blade and Bare Hands from landing blows, Qi Gathering from meditating, Body Training from training, Alchemy from brewing.",
+		"Each level adds to what it governs: damage for weapons, qi gained, body points gained, and pill potency and success for alchemy.",
+		"Ranks: Adept 10, Expert 25, Master 50, Grandmaster 75, Perfected 100. From Master on, an alchemist's pill may come out a grade higher."]],
 	["techs", "Techniques", [
 		"Manuals for techniques drop from particular foes or sit in chests. Learnt ones show above your arts bar.",
 		"Qi Sense (Rogue Disciples) shows foe health and marks zones on the compass.",
@@ -55,7 +67,8 @@ const PAGES := [
 		"Herbs glow in patches in the wild. Stand by one and press F to gather it.",
 		"Each herb has a nature (Earth, Heaven, Yin, Yang) and an age. Older herbs are rarer and make better pills.",
 		"At Alchemist Lu's cauldron four herbs of the right natures make an elixir: faster breakthroughs, more qi, better training, more strike and health, or calm.",
-		"Only a few elixirs work at once; a stronger body holds more."]],
+		"Only a few elixirs work at once; a stronger body holds more.",
+		"Your Alchemy mastery raises the potency of every pill, and so its grade. See Weapons and masteries."]],
 	["sword", "Sword flight", [
 		"From Foundation, press jump three times to step onto your flying sword.",
 		"Hold Space to rise and Ctrl to sink; it holds its height when you let go. Double-tap W for full speed.",

@@ -23,6 +23,7 @@ A small wuxia / cultivation action game in Godot 4.8. Rise from Body Tempering t
 | Techniques: Iron Mountain Fist · Dantian Burst · Blood-Boiling Art · Qi Pressure | Z · X · V · G | |
 | Open a chest / gather a herb | F | Y |
 | Cultivation record · inventory · pause | Tab · I · Esc | Start |
+| Map (1 herbs, 2 foes) · sheathe / draw blade | M · Y | |
 | Guidebook · debug menu · bug report | H · F9 · F8 | |
 
 ## Loop

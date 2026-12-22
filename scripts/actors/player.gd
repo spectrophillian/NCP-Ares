@@ -7,7 +7,15 @@ const COMBO := [
 	{anim = "Sword_Regular_B", hit = 0.27, chain = 0.36, end = 0.53, mul = 1.15, reach = 2.6, kb = 4.0, rec = "Sword_Regular_B_Rec", tilt = 0.4, arc = 2.4},
 	{anim = "Sword_Regular_C", hit = 0.65, chain = 0.95, end = 1.15, mul = 2.0, reach = 3.2, kb = 11.0, rec = "", tilt = -0.1, arc = 4.4},
 ]
+# bare hands (blade sheathed): jab, cross, hook
+const COMBO_FIST := [
+	{anim = "Punch_Jab", hit = 0.2, chain = 0.3, end = 0.46, mul = 0.8, reach = 2.0, kb = 2.5, rec = "", tilt = 0.0, arc = 1.2},
+	{anim = "Punch_Cross", hit = 0.24, chain = 0.36, end = 0.56, mul = 1.0, reach = 2.1, kb = 3.5, rec = "", tilt = 0.0, arc = 1.2},
+	{anim = "Melee_Hook", hit = 0.22, chain = 0.34, end = 0.46, mul = 1.9, reach = 2.3, kb = 10.0, rec = "Melee_Hook_Rec", tilt = 0.0, arc = 1.6},
+]
 const ATK_SPEED := 1.25
+const SWIM_SPEED := 6.2
+const SWIM_SPRINT := 9.0
 
 var state := "sit"
 var t := 0.0
@@ -68,11 +76,12 @@ func _ready() -> void:
 func dress() -> void:
 	if rig: rig.queue_free(); remove_child(rig)
 	var r: Dictionary = G.realm_data()
-	var look := {mh = Outfits.hero_id(G.female, G.path), female = G.female, robe = r.robe, trim = r.trim, sword = true, hair = Color("17130f"), long_hair = G.realm() > 1,
+	var look := {mh = Outfits.hero_id(G.female, G.path), female = G.female, robe = r.robe, trim = r.trim, sword = G.weapon == "jian", saber = G.weapon == "dao", back_weapon = true, hair = Color("17130f"), long_hair = G.realm() > 1,
 		pants = (Color("cdc6b6") if G.female else Color("3e3b36")) if G.realm() < 2 else Color("d9dcd4"), skirt = (r.robe as Color).lerp(Color("efe9da"), 0.75), crown = G.realm() > 2 and G.path in ["", "righteous"]}
 	look.merge(Outfits.PATH_LOOK.get(G.path, {}), true)
 	look.merge(Outfits.SUB_LOOK.get(G.sub, {}), true)
 	make_rig(look)
+	rig.set_sheathed(G.sheathed)
 	lotus = LotusPose.new(); rig.skel.add_child(lotus)
 	rig.set_param("aura_col", r.aura)
 	rig.set_param("aura", minf(0.7, 0.15 * G.realm()))
@@ -95,7 +104,7 @@ func _wish() -> Vector3:
 func free_to_act() -> bool:
 	match state:
 		"move", "sit", "train", "breach": return true
-		"atk": return t * ATK_SPEED > COMBO[atk].chain
+		"atk": return t * aspd() > combo_list()[atk].chain
 		"cast": return t > 0.32
 		"tech": return t > 0.6
 		"call": return t > 0.4
@@ -118,8 +127,13 @@ func _act() -> void:
 			else: Main.I.hud.open_npc(interact_target)
 		return
 	if a == "dash":
+		if swimming: buf = ""; return     # no rolling in the water
 		if (free_to_act() or state in ["atk", "cast", "hurt"]) and cd.dash <= 0.0:
 			_start_dash(); buf = ""
+		return
+	if a == "sheathe":
+		buf = ""
+		if not ride and state in ["move", "sit", "train", "gather"]: toggle_sheathe()
 		return
 	if not free_to_act(): return
 	if swimming and a != "jump": buf = ""; return
@@ -148,6 +162,19 @@ func _jump() -> void:
 	elif G.realm() > 1 and qi > 5.0 and state == "move":
 		ride = true; ride_y = global_position.y + 1.0
 		Sfx.play("cast", -6.0, 1.3); Fx.ring(global_position, Color("7fe0ff"), 2.2, 0.3)
+
+## Y: sheathe the blade on the back (and fight bare-handed) or draw it again.
+func toggle_sheathe() -> void:
+	G.sheathed = not G.sheathed
+	rig.set_sheathed(G.sheathed)
+	Sfx.play("clank", -8.0, 1.4 if G.sheathed else 1.1)
+	Fx.say(chest(2.2), "Blade sheathed · bare hands" if G.sheathed else "%s drawn" % G.WEAPONS[G.weapon].n, Color("f6eddb"), 18)
+	G.changed.emit()
+
+func combo_list() -> Array:
+	return COMBO_FIST if G.sheathed else COMBO
+func aspd() -> float:
+	return ATK_SPEED * G.strike_speed()
 
 func _toggle_sit() -> void:
 	if state == "sit": _stand(); return
@@ -299,10 +326,10 @@ func strike() -> void:
 	state = "atk"; t = 0.0; did = false
 	if e: yaw = atan2(dir_to(e).x, dir_to(e).z)
 	elif wish.length() > 0.1: yaw = atan2(wish.x, wish.z)
-	var c: Dictionary = COMBO[atk]
-	rush = clampf(flat_dist(e) - 1.4, 0.0, 3.4) / (c.hit / ATK_SPEED) if e else 0.0
-	rig.play(c.anim, 0.06, ATK_SPEED, true)
-	Sfx.play("swing", -6.0, 1.0 + atk * 0.08)
+	var c: Dictionary = combo_list()[atk]
+	rush = clampf(flat_dist(e) - 1.4, 0.0, 3.4) / (c.hit / aspd()) if e else 0.0
+	rig.play(c.anim, 0.06, aspd(), true)
+	Sfx.play("swing", -6.0 if not G.sheathed else -10.0, (1.0 + atk * 0.08) * (1.25 if G.sheathed else (0.85 if G.weapon == "dao" else 1.0)))
 
 # ───────────── damage ─────────────
 ## Returns false (ignored/parried), true (took the hit) or "reflect" (parried a projectile).
@@ -391,8 +418,22 @@ func _process(_dt: float) -> void:
 	if rig: rig.position = off
 	if board: board.position = _board_base + off
 
+var taiji: Taiji
+func _step_taiji(dt: float) -> void:
+	if taiji == null:
+		taiji = Taiji.new(); add_child(taiji)
+	var body := state == "train"
+	var active := state in ["sit", "breach", "train"] and not air
+	if active:
+		if body: taiji.build(G.brealm(), Color("ffb070"))
+		else: taiji.build(G.realm(), G.realm_data().aura)
+	var zm := 1.0
+	if active and Main.I and Main.I.world: zm = Main.I.world.training_at(global_position).mult if body else Main.I.world.meditation_mult(global_position)
+	taiji.step(dt, active, global_position, zm)
+
 func _physics_process(dt: float) -> void:
 	_prev_pos = global_position
+	_step_taiji(dt)
 	if Main.I == null or Main.I.mode != "play":
 		_idle_visual(dt); return
 	t += dt; inv -= dt; combo_t -= dt
@@ -421,7 +462,7 @@ func _physics_process(dt: float) -> void:
 	_step_cultivation(dt)
 	match state:
 		"move":
-			var sp := (24.0 if ride_fast else 13.0) if ride else (3.2 if swimming else (2.6 if block else (11.0 if sprint else 7.0)))
+			var sp := (24.0 if ride_fast else 13.0) if ride else ((SWIM_SPRINT if sprint else SWIM_SPEED) if swimming else (2.6 if block else (11.0 if sprint else 7.0)))
 			sp *= (0.5 if slow_t > 0.0 else 1.0) * (1.25 if G.refine_t > 0.0 else 1.0)
 			want = wish * sp
 			var near: Node3D = lock if lock else (Main.I.director.nearest_foe(global_position, 9.0) if block else null)
@@ -431,8 +472,8 @@ func _physics_process(dt: float) -> void:
 				qi -= 5.0 * dt; grip = 4.0
 				rig.play("Spell_Simple_Idle", 0.3)
 			elif swimming:
-				grip = 3.0
-				rig.play("Swim_Fwd" if wish.length() > 0.1 else "Swim_Idle", 0.3)
+				grip = 4.5
+				rig.play("Swim_Fwd" if wish.length() > 0.1 else "Swim_Idle", 0.3, (1.5 if sprint else 1.15) if wish.length() > 0.1 else 1.0)
 			elif air:
 				grip = 5.0
 				if rig.cur != "NinjaJump_Start" or rig.done(): rig.play("Jump", 0.2)
@@ -444,19 +485,23 @@ func _physics_process(dt: float) -> void:
 				rig.play("Sprint" if sprint else "Jog_Fwd", 0.18, clampf(want.length() / (9.0 if sprint else 5.6), 0.6, 1.5))
 			else:
 				var foes_near := Main.I.director.nearest_foe(global_position, 13.0, Vector3.ZERO, -1.0, true) != null
-				rig.play("Sword_Idle" if foes_near or lock else "Idle", 0.3)
+				rig.play("Sword_Idle" if (foes_near or lock) and not G.sheathed else "Idle", 0.3)
 				if rig.cur == "Sword_Idle" and rig.done(): rig.play("Sword_Idle", 0.2, 1.0, true)
 			qi = minf(Q, qi + 2.2 * dt)
 		"atk":
-			var c: Dictionary = COMBO[atk]
-			var at := t * ATK_SPEED
+			var c: Dictionary = combo_list()[atk]
+			var at := t * aspd()
+			var wp: Dictionary = G.WEAPONS[G.cur_weapon()]
 			grip = 40.0
 			if at < c.hit: want = fwd() * rush
 			if not did and at >= c.hit:
 				did = true
 				var col: Color = G.realm_data().aura
-				Fx.slash(chest(1.15), rig.global_basis, col, c.reach * 0.85, c.arc, c.tilt)
-				Main.I.director.melee(self, c.reach, c.mul, c.kb, atk == 2, -0.2 if atk == 2 else 0.25)
+				var reach: float = c.reach * (wp.reach if not G.sheathed else 1.0)
+				if G.sheathed: Fx.burst(chest(1.25) + fwd() * 1.1, col.lerp(Color.WHITE, 0.5), 8 + atk * 6, 4.0 + atk * 2.0, 0.09, 0.22, 0.0)
+				else: Fx.slash(chest(1.15), rig.global_basis, col, reach * 0.85, c.arc * (1.2 if G.weapon == "dao" else 1.0), c.tilt, 0.2, 0.28 * (1.4 if G.weapon == "dao" else 1.0))
+				var n: int = Main.I.director.melee(self, reach, c.mul * G.strike_mult(), c.kb, atk == 2, -0.2 if atk == 2 else 0.25)
+				if n > 0: G.add_mast(wp.mast, float(n) * (1.5 if atk == 2 else 1.0))
 			if at > c.end:
 				state = "move"; t = 0.0
 				if c.rec != "": rig.play(c.rec, 0.1, 1.3)
@@ -506,6 +551,7 @@ func _physics_process(dt: float) -> void:
 				G.ess -= x
 				G.cult = minf(G.need(), G.cult + x + G.qi_rate() * mult * dt)
 				G.ess = minf(G.ess, G.need() - G.cult)
+			if G.lvl < G.LAST: G.add_mast("qi", dt * (1.0 + 0.25 * log(mult) / log(2.0)))
 			if randf() < dt * (34.0 if mult > 1.0 else 16.0):
 				var a := randf() * TAU; var r := randf_range(1.6, 3.6)
 				Fx.motes(global_position + Vector3(sin(a) * r, randf_range(0.2, 2.2), cos(a) * r), G.realm_data().aura, 1, 0.12, 0.9, 0.3)
@@ -529,6 +575,8 @@ func _physics_process(dt: float) -> void:
 				if hp <= 0.0: die()
 			else:
 				G.add_body(G.body_rate() * z.mult * dt)
+				G.add_mast("body", dt * (1.0 + 0.25 * log(z.mult) / log(2.0)))
+				G.add_mast("fist", dt * 0.25)
 				G.fatigue = minf(100.0, G.fatigue + z.tire * dt * (0.5 if G.buff("calm") > 1.0 else 1.0))
 			if wish.length() > 0.3 or guard_held: _stand()
 			draw_t += dt
@@ -545,7 +593,7 @@ func _physics_process(dt: float) -> void:
 		"tech":
 			if not did and t > 0.32:
 				did = true
-				Main.I.director.melee(self, 3.0, 4.0, 15.0, true, 0.3)
+				if Main.I.director.melee(self, 3.0, 4.0 * G.mast_mult("fist"), 15.0, true, 0.3) > 0: G.add_mast("fist", 3.0)
 				Fx.kick(0.4, 0.06); Fx.ring(global_position + fwd() * 1.5, Color("ffd0a0"), 2.5, 0.3)
 				Sfx.play("hit_heavy", -2.0, 0.7)
 			if t > 0.75: state = "move"
@@ -574,8 +622,10 @@ func _physics_process(dt: float) -> void:
 	var water := Terrain.WATER - global_position.y
 	swimming = Terrain.WATER - ground_y() > 1.35 and water > 0.5 and not ride and state != "dead"
 	if water > 0.3 and not ride:
-		var drag := clampf(water / 1.2, 0.0, 1.0) * 0.45
-		velocity.x *= 1.0 - drag * 0.25; velocity.z *= 1.0 - drag * 0.25
+		if not swimming:   # wading slows you (frame-rate independent); swimming has its own pace
+			var drag := clampf(water / 1.2, 0.0, 1.0) * 0.45
+			var f := exp(-drag * 7.0 * dt)
+			velocity.x *= f; velocity.z *= f
 		if randf() < 0.25 and Vector2(velocity.x, velocity.z).length() > 1.0:
 			Fx.motes(Vector3(global_position.x, Terrain.WATER + 0.05, global_position.z), Color("dff1f0"), 1, 0.1, 0.5, -1.0)
 	if swimming:

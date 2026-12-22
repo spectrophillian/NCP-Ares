@@ -232,6 +232,30 @@ func _dress_head(l: Dictionary, hm: Material, hair: Color, trim: Color) -> void:
 	elif l.get("saber", false):
 		weapon = _part(_attach("RightHand"), Rig.saber(l.get("blade_scale", 1.0)), null, Transform3D.IDENTITY)
 		_orient_weapon(weapon)
+	if weapon and l.get("back_weapon", false):
+		# the same blade in a scabbard across the back: hilt over the right shoulder, tip at the left hip
+		var bw := Rig.jian() if l.get("sword", false) else Rig.saber(l.get("blade_scale", 1.0))
+		var sc := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.026; cm.bottom_radius = 0.032; cm.height = 0.8; cm.radial_segments = 6
+		sc.mesh = cm; sc.material_override = Mats.plain(Color("2a1a14"), 0.7); sc.position.y = 0.53
+		for k in 2:   # bronze fittings
+			var f := MeshInstance3D.new(); var fm := CylinderMesh.new(); fm.top_radius = 0.036; fm.bottom_radius = 0.036; fm.height = 0.04; fm.radial_segments = 6
+			f.mesh = fm; f.material_override = Mats.gold(); f.position.y = 0.17 + 0.7 * k; bw.add_child(f)
+		bw.add_child(sc)
+		bw.get_node("Blade").visible = false
+		var chest_bone := "UpperChest" if skel.find_bone("UpperChest") >= 0 else "Chest"
+		var back_z := -0.17
+		if torso_pts.size():
+			var cz := 0.0
+			for q: Vector3 in torso_pts: cz = minf(cz, q.z) if absf(q.y - _bone_xf(chest_bone).origin.y) < 0.08 else cz
+			if cz < -0.05: back_z = cz - 0.06
+		back_sword = _part(_attach(chest_bone), bw, null, Transform3D(_bone_xf(chest_bone).basis.inverse() * Basis.from_euler(Vector3(0.0, 0.0, PI * 0.78)),
+			_bone_xf(chest_bone).basis.inverse() * Vector3(-0.15, 0.2, back_z)))
+		back_sword.visible = false
+
+## The hand blade hides and the one on the back shows while sheathed.
+func set_sheathed(on: bool) -> void:
+	if weapon: weapon.visible = not on
+	if back_sword: back_sword.visible = on
 
 ## Where this skull sits in its Head bone's frame, relative to the mannequin's.
 func _measure_head(body: MeshInstance3D) -> Vector3:

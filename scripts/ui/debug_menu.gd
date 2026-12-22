@@ -133,8 +133,19 @@ func _items() -> void:
 		for k in G.RECIPES:
 			if k != "failed": G.elixirs["%s:2" % k] = int(G.elixirs.get("%s:2" % k, 0)) + 1)
 	_b(r, "Clear buffs", func(): G.buffs.clear())
-	r = _row("Harvest · alchemy mastery", "%d · %d" % [G.harvest_lvl(), G.alch_lvl()])
-	_b(r, "+500 xp", func(): G.harvest_xp += 500; G.alch_xp += 500)
+	r = _row("Harvest mastery", "%d" % G.harvest_lvl())
+	_b(r, "+500 xp", func(): G.harvest_xp += 500)
+	_head("Masteries and weapons")
+	for k in G.MASTERIES:
+		r = _row(G.MASTERIES[k].n, "%d %s" % [G.mast_lvl(k), G.mast_rank(k)])
+		for l in [0, 10, 25, 50, 100]: _b(r, str(l), func(): G.mast[k] = G.mast_xp(l))
+	r = _row("All masteries", "")
+	_b(r, "0", func(): for k in G.MASTERIES: G.mast[k] = 0.0)
+	_b(r, "50", func(): for k in G.MASTERIES: G.mast[k] = G.mast_xp(50))
+	_b(r, "100", func(): for k in G.MASTERIES: G.mast[k] = G.mast_xp(100))
+	r = _row("Weapon", "%s%s" % [G.WEAPONS[G.weapon].n, "  (sheathed)" if G.sheathed else ""])
+	for w in ["jian", "dao"]: _b(r, G.WEAPONS[w].n, func(): G.weapons[w] = true; G.weapon = w; _redress())
+	_b(r, "Sheathe / draw", func(): Main.I.player.toggle_sheathe())
 	_head("Gear")
 	for slot in G.GEAR:
 		var t := int(G.gear[slot])

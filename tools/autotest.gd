@@ -191,6 +191,73 @@ func _ready() -> void:
 	dbg.page = "world"; dbg._build(); await wait(0.3); await shot("debug_world")
 	m.hud.close_dialog(); await wait(0.2)
 	print("guide/debug closed: screen ", m.hud.screen, " mode ", m.mode)
+	# friend feedback batch: sheathe and bare hands, the dao, masteries, swimming, cultivation circle, breakthrough fx, map, fps
+	m.hud.settings.fps = true
+	p.god = true
+	G.lvl = 20; G.blvl = 20; p.dress(); p.state = "move"
+	tp(p, c.x + 18, c.y - 4, -PI * 0.5)
+	for e in d.foes: if is_instance_valid(e) and e.zone == "camp": e.awake = true; e.s = "chase"
+	var near_e: Foe = d.nearest_foe(p.global_position, 60.0)
+	if near_e: tp(p, near_e.global_position.x + 1.6, near_e.global_position.z, -PI * 0.5)
+	await wait(0.6)
+	p.press("sheathe"); await wait(0.3)
+	print("sheathed: ", G.sheathed, " hand blade shown ", p.rig.weapon.visible if p.rig.weapon else null, " back blade shown ", p.rig.back_sword.visible if p.rig.back_sword else null)
+	await shot("sheathed")
+	var fx0: float = G.mast.fist
+	for i in 6: p.press("atk"); await wait(0.32)
+	await shot("fists")
+	print("fist mastery xp ", fx0, " -> ", G.mast.fist, "  strike mult ", G.strike_mult())
+	p.press("sheathe"); await wait(0.2)
+	G.weapons.dao = true; G.weapon = "dao"; p.dress(); await wait(0.4)
+	for i in 3: p.press("atk"); await wait(0.35)
+	await shot("dao")
+	print("blade mastery xp ", G.mast.blade, "  weapon ", G.weapon_name())
+	G.weapon = "jian"; p.dress()
+	d.calm_foes()
+	# swimming: faster, and no roll
+	var sx := -120.0; var sz := Terrain.river_z(sx)
+	for k in 30:
+		if Terrain.h(sx, sz) < -1.2: break
+		sx += 7.0; sz = Terrain.river_z(sx)
+	p.global_position = Vector3(sx, -0.6, sz); p.velocity = Vector3.ZERO
+	await wait(1.0)
+	Input.action_press("move_f"); await wait(1.2)
+	var sw0 := p.global_position
+	await wait(1.0)
+	print("swimming ", p.swimming, " speed ", snappedf(Vector2(p.global_position.x - sw0.x, p.global_position.z - sw0.z).length(), 0.1), " m/s")
+	p.press("dash"); await wait(0.1)
+	print("after dash in water: state ", p.state, " (want move)")
+	await shot("swim")
+	Input.action_release("move_f")
+	# cultivation circle at several realms
+	for rl in [0, 3, 6, 11]:
+		G.lvl = rl * G.MINORS; G.cult = 0.0; p.dress()
+		tp(p, 60, 30, 0.0); await wait(0.5)
+		p.state = "move"; p.press("c"); await wait(2.2)
+		m.cam.pitch = -0.6
+		await wait(0.4)
+		await shot("taiji_%d" % rl)
+		print("taiji realm ", rl, " layers ", p.taiji._layers.size(), " state ", p.state)
+		p.press("c"); await wait(0.6)
+	# breakthroughs, low and high
+	for rl in [1, 5, 10]:
+		G.lvl = rl * G.MINORS - 1; G.cult = G.need(); p.dress()
+		d.level_up()
+		await wait(0.7)
+		await shot("ascend_%d" % rl)
+		await wait(2.5)
+	G.lvl = 20; p.dress()
+	# the map
+	m.hud.toggle_map(); await wait(0.4)
+	await shot("map")
+	MapView.show_herbs = true; MapView.show_foes = true; MapView.zoom = 2.5
+	m.hud.close_dialog(); m.hud.toggle_map(); await wait(0.4)
+	await shot("map_toggles")
+	MapView.show_herbs = false; MapView.show_foes = false; MapView.zoom = 1.0
+	m.hud.close_dialog(); await wait(0.2)
+	m.hud.toggle_sheet(); m.hud._show_sheet("mast"); await wait(0.3); await shot("sheet_mast"); m.hud.close_dialog()
+	m.hud.settings.fps = false
+	p.god = false
 	for f in foes_new: if is_instance_valid(f): f.queue_free()
 	d.calm_foes()
 	# tribulation

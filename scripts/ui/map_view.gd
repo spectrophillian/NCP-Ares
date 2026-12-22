@@ -1,0 +1,235 @@
+class_name MapView
+extends Control
+## The map (M): a shaded relief of the valley with the sect, landmarks, people, qi pools and training grounds.
+## Herbs and foes can be shown with the toggles (keys 1 and 2). Mouse wheel / + - zoom, drag or arrows pan,
+## C centres on you, M or Esc closes.
+
+static var relief: ImageTexture        # baked once per run from the heightfield
+static var show_herbs := false
+static var show_foes := false
+static var zoom := 1.6
+
+var hud
+var pan := Vector2.ZERO               # world-space centre offset from the player
+var follow := true
+var drag := false
+var hover := ""
+var _canvas: Control
+var _t := 0.0
+var _btns := {}
+
+const PLACES := [
+	["宗", "Azure Cloud Sect", Vector2(0, -175), Color("f6eddb")],
+	["寨", "Black Ridge Camp", Vector2(-205, 105), Color("e5a07a")],
+	["林", "Eastern Pines", Vector2(210, -40), Color("a8dca0")],
+	["祠", "Sunken Shrine", Vector2(205, 150), Color("e07a9a")],
+	["巅", "Summit of Severed Clouds", Vector2(30, 330), Color("f0bf4c")],
+	["茶", "Tea House", Vector2(30, 75), Color("d8c8a8")],
+	["守", "Guard Post", Vector2(18, 36), Color("9ab0d0")],
+	["桥", "Bridge", Vector2(0, -6), Color("c8c0b0")],
+]
+
+func _init(h) -> void:
+	hud = h
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if relief == null: relief = ImageTexture.create_from_image(_bake())
+	var pc := PanelContainer.new(); pc.add_theme_stylebox_override("panel", hud.frame_sb)
+	pc.set_anchors_preset(Control.PRESET_CENTER); pc.grow_horizontal = Control.GROW_DIRECTION_BOTH; pc.grow_vertical = Control.GROW_DIRECTION_BOTH
+	pc.offset_left = -760; pc.offset_right = 760; pc.offset_top = -470; pc.offset_bottom = 470
+	add_child(pc)
+	var root := HBoxContainer.new(); root.add_theme_constant_override("separation", 20); pc.add_child(root)
+	_canvas = Control.new(); _canvas.custom_minimum_size = Vector2(1040, 880); _canvas.clip_contents = true
+	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
+	_canvas.draw.connect(_draw_map); _canvas.gui_input.connect(_map_input)
+	root.add_child(_canvas)
+	var side := VBoxContainer.new(); side.add_theme_constant_override("separation", 10); side.size_flags_horizontal = Control.SIZE_EXPAND_FILL; root.add_child(side)
+	side.add_child(hud._label("Map of the Valley", hud.serif, 34, hud.GOLD))
+	side.add_child(hud._label("Wheel or + / − to zoom  ·  drag or arrows to pan  ·  C to centre  ·  M or Esc to close", hud.sans, 16, hud.DIM))
+	_btns.herbs = hud._btn(side, "", func(): show_herbs = not show_herbs; _relabel())
+	_btns.foes = hud._btn(side, "", func(): show_foes = not show_foes; _relabel())
+	_relabel()
+	side.add_child(hud._label("Legend", hud.serif, 24, hud.GOLD))
+	for row in [["◆", "You (arrow shows facing)", hud.GOLD], ["气", "Qi pool: meditate (C) here", hud.JADE], ["练", "Training ground: train (T) here", Color("ffb070")],
+			["人", "Person you can speak to", hud.PAPER], ["✦", "Herb patch (1)", Color("9be07a")], ["●", "Foe (2), red = awake", Color("e5341f")], ["□", "Chest", hud.GOLD]]:
+		side.add_child(hud._label("%s   %s" % [row[0], row[1]], hud.sans, 18, row[2]))
+	side.add_child(hud._label("Faded marks need a higher realm.", hud.sans, 16, hud.DIM))
+	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL; side.add_child(sp)
+	var hv: Label = hud._label("", hud.sans, 19, hud.PAPER); hv.name = "Hover"; hv.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hv.custom_minimum_size.x = 380; side.add_child(hv)
+	hud._btn(side, "Close (M)", hud.close_dialog)
+
+func _relabel() -> void:
+	_btns.herbs.text = "✦ Herbs    %s   (1)" % ("SHOWN" if show_herbs else "hidden")
+	_btns.foes.text = "● Foes    %s   (2)" % ("SHOWN" if show_foes else "hidden")
+	if _canvas: _canvas.queue_redraw()
+
+func _process(dt: float) -> void:
+	_t += dt
+	if _canvas: _canvas.queue_redraw()
+
+## Shaded relief from the heightfield: water, grass to rock to snow by height, lit from the north-west.
+func _bake() -> Image:
+	var n := Terrain.N
+	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
+	var low := Color("3e5a3a"); var mid := Color("6b7a4e"); var high := Color("8a8070"); var snow := Color("e8e6e0")
+	var paper := Color("c9b994")
+	for iz in n:
+		for ix in n:
+			var hh := Terrain.h_at_grid(ix, iz)
+			var dx := Terrain.h_at_grid(ix + 1, iz) - Terrain.h_at_grid(ix - 1, iz)
+			var dz := Terrain.h_at_grid(ix, iz + 1) - Terrain.h_at_grid(ix, iz - 1)
+			var shade := clampf(0.8 - (dx + dz) * 0.035, 0.5, 1.12)
+			var c: Color
+			if hh < Terrain.WATER - 0.3: c = Color("2e5468").lerp(Color("5f8fa0"), clampf(1.0 + hh / 4.0, 0.0, 1.0)); shade = 1.0
+			elif hh < 20.0: c = low.lerp(mid, hh / 20.0)
+			elif hh < 60.0: c = mid.lerp(high, (hh - 20.0) / 40.0)
+			else: c = high.lerp(Color("6a6258"), clampf((hh - 60.0) / 60.0, 0.0, 1.0)).lerp(snow, clampf((hh - 140.0) / 80.0, 0.0, 0.7))
+			var wx := ix * Terrain.RES - Terrain.HALF; var wz := iz * Terrain.RES - Terrain.HALF
+			if Terrain.path_at(wx, wz) > 0.4: c = c.lerp(Color("b09a70"), 0.6)
+			if Terrain.in_sect(wx, wz, 0.95): c = c.lerp(Color("a09a8c"), 0.5)
+			c = (c * shade).lerp(paper, 0.18)   # a little ink-on-paper wash
+			# contour every 10 m
+			if fmod(hh + 1000.0, 10.0) < 0.6 and hh > 1.0: c = c.darkened(0.18)
+			img.set_pixel(ix, iz, Color(c.r, c.g, c.b))
+	return img
+
+# ───────────── view transform ─────────────
+func _centre() -> Vector2:
+	var p: Vector3 = Main.I.player.global_position
+	return Vector2(p.x, p.z) + pan
+func _scale() -> float:          # canvas px per world metre
+	return _canvas.size.y / Terrain.SIZE * zoom
+func _to_px(w: Vector2) -> Vector2:
+	return _canvas.size * 0.5 + (w - _centre()) * _scale()
+func _to_world(px: Vector2) -> Vector2:
+	return _centre() + (px - _canvas.size * 0.5) / _scale()
+
+func _zoom(f: float, at := Vector2(-1, -1)) -> void:
+	if at.x < 0: at = _canvas.size * 0.5
+	var before := _to_world(at)
+	zoom = clampf(zoom * f, 1.0, 6.0)
+	pan += before - _to_world(at)
+	_clamp_pan()
+
+func _clamp_pan() -> void:
+	var p: Vector3 = Main.I.player.global_position
+	var half := Terrain.HALF - Terrain.SIZE * 0.5 / zoom
+	var c := Vector2(p.x, p.z) + pan
+	c = c.clamp(Vector2(-half, -half) if half > 0 else Vector2.ZERO, Vector2(half, half) if half > 0 else Vector2.ZERO)
+	pan = c - Vector2(p.x, p.z)
+
+func _map_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.pressed:
+		if ev.button_index == MOUSE_BUTTON_WHEEL_UP: _zoom(1.25, ev.position)
+		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN: _zoom(0.8, ev.position)
+		elif ev.button_index == MOUSE_BUTTON_LEFT: drag = true
+	elif ev is InputEventMouseButton and not ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		drag = false
+	elif ev is InputEventMouseMotion:
+		if drag: pan -= ev.relative / _scale(); _clamp_pan()
+		_hover_at(ev.position)
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if not (ev is InputEventKey and ev.pressed): return
+	var step := 60.0 / zoom
+	match ev.keycode:
+		KEY_1: show_herbs = not show_herbs; _relabel()
+		KEY_2: show_foes = not show_foes; _relabel()
+		KEY_EQUAL, KEY_KP_ADD, KEY_PLUS: _zoom(1.25)
+		KEY_MINUS, KEY_KP_SUBTRACT: _zoom(0.8)
+		KEY_LEFT: pan.x -= step; _clamp_pan()
+		KEY_RIGHT: pan.x += step; _clamp_pan()
+		KEY_UP: pan.y -= step; _clamp_pan()
+		KEY_DOWN: pan.y += step; _clamp_pan()
+		KEY_C: pan = Vector2.ZERO
+		_: return
+	get_viewport().set_input_as_handled()
+
+# ───────────── marks ─────────────
+## Every mark: [glyph, name, world xz, colour, note, size]
+func _marks() -> Array:
+	var w: World = Main.I.world
+	var out := []
+	for pl in PLACES: out.append([pl[0], pl[1], pl[2], pl[3], "", 30])
+	for z in w.arrays:
+		var ok: bool = G.realm() >= z.req
+		out.append(["气", z.name, Vector2(z.pos.x, z.pos.z), hud.JADE if ok else Color(1, 1, 1, 0.4),
+			"Qi pool  ·  meditation ×%s%s" % [str(z.mult), "" if ok else "  ·  needs %s" % G.REALMS[z.req].n], 26])
+	for z in w.train_zones:
+		var ok: bool = G.brealm() >= z.req
+		out.append(["练", z.name, Vector2(z.pos.x, z.pos.z), Color("ffb070") if ok else Color(1, 1, 1, 0.4),
+			"Training ground  ·  body ×%s%s" % [str(z.mult), "" if ok else "  ·  needs %s (it only hurts below that)" % G.BODY[z.req].n], 26])
+	for n in Main.I.npcs:
+		if not is_instance_valid(n) or n.title == "": continue
+		out.append(["人", n.title, Vector2(n.global_position.x, n.global_position.z), hud.PAPER, "Speak with them (F)", 20])
+	for d in w.dummies:
+		if is_instance_valid(d): out.append(["靶", "Training dummies", Vector2(d.global_position.x, d.global_position.z), Color("d0b090"), "Practise strikes", 16]); break
+	for p in w.pickups:
+		if not is_instance_valid(p): continue
+		var at := Vector2(p.global_position.x, p.global_position.z)
+		if p.kind == "chest":
+			out.append(["□", p.title, at, hud.GOLD if p.available() else Color(1, 1, 1, 0.3), "Chest  ·  %s" % ("ready" if p.available() else "empty, refills in time"), 16])
+		elif show_herbs:
+			var hd: Dictionary = G.HERBS.get(p.herb, {})
+			out.append(["✦", hd.get("n", "Herb"), at, Color("9be07a") if p.available() else Color(1, 1, 1, 0.3), "Herb patch  ·  %s" % ("ripe" if p.available() else "regrowing"), 18])
+	if show_foes:
+		for e in Main.I.director.foes:
+			if not is_instance_valid(e) or not e.alive(): continue
+			var boss: bool = e.type == "boss"
+			out.append(["●", "%s  ·  level %d" % [e.type.capitalize(), e.lv], Vector2(e.global_position.x, e.global_position.z),
+				Color("e5341f") if e.awake else Color("e5a07a"), "Awake and hunting" if e.awake else "Unaware of you", 26 if boss else 14])
+	return out
+
+func _hover_at(px: Vector2) -> void:
+	hover = ""
+	var best := 22.0
+	for mk in _marks():
+		var d := _to_px(mk[2]).distance_to(px)
+		if d < best: best = d; hover = "%s\n%s%s" % [mk[1], mk[4], "\n%d m away" % int(Vector2(Main.I.player.global_position.x, Main.I.player.global_position.z).distance_to(mk[2]))]
+	var hv := find_child("Hover", true, false) as Label
+	if hv: hv.text = hover
+
+func _draw_map() -> void:
+	var c := _canvas
+	var S := c.size
+	c.draw_rect(Rect2(Vector2.ZERO, S), Color("1a1c1e"))
+	var tl := _to_px(Vector2(-Terrain.HALF, -Terrain.HALF))
+	c.draw_texture_rect(relief, Rect2(tl, Vector2.ONE * Terrain.SIZE * _scale()), false)
+	# the cloud terrace and other far marks sit above it all
+	var marks := _marks()
+	# names under the big places
+	for mk in marks:
+		var p := _to_px(mk[2])
+		if p.x < -30 or p.y < -30 or p.x > S.x + 30 or p.y > S.y + 30: continue
+		var sz: int = mk[5]
+		hud._txt(c, hud.brush if sz >= 20 else hud.sans_b, p + Vector2(0, sz * 0.35), mk[0], sz, mk[3], HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
+		if sz >= 30 or (zoom >= 2.4 and sz >= 26) or (zoom >= 3.5 and sz >= 20):
+			hud._txt(c, hud.sans, p + Vector2(0, sz * 0.35 + 22), mk[1], 15, Color(mk[3], minf(1.0, mk[3].a + 0.2)), HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
+	# mission goal
+	var goal := _goal()
+	if goal != Vector2.INF:
+		var gp := _to_px(goal)
+		var r := 18.0 + 4.0 * sin(_t * 4.0)
+		c.draw_arc(gp, r, 0, TAU, 32, hud.GOLD, 2.5)
+	# the player: a gold arrow pointing the way the camera faces
+	var pp := _to_px(Vector2(Main.I.player.global_position.x, Main.I.player.global_position.z))
+	var f := -Main.I.cam.cam.global_basis.z
+	var a := atan2(f.x, -f.z)
+	var fw := Vector2(sin(a), -cos(a)); var rt := Vector2(-fw.y, fw.x)
+	c.draw_colored_polygon(PackedVector2Array([pp + fw * 16, pp - fw * 9 + rt * 10, pp - fw * 4, pp - fw * 9 - rt * 10]), hud.GOLD)
+	c.draw_arc(pp, 22, 0, TAU, 24, Color(hud.GOLD, 0.35 + 0.25 * sin(_t * 3.0)), 2.0)
+	# compass rose and scale
+	hud._txt(c, hud.serif, Vector2(S.x - 34, 44), "N", 24, hud.PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
+	c.draw_line(Vector2(S.x - 34, 52), Vector2(S.x - 34, 80), hud.PAPER, 2.0)
+	var m100 := 100.0 * _scale()
+	c.draw_line(Vector2(24, S.y - 28), Vector2(24 + m100, S.y - 28), hud.PAPER, 2.0)
+	hud._txt(c, hud.sans, Vector2(24 + m100 * 0.5, S.y - 38), "100 m", 15, hud.PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
+
+func _goal() -> Vector2:
+	if G.mission_ready() or not G.met_elder: return Terrain.SECT
+	if G.mission != "":
+		return {bandits = Terrain.CAMP, foxes = Terrain.FOREST, demons = Terrain.SHRINE, ridge = Vector2(-223, 279), frost = Vector2(54, 295)}.get(G.mission, Vector2.INF)
+	if G.lvl >= G.BOSS_LVL and not G.won: return Terrain.SUMMIT
+	return Vector2.INF

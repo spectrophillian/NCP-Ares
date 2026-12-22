@@ -206,12 +206,12 @@ func method_tier(k := "") -> int:
 func qi_rate() -> float:
 	var m := method_tier()
 	var k: float = METHODS[method].qi[m] if m >= 0 else 1.0
-	k *= serene_mult() * rep_mult() * core_mult() * blood_mult() * gear_mult("pendant") * buff("qi")
+	k *= serene_mult() * rep_mult() * core_mult() * blood_mult() * gear_mult("pendant") * buff("qi") * mast_mult("qi")
 	if path == "demonic": k *= 0.75
 	return need() / (25.0 * pow(1.045, lvl)) * k
 ## Body points per second while training, before the place's multiplier and fatigue.
 func body_rate() -> float:
-	return bneed() / (25.0 * pow(1.045, blvl)) * serene_mult() * blood_mult() * gear_mult("weights") * buff("body") * (0.5 if fatigue >= 100.0 else 1.0)
+	return bneed() / (25.0 * pow(1.045, blvl)) * serene_mult() * blood_mult() * gear_mult("weights") * buff("body") * mast_mult("body") * (0.5 if fatigue >= 100.0 else 1.0)
 ## Breakthrough speed multiplier.
 func btr() -> float:
 	var m := method_tier()
@@ -366,7 +366,29 @@ const TECHS := {
 }
 const TECH_KEYS := ["heavy", "burst", "refine", "pressure"]
 
+# Weapons: the blade you fight with (its gear tier is the "sword" slot), or bare hands when it is sheathed.
+const WEAPONS := {
+	jian = {n = "Jian", g = "剑", mast = "sword", dmg = 1.0, speed = 1.0, reach = 1.0, d = "A straight double-edged sword: balanced and quick."},
+	dao = {n = "Dao", g = "刀", mast = "blade", dmg = 1.3, speed = 0.85, reach = 1.12, price = 150, d = "A heavy curved saber: slower, wider cuts that bite deeper."},
+	fist = {n = "Bare Hands", g = "拳", mast = "fist", dmg = 0.75, speed = 1.3, reach = 0.8, d = "Sheathe your blade (Y) to fight with fists: fast, short reach, and a stronger body hits harder."},
+}
+# Masteries rise with use. Each level adds to what it governs, up to level 100.
+const MASTERIES := {
+	sword = {n = "Sword", g = "剑", per = 0.01, d = "jian damage", how = "Strike with a jian."},
+	blade = {n = "Blade", g = "刀", per = 0.01, d = "dao damage", how = "Strike with a dao."},
+	fist = {n = "Bare Hands", g = "拳", per = 0.015, d = "unarmed damage and speed", how = "Fight with your blade sheathed, or train (T)."},
+	qi = {n = "Qi Gathering", g = "气", per = 0.01, d = "qi gathered in meditation", how = "Meditate (C) and break through."},
+	body = {n = "Body Training", g = "练", per = 0.01, d = "body points from training", how = "Train your body (T)."},
+	alchemy = {n = "Alchemy", g = "丹", per = 0.03, d = "pill potency (higher grades) and success", how = "Concoct pills at the cauldron. From Master (50) on, a pill may come out a grade higher."},
+}
+const MAST_RANKS := [[0, "Novice"], [10, "Adept"], [25, "Expert"], [50, "Master"], [75, "Grandmaster"], [100, "Perfected"]]
+const MAST_MAX := 100
+
 var gear := {sword = -1, robe = -1, pendant = -1, ring = -1, weights = -1}
+var weapon := "jian"          # the equipped blade
+var weapons := {jian = true}  # blades owned
+var sheathed := false
+var mast := {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0}   # mastery xp
 var herbs := {}        # "ginseng:2" -> count
 var elixirs := {}      # "breach:3" -> count  (recipe:grade)
 var buffs := []        # [{k, stat, mult, t}]
@@ -395,10 +417,50 @@ func give_gear(slot: String, tier: int) -> String:
 	stones += st; changed.emit()
 	return "%s (melted for %s stones)" % [gear_name(slot, tier), fmt(st)]
 
+## The weapon in hand: the equipped blade, or bare hands when sheathed.
+func cur_weapon() -> String:
+	return "fist" if sheathed else weapon
+func mast_lvl(k: String) -> int:
+	return mini(MAST_MAX, int(sqrt(float(mast.get(k, 0.0)) / 5.0)))
+## xp at which level l starts
+static func mast_xp(l: int) -> float:
+	return 5.0 * l * l
+func mast_rank(k: String) -> String:
+	var r := ""
+	for rk in MAST_RANKS: if mast_lvl(k) >= rk[0]: r = rk[1]
+	return r
+func mast_mult(k: String) -> float:
+	return 1.0 + MASTERIES[k].per * mast_lvl(k)
+func add_mast(k: String, x: float) -> void:
+	var was := mast_lvl(k)
+	mast[k] = float(mast.get(k, 0.0)) + x
+	var now := mast_lvl(k)
+	if now > was:
+		var rk := mast_rank(k)
+		var new_rank := false
+		for r in MAST_RANKS: if r[0] == now: new_rank = true
+		toast.emit("%s %s mastery %d%s" % [MASTERIES[k].g, MASTERIES[k].n, now, "  ·  %s!" % rk if new_rank else ""], Color("f0bf4c") if new_rank else Color("8ff0d2"))
+		if new_rank: banner.emit("%s Mastery: %s" % [MASTERIES[k].n, rk], "+%d%% %s" % [roundi(MASTERIES[k].per * now * 100.0), MASTERIES[k].d], 3.0)
+		changed.emit()
+## Damage multiplier of the weapon in hand (on top of power()).
+func strike_mult() -> float:
+	var w: Dictionary = WEAPONS[cur_weapon()]
+	var k: float = w.dmg * mast_mult(w.mast)
+	if cur_weapon() == "fist": k *= 1.0 + 0.04 * brealm()   # a tempered body is the weapon
+	return k
+func strike_speed() -> float:
+	var w: Dictionary = WEAPONS[cur_weapon()]
+	return w.speed * (1.0 + 0.003 * mast_lvl("fist") if cur_weapon() == "fist" else 1.0)
+func weapon_name() -> String:
+	var t := int(gear.sword)
+	if cur_weapon() == "fist": return WEAPONS.fist.n
+	if t < 0: return "Plain " + WEAPONS[weapon].n
+	return gear_name("sword", t).replace("Jian", WEAPONS[weapon].n)
+
 func harvest_lvl() -> int:
 	return 1 + int(sqrt(harvest_xp * 2.0))
 func alch_lvl() -> int:
-	return 1 + int(sqrt(alch_xp * 1.5))
+	return 1 + mast_lvl("alchemy")
 func herb_key(id: String, age: int) -> String:
 	return "%s:%d" % [id, age]
 func add_herb(id: String, age: int, n := 1) -> void:
@@ -427,7 +489,7 @@ func pick_herbs(rid: String, best: bool) -> Array:
 func potency(picked: Array) -> float:
 	var p := 0.0
 	for k: String in picked: p += 10.0 * (int(k.get_slice(":", 1)) + 1)
-	return p * (1.0 + 0.02 * (alch_lvl() - 1))
+	return p * mast_mult("alchemy")
 func grade_of(p: float) -> int:
 	var g := -1
 	for i in GRADE_MIN.size(): if p >= GRADE_MIN[i]: g = i
@@ -440,12 +502,15 @@ func concoct(rid: String, best: bool) -> Dictionary:
 		herbs[k] = int(herbs[k]) - 1
 		if herbs[k] <= 0: herbs.erase(k)
 	var gr := grade_of(potency(picked))
-	var ok := gr >= 0 and randf() < minf(0.97, 0.6 + 0.03 * alch_lvl())
+	var ok := gr >= 0 and randf() < minf(0.98, 0.6 + 0.012 * alch_lvl())
+	var lucky := ok and gr < GRADES.size() - 1 and mast_lvl("alchemy") >= 50 and randf() < (mast_lvl("alchemy") - 40) / 150.0
+	if lucky: gr += 1
 	alch_xp += maxi(1, gr + 1)
+	add_mast("alchemy", 4.0 * (maxi(gr, 0) + 2))
 	var key := "%s:%d" % [rid, gr] if ok else "failed:0"
 	elixirs[key] = int(elixirs.get(key, 0)) + 1
 	changed.emit(); save()
-	return {ok = ok, rid = rid if ok else "failed", grade = maxi(gr, 0)}
+	return {ok = ok, rid = rid if ok else "failed", grade = maxi(gr, 0), lucky = lucky}
 func buff_limit() -> int:
 	return mini(5, 1 + brealm() / 3)
 ## Take an elixir. Fails when every active slot is full (a stronger dose of the same pill replaces the old).
@@ -571,7 +636,8 @@ func to_dict() -> Dictionary:
 		blood = blood, blood_boost = blood_boost, blood_t = blood_t, method = method, methods = methods, dark = dark, dark_n = dark_n,
 		kills = kills, time = time, won = won, sat = sat, stones = stones, merit = merit,
 		pills = pills, manuals = manuals, mission = mission, mission_n = mission_n, missions_done = missions_done, female = female, met_elder = met_elder,
-		gear = gear, herbs = herbs, elixirs = elixirs, buffs = buffs, techs = techs, harvest_xp = harvest_xp, alch_xp = alch_xp, chest_t = chest_t, seen = seen}
+		gear = gear, herbs = herbs, elixirs = elixirs, buffs = buffs, techs = techs, harvest_xp = harvest_xp, alch_xp = alch_xp, chest_t = chest_t, seen = seen,
+		weapon = weapon, weapons = weapons, sheathed = sheathed, mast = mast}
 
 func save() -> void:
 	if slot == "": return
@@ -593,8 +659,10 @@ func load_game() -> bool:
 			for kk in d[k]: dst[kk] = int(d[k][kk])
 		elif k in ["lvl", "blvl", "kills", "stones", "merit", "mission_n", "core", "blood", "dark_n", "harvest_xp", "alch_xp"]:
 			set(k, int(d[k]))
-		elif k in ["missions_done", "techs", "chest_t", "seen"]:
+		elif k in ["missions_done", "techs", "chest_t", "seen", "weapons"]:
 			set(k, d[k])
+		elif k == "mast":
+			for kk in d[k]: if mast.has(kk): mast[kk] = float(d[k][kk])
 		elif k == "buffs":
 			buffs = []
 			for b in d[k]: buffs.append({k = str(b.k), stat = str(b.stat), mult = float(b.mult), t = float(b.t)})
@@ -605,6 +673,8 @@ func load_game() -> bool:
 		lvl = lvl * 3; cult = 0.0; ess = 0.0; blvl = lvl / 2
 	lvl = clampi(lvl, 0, LAST); blvl = clampi(blvl, 0, BLAST)
 	if not METHODS.has(method): method = "still"
+	if not d.has("mast"): mast.alchemy = alch_xp * 6.0   # alchemy xp from before masteries
+	if not WEAPONS.has(weapon) or weapon == "fist" or not weapons.has(weapon): weapon = "jian"
 	changed.emit()
 	return true
 
@@ -618,6 +688,8 @@ func reset() -> void:
 	mission = ""; mission_n = 0; missions_done = {}; met_elder = false
 	gear = {sword = -1, robe = -1, pendant = -1, ring = -1, weights = -1}; herbs = {}; elixirs = {}; buffs = []; techs = {}
 	harvest_xp = 0; alch_xp = 0; chest_t = {}; refine_t = 0.0; seen = {}
+	weapon = "jian"; weapons = {jian = true}; sheathed = false
+	mast = {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0}
 	changed.emit()
 
 func wipe() -> void:
