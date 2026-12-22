@@ -1,0 +1,38 @@
+# Bug 20261222-195914
+
+- **Category:** Visual
+- **Reported:** 2026-12-22 19:59:14
+- **Status:** fixed 2026-12-22
+
+## What happened
+spirit array texture is still square, make it fit and match colour with the ground under it.
+
+## Game state
+- mode `play`, screen `game`, paused: false (when F8 was pressed)
+- player at (-2.4, 38.5, -143.8), yaw 6.56, state `move`, hp 254/254, qi 144/144, on floor true, velocity (-0.0, 0.0, 0.0)
+- terrain height here 38.00, swimming false, riding false
+- camera at (-12.5, 40.2, -144.6) looking (1.0, -0.0, 0.1)
+- realm lvl 7 (Foundation, Middle stage), cult 0/220, essence 0, stones 60, merit 0, kills 23
+- mission `` 0, met elder true, won false, play time 1259s
+- storm 0.00
+- foes alive: 23; nearest:
+  - bandit lv7 at (90.4, 5.0, 39.9), 208.5 m, hp 105/105, awake false, state `idle`
+  - bandit lv6 at (94.8, 8.2, 60.9), 228.6 m, hp 95/95, awake false, state `idle`
+  - fox lv6 at (212.6, 8.6, -43.8), 239.0 m, hp 72/72, awake false, state `idle`
+  - fox lv6 at (216.9, 8.4, -48.5), 241.0 m, hp 72/72, awake false, state `idle`
+  - fox lv6 at (210.1, 6.8, -34.1), 241.2 m, hp 72/72, awake false, state `idle`
+  - bandit lv7 at (-72.5, 12.2, 91.0), 246.4 m, hp 105/105, awake false, state `idle`
+- fps 165, gpu 1.9 ms, window (5120, 1440), NVIDIA GeForce RTX 4080 SUPER
+
+## Log tail
+```
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4080 SUPER
+
+synth baked in 257 ms
+terrain meshes in 160 ms
+trees: 521 in 2942 ms
+flora done in 4204 ms
+world ready in 8055 ms
+
+```

@@ -1,0 +1,228 @@
+extends Node
+## Scripted play-through that captures screenshots: godot --path . -- autotest [only=name,...]
+var only := []
+func shot(n: String) -> void:
+	if only.size() and not (n in only): return
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://shots/play_%s.png" % n)
+	print("shot ", n)
+func wait(s: float) -> void:
+	await get_tree().create_timer(s, true, false, true).timeout
+func tp(p: Player, x: float, z: float, yaw := 0.0) -> void:
+	p.global_position = Vector3(x, Terrain.h(x, z) + 0.2, z); p.velocity = Vector3.ZERO; p.yaw = yaw
+	var c := Main.I.cam; c.yaw = yaw + PI; c.target = p.global_position + Vector3(0, 1.5, 0)
+func _ready() -> void:
+	AudioServer.set_bus_mute(0, true)   # tests run silent
+	# keep the player's real save safe: back it up now, restore it at the end
+	var user_path: String = G.PATH if G.slot != "" else ""
+	if user_path != "" and FileAccess.file_exists(user_path): DirAccess.copy_absolute(ProjectSettings.globalize_path(user_path), ProjectSettings.globalize_path("user://save_backup.json"))
+	var user_slot := G.slot
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="): only = a.substr(5).split(",")
+	if G.load_game(): print("your save: ", G.rank_name(G.lvl, G.blvl), " · health ", G.fmt(G.max_hp()), " · strike ", G.fmt(G.power()), " · qi/s ", G.fmt(G.qi_rate()), " · gear ", G.gear, " · techs ", G.techs.keys().size())
+	var m := Main.I; var p := m.player; var d := m.director
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	await wait(1.0)
+	await shot("title")
+	m.hud._title_menu(); await wait(0.3)
+	await shot("title_menu")
+	print("characters on disk: ", G.list_saves().map(func(c): return "%s (%s)" % [c.name, c.slot]))
+	m.hud._char_list(); await wait(0.3); await shot("title_chars")
+	m.hud._new_char(); await wait(0.3); await shot("title_newchar")
+	G.slot = "zz_autotest"; G.reset(); G.char_name = "Autotest"; G.female = false   # a throwaway character of its own
+	m.start(true)
+	await wait(1.5)
+	await shot("meditate")
+	# walk out of the array
+	Input.action_press("move_f"); await wait(1.2); Input.action_release("move_f")
+	await shot("courtyard"); print("fps sect: ", Engine.get_frames_per_second(), " gpu ms ", RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), " process ms ", Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
+	# talk to the alchemist
+	G.stones = 30
+	var alch: Node3D = m.npcs.filter(func(n): return n.id == "alchemist")[0]
+	p.global_position = alch.global_position + alch.global_basis.z * 2.0; p.yaw = atan2(-alch.global_basis.z.x, -alch.global_basis.z.z)
+	m.cam.yaw = p.yaw + PI + 0.5
+	await wait(0.6)
+	await shot("npc_prompt")
+	m.hud.open_npc(alch); await wait(1.6)
+	await shot("shop")
+	m.hud.close_dialog()
+	# combat at the camp
+	G.lvl = 20; G.blvl = 20; p.dress(); p.hp = p.max_hp(); p.qi = p.max_qi()
+	var c := Terrain.CAMP
+	tp(p, c.x + 18, c.y - 4, -PI * 0.5)
+	for e in d.foes: if is_instance_valid(e) and e.zone == "camp": e.awake = true; e.s = "chase"
+	await wait(1.5)
+	p.press("atk"); await wait(0.25)
+	await shot("combo1")
+	p.press("atk"); await wait(0.3); p.press("atk"); await wait(0.6)
+	await shot("combo3")
+	p.press("q"); await wait(0.3)
+	await shot("palm")
+	await wait(0.8)
+	p.press("e"); await wait(1.0)
+	await shot("slam")
+	await wait(0.6)
+	p.press("r"); await wait(0.9)
+	await shot("swords")
+	await wait(1.5)
+	await shot("fight"); print("fps in combat: ", Engine.get_frames_per_second(), " gpu ms ", RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), " cpu ms ", RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()), " process ms ", Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, " physics ms ", Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+	# ride the sword
+	p.press("jump"); await wait(0.25); p.press("jump"); await wait(0.25); p.press("jump"); await wait(0.1)
+	Input.action_press("move_f"); Input.action_press("jump"); await wait(1.5); Input.action_release("jump")
+	var y0 := p.global_position.y; await wait(1.5)
+	print("ride: ", p.ride, " climbed to ", snappedf(y0 - p.ground_y(), 0.1), " m, drift while holding ", snappedf(p.global_position.y - y0, 0.01))
+	p.press("dash"); await wait(0.6); print("ride after shift roll: ", p.ride, " state ", p.state)
+	await shot("ride")
+	Input.action_release("move_f"); Input.action_press("descend"); await wait(5.0); Input.action_release("descend")
+	print("after sinking to ground ride: ", p.ride)
+	await wait(1.5)
+	# progression: train the body in the sect yard, meditate, channel a breakthrough, choose a path
+	d.calm_foes()
+	G.lvl = 0; G.blvl = 0; G.cult = 0.0; G.bpts = 0.0; G.fatigue = 0.0; p.dress()
+	var yard: Dictionary = m.world.train_zones[0]
+	p.global_position = yard.pos + Vector3(0, 0.3, 0); p.velocity = Vector3.ZERO; p.yaw = PI * 0.5; m.cam.yaw = p.yaw + PI + 0.6
+	await wait(0.5)
+	p.press("t"); await wait(3.0)
+	print("training: state ", p.state, " body ", G.fmt(G.bpts), "/", G.fmt(G.bneed()), " fatigue ", snappedf(G.fatigue, 0.1), " zone ", m.world.training_at(p.global_position).name)
+	await shot("train")
+	G.bpts = G.bneed(); p.press("t"); await wait(0.3)
+	p.press("b"); await wait(0.4); print("breach state ", p.state, " k ", snappedf(p.breach_k(), 0.01))
+	await shot("breach")
+	await wait(G.bt_time(true) + 0.5)
+	print("after body breakthrough: blvl ", G.blvl, " ", G.body_name(), " hp ", G.fmt(p.max_hp()))
+	G.fatigue = 50.0; G.cult = G.need(); p.press("b"); await wait(0.3); print("fatigued breach refused: ", p.state != "breach")
+	G.fatigue = 0.0; p.state = "move"
+	print("rates lvl 0: qi/s ", G.qi_rate(), " stage s ", G.need() / G.qi_rate(), " | lvl 60: ", G.qi_need(60) / (G.qi_need(60) / (25.0 * pow(1.045, 60))), " s/stage")
+	print("fmt: ", G.fmt(1234.0), " ", G.fmt(5.6e7), " ", G.fmt(8.9e12), " ", G.fmt(1.2e21))
+	G.lvl = 9; p.dress()
+	var elder: Node3D = m.npcs.filter(func(n): return n.id == "elder")[0]
+	G.met_elder = true
+	m.hud.open_npc(elder); await wait(0.5)
+	await shot("elder_paths")
+	m.hud._choose_path_page("elder", elder.title, ["righteous", "beast"], "test"); await wait(0.4)
+	await shot("path_choice")
+	m.hud.close_dialog()
+	G.path = "demonic"; G.rep = -5000.0
+	print("demonic hp mult ", snappedf(G.path_hp(), 0.01), " dmg ", G.path_dmg(), " stones ", G.stone_mult())
+	G.path = ""; G.rep = 0.0
+	var glade: Dictionary = m.world.arrays.filter(func(a): return a.name == "Whispering Pine Glade")[0]
+	print("glade mult at QC: ", m.world.meditation_mult(glade.pos), " at mortal: ", (func(): G.lvl = 0; var r = m.world.meditation_mult(glade.pos); G.lvl = 9; return r).call())
+	tp(p, 18, 30, PI)
+	await wait(1.5)
+	var guards: Array = d.foes.filter(func(e): return is_instance_valid(e) and e.type == "guard")
+	print("guards ", guards.size(), " awake ", guards.filter(func(e): return e.awake).size())
+	await shot("guards")
+	# chests, herbs and alchemy
+	d.calm_foes()
+	var chest: Pickup = m.world.pickups.filter(func(k): return k.kind == "chest" and k.id == "tea")[0]
+	tp(p, chest.global_position.x + 1.6, chest.global_position.z, -PI * 0.5)
+	await wait(0.6)
+	await shot("chest_prompt")
+	var st0 := G.stones
+	p.interact_target = chest; p.press("interact"); await wait(0.5)
+	print("chest opened: stones +", G.stones - st0, " gear ", G.gear, " herbs ", G.herbs.size(), " available after ", chest.available())
+	await shot("chest_open")
+	var hb: Pickup = m.world.pickups.filter(func(k): return k.kind == "herb")[0]
+	tp(p, hb.global_position.x + 1.2, hb.global_position.z, -PI * 0.5)
+	await wait(0.5)
+	var h0 := G.herbs.size(); var hx := G.harvest_xp
+	p.inv = 30.0
+	p.interact_target = hb; p.press("interact"); await wait(0.6)
+	await shot("gather")
+	await wait(hb.gather_time() + 0.4)
+	print("gathered: state ", p.state, " harvest xp ", G.harvest_xp - hx, " herb kinds ", h0, " -> ", G.herbs.size())
+	for i in 4: G.add_herb("ginseng", 2); G.add_herb("moonpetal", 1); G.add_herb("lingzhi", 1); G.add_herb("bloodlotus", 1)
+	var bt0 := G.btr()
+	var res := G.concoct("breach", true)
+	print("concoct: ", res, " elixirs ", G.elixirs)
+	for k in G.elixirs.keys(): print("take ", k, ": '", G.take_elixir(k), "'")
+	print("breakthrough speed ", snappedf(bt0, 0.01), " -> ", snappedf(G.btr(), 0.01), " buffs ", G.buffs.size(), "/", G.buff_limit())
+	var alch2: Node3D = m.npcs.filter(func(n): return n.id == "alchemist")[0]
+	m.hud.dlg_npc = alch2; Main.I.dialog(true, alch2); m.hud._concoct_page("alchemist", alch2.title); await wait(0.4)
+	await shot("cauldron")
+	m.hud.close_dialog()
+	var smith: Node3D = m.npcs.filter(func(n): return n.id == "smith")[0]
+	G.stones = 5000; m.hud.open_npc(smith); await wait(0.4)
+	await shot("smith")
+	m.hud.close_dialog()
+	# techniques and the new foes
+	for k in G.TECHS: G.learn_tech(k)
+	G.lvl = 30; G.blvl = 30; p.dress(); p.hp = p.max_hp(); p.qi = p.max_qi()
+	G.give_gear("sword", 3); G.give_gear("robe", 3)
+	var c2 := Terrain.CAMP
+	tp(p, c2.x + 30, c2.y + 30, 0.0)
+	await wait(0.5)
+	var foes_new := []
+	for k in ["assassin", "tiger", "blood", "ember"]:
+		var at := p.global_position + Vector3(randf_range(-8, 8), 0, 9.0 + randf_range(0, 4)); at.y = Terrain.h(at.x, at.z) + 0.3
+		var f: Foe = d.spawn(k, at, G.lvl, "test"); f.awake = true; f.s = "chase"; foes_new.append(f)
+	await wait(4.0)
+	await shot("elites")
+	var moves := {}
+	for i in 40:
+		for f in foes_new: if is_instance_valid(f) and f.s == "wind": moves[f.mv] = true
+		await wait(0.1)
+	print("foe techniques seen: ", moves.keys(), " player hp ", G.fmt(p.hp), "/", G.fmt(p.max_hp()))
+	p.hp = p.max_hp(); p.qi = p.max_qi(); p.state = "move"; p.inv = 0.0
+	p.press("pressure"); await wait(0.3)
+	await shot("pressure")
+	p.qi = p.max_qi(); p.cd.burst = 0.0; p.press("burst"); await wait(0.4)
+	await shot("burst")
+	p.qi = p.max_qi(); p.press("refine"); await wait(0.2); print("refine mult ", G.refine_mult())
+	p.qi = p.max_qi(); p.press("heavy"); await wait(0.8)
+	print("after techniques: foes alive ", foes_new.filter(func(f): return is_instance_valid(f) and f.alive()).size())
+	m.hud.toggle_sheet(); m.hud._show_sheet("techs"); await wait(0.3); await shot("sheet_techs")
+	m.hud._show_sheet("status"); m.hud.close_dialog()
+	# inventory: first-time tutorial, then the grid; take a pill from it
+	G.seen.erase("inventory"); G.pills.heal = 3
+	m.hud.toggle_inv(); await wait(0.4); await shot("inv_tutorial")
+	var inv: Inventory = m.hud.ui.get_child(m.hud.ui.get_child_count() - 1)
+	for b in inv.tut.find_children("*", "Button", true, false): (b as Button).pressed.emit()
+	await wait(0.3); inv._select("pill:heal"); await wait(0.2); await shot("inv_all")
+	var before := int(G.pills.heal); inv._use("pill:heal"); await wait(0.2)
+	print("inventory: pill taken ", before, " -> ", int(G.pills.heal), "  tutorial seen ", G.seen.get("inventory", false))
+	inv._set_cat("herbs"); await wait(0.3); await shot("inv_herbs")
+	m.hud.toggle_inv(); await wait(0.2)
+	print("inventory closed: screen ", m.hud.screen, " mode ", m.mode)
+	m.hud.toggle_guide("herbs"); await wait(0.3); await shot("guide")
+	m.hud.toggle_guide(); await wait(0.2)
+	m.hud.open_debug(); await wait(0.3); await shot("debug")
+	var dbg: DebugMenu = m.hud.ui.get_child(m.hud.ui.get_child_count() - 1)
+	dbg.page = "world"; dbg._build(); await wait(0.3); await shot("debug_world")
+	m.hud.close_dialog(); await wait(0.2)
+	print("guide/debug closed: screen ", m.hud.screen, " mode ", m.mode)
+	for f in foes_new: if is_instance_valid(f): f.queue_free()
+	d.calm_foes()
+	# tribulation
+	if only.size() and not ("trib_warn" in only): only.append("x")
+	tp(p, 60, 30, 0.0)
+	Input.action_press("move_l")
+	G.lvl = 17; G.cult = G.need(); p.dress()
+	if not ("x" in only): d.break_through()
+	await wait(4.5)
+	await shot("trib_warn")
+	await wait(0.62)
+	await shot("trib_bolt")
+	await wait(6.0)
+	Input.action_release("move_l")
+	# boss
+	d.end_trib(false)
+	G.lvl = G.BOSS_LVL; G.blvl = G.BOSS_LVL; G.cult = 0; p.dress(); p.hp = p.max_hp(); p.qi = p.max_qi()
+	var s := Terrain.SUMMIT
+	tp(p, s.x, s.y - 10.0, 0.0); p.global_position.y = Terrain.SUMMIT_H + 1.0
+	print("storm ", m.world.atmo.storm, " trib ", d.trib, " pos ", p.global_position, " h ", Terrain.h(s.x, s.y - 10.0))
+	p.state = "move"; p.inv = 0.0
+	await wait(3.0)
+	await shot("boss")
+	await wait(2.0)
+	await shot("boss2")
+	Input.action_press("guard"); await wait(1.0); await shot("guard"); Input.action_release("guard")
+	m.hud.toggle_sheet(); await wait(0.3); await shot("sheet"); m.hud.close_dialog()
+	m.pause(true); await wait(0.3); await shot("pause"); m.pause(false)
+	G.wipe()   # removes the zz_autotest file
+	if user_path != "" and FileAccess.file_exists("user://save_backup.json"):
+		DirAccess.rename_absolute(ProjectSettings.globalize_path("user://save_backup.json"), ProjectSettings.globalize_path(user_path))
+	G.slot = user_slot
+	AudioServer.set_bus_mute(0, false)
+	print("autotest done")
+	get_tree().quit()

@@ -1,0 +1,191 @@
+class_name Fx
+extends Node3D
+## One-shot visual effects. `Fx.I` is the live instance.
+
+static var I: Fx
+var _soft: Texture2D
+var _ring_tex: Texture2D
+var _warn_tex: Texture2D
+var _spark_mat: StandardMaterial3D
+var _pool: Array[GPUParticles3D] = []
+var _active := []   # [node, t, life, fn]
+var floats := []    # damage numbers: {pos, text, col, size, t}
+var shake := 0.0
+var hitstop := 0.0
+
+func _ready() -> void:
+	I = self
+	var soft := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	for y in 16:
+		for x in 16:
+			var d := Vector2(x - 7.5, y - 7.5).length() / 8.0
+			var a := roundf(clampf(1.0 - d, 0.0, 1.0) * 4.0) / 4.0
+			soft.set_pixel(x, y, Color(1, 1, 1, a))
+	_soft = ImageTexture.create_from_image(soft)
+	_ring_tex = _make_ring(false)
+	_warn_tex = _make_ring(true)
+
+## PS2-style: rings and particles are small, chunky textures (64 px, 32 px) with nearest sampling.
+func _make_ring(filled: bool) -> Texture2D:
+	var n := 64; var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2(x - n * 0.5 + 0.5, y - n * 0.5 + 0.5).length() / (n * 0.5)
+			var a := 0.0
+			if filled: a = (smoothstep(1.0, 0.92, d) * smoothstep(0.82, 0.92, d)) + 0.28 * smoothstep(1.0, 0.9, d) * (0.6 + 0.4 * sin(d * 30.0))
+			else: a = smoothstep(1.0, 0.9, d) * smoothstep(0.66, 0.9, d)
+			a = roundf(clampf(a, 0.0, 1.0) * 4.0) / 4.0   # posterised
+			img.set_pixel(x, y, Color(a, a, a, a))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+func _process(dt: float) -> void:
+	var i := 0
+	while i < _active.size():
+		var e: Array = _active[i]
+		e[1] += dt
+		var k: float = e[1] / e[2]
+		if k >= 1.0 or not is_instance_valid(e[0]):
+			if is_instance_valid(e[0]): e[0].queue_free()
+			_active.remove_at(i); continue
+		(e[3] as Callable).call(e[0], k)
+		i += 1
+	var j := 0
+	while j < floats.size():
+		floats[j].t += dt
+		if floats[j].t > 1.0: floats.remove_at(j)
+		else: j += 1
+	shake = maxf(0.0, shake - dt * 2.8)
+
+func _track(n: Node3D, life: float, fn: Callable) -> void:
+	add_child(n); _active.append([n, 0.0, life, fn]); fn.call(n, 0.0)
+
+static func say(pos: Vector3, text: String, col := Color.WHITE, size := 26.0) -> void:
+	if I: I.floats.append({pos = pos + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3)), text = text, col = col, size = size, t = 0.0})
+
+static func kick(s: float, stop := 0.0) -> void:
+	if not I: return
+	I.shake = maxf(I.shake, s)
+	I.hitstop = maxf(I.hitstop, stop)
+
+# ───────────── particles ─────────────
+static func burst(pos: Vector3, col: Color, n := 16, speed := 6.0, size := 0.12, life := 0.45, grav := 6.0, up := 0.0, dust := false) -> void:
+	if not I: return
+	var p := GPUParticles3D.new()
+	p.one_shot = true; p.amount = n; p.lifetime = life; p.explosiveness = 1.0; p.position = pos
+	var m := ParticleProcessMaterial.new()
+	m.direction = Vector3.UP; m.spread = 180.0; m.initial_velocity_min = speed * 0.4; m.initial_velocity_max = speed
+	m.gravity = Vector3(0, -grav, 0); m.damping_min = 2.0; m.damping_max = 4.0; m.scale_min = 0.6; m.scale_max = 1.3
+	if up > 0.0: m.direction = Vector3.UP; m.spread = 70.0; m.initial_velocity_min += up
+	var curve := Curve.new(); curve.add_point(Vector2(0, 1)); curve.add_point(Vector2(1, 0)); var ct := CurveTexture.new(); ct.curve = curve; m.scale_curve = ct
+	p.process_material = m
+	var q := QuadMesh.new(); q.size = Vector2(size, size)
+	var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; sm.albedo_texture = I._soft; sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST; sm.albedo_color = col * 1.4; sm.albedo_color.a = 1.0
+	sm.proximity_fade_enabled = true; sm.proximity_fade_distance = 0.4
+	if dust:
+		sm.blend_mode = BaseMaterial3D.BLEND_MODE_MIX; sm.albedo_color = Color(col.r, col.g, col.b, 0.45); sm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	q.material = sm; p.draw_pass_1 = q
+	p.emitting = true
+	I._track(p, life + 0.2, func(_n, _k): pass)
+
+static func motes(pos: Vector3, col: Color, n := 1, size := 0.09, life := 1.0, rise := 1.2) -> void:
+	burst(pos, col, n, 0.4, size, life, -rise)
+
+# ───────────── shapes ─────────────
+static func ring(pos: Vector3, col: Color, radius: float, life := 0.45, energy := 4.0) -> void:
+	if not I: return
+	var mi := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(2, 2); mi.mesh = pm
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_texture = I._ring_tex; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST; m.albedo_color = col; m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = energy; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m; mi.position = pos + Vector3(0, 0.15, 0); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	I._track(mi, life, func(n: MeshInstance3D, k: float):
+		var s := maxf(0.01, radius * (1.0 - pow(1.0 - k, 3.0))); n.scale = Vector3(s, 1, s)
+		(n.material_override as StandardMaterial3D).albedo_color.a = 1.0 - k)
+
+## A crescent sword trail in front of `pos`, facing `yaw` (radians, Godot forward -Z rotated).
+static func slash(pos: Vector3, basis: Basis, col: Color, radius := 1.8, arc := 2.4, tilt := 0.0, life := 0.2, thick := 0.28) -> void:
+	if not I: return
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 24
+	for i in n:
+		var a0 := -arc * 0.5 + arc * i / n; var a1 := -arc * 0.5 + arc * (i + 1) / n
+		var f0 := sin(PI * i / n); var f1 := sin(PI * (i + 1) / n)
+		var o0 := Vector3(sin(a0), 0, -cos(a0)); var o1 := Vector3(sin(a1), 0, -cos(a1))
+		var p0 := o0 * radius; var p1 := o1 * radius; var q0 := o0 * (radius - thick * f0); var q1 := o1 * (radius - thick * f1)
+		for v in [[p0, Color(1, 1, 1, f0)], [q0, Color(1, 1, 1, 0)], [p1, Color(1, 1, 1, f1)], [p1, Color(1, 1, 1, f1)], [q0, Color(1, 1, 1, 0)], [q1, Color(1, 1, 1, 0)]]:
+			st.set_color(v[1]); st.add_vertex(v[0])
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit()
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.vertex_color_use_as_albedo = true; m.albedo_color = col * 2.2; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.transform = Transform3D(basis * Basis(Vector3.FORWARD, tilt), pos)
+	I._track(mi, life, func(nd: MeshInstance3D, k: float):
+		(nd.material_override as StandardMaterial3D).albedo_color.a = 1.0 - k
+		nd.scale = Vector3.ONE * (0.85 + k * 0.3))
+
+## Ground warning circle projected onto terrain and buildings.
+static func warn(pos: Vector3, radius: float, life: float, col := Color("e5341f")) -> Decal:
+	if not I: return null
+	var d := Decal.new(); d.texture_albedo = I._warn_tex; d.modulate = col; d.size = Vector3(radius * 2, 5, radius * 2); d.position = pos
+	d.emission_energy = 3.0; d.texture_emission = I._warn_tex
+	d.upper_fade = 0.2; d.lower_fade = 0.2; d.cull_mask = 1
+	I._track(d, life, func(n: Decal, k: float): n.albedo_mix = 0.35 + k * 0.65; n.modulate.a = 0.4 + 0.6 * k; n.emission_energy = 1.0 + k * 5.0)
+	return d
+
+static func bolt(at: Vector3, col := Color("dff1ff")) -> void:
+	if not I: return
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts := []
+	var x := at.x; var z := at.z
+	for i in 15:
+		pts.append(Vector3(x, at.y + i * 4.5, z)); x += randf_range(-1.6, 1.6); z += randf_range(-1.6, 1.6)
+	var cam := I.get_viewport().get_camera_3d()
+	for i in pts.size() - 1:
+		var a: Vector3 = pts[i]; var b: Vector3 = pts[i + 1]
+		var side := (b - a).cross((cam.global_position - a) if cam else Vector3.BACK).normalized() * (0.35 - i * 0.012)
+		for v in [a - side, a + side, b + side, a - side, b + side, b - side]: st.add_vertex(v)
+		if i % 4 == 2:
+			var c := b; var c2 := c + Vector3(randf_range(-4, 4), randf_range(-3, 1), randf_range(-4, 4))
+			var sd := (c2 - c).cross(Vector3.UP).normalized() * 0.12
+			for v in [c - sd, c + sd, c2 + sd, c - sd, c2 + sd, c2 - sd]: st.add_vertex(v)
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit()
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = col; m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = 16.0
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	I._track(mi, 0.32, func(n: MeshInstance3D, k: float): (n.material_override as StandardMaterial3D).albedo_color.a = 1.0 if k < 0.3 or (k > 0.45 and k < 0.7) else 0.25)
+	var l := OmniLight3D.new(); l.light_color = Color("cfe4ff"); l.light_energy = 18.0; l.omni_range = 40.0; l.position = at + Vector3(0, 6, 0); l.shadow_enabled = true
+	I._track(l, 0.35, func(n: OmniLight3D, k: float): n.light_energy = 18.0 * (1.0 - k))
+	ring(at, Color("cfeaff"), 4.5, 0.45, 6.0)
+	burst(at + Vector3(0, 0.3, 0), Color("bfe6ff"), 40, 12.0, 0.1, 0.5, 12.0, 4.0)
+	burst(at + Vector3(0, 0.2, 0), Color("8a7d68"), 24, 5.0, 0.7, 0.9, 3.0, 2.0, true)
+
+## Rock spikes erupting from the ground in a spiral (Mountain Fall).
+static func quake(at: Vector3, radius: float) -> void:
+	if not I: return
+	var rock := Mats.pbr("cliff_side", 1.5, Color("9a9080"))
+	for i in 15:
+		var a := i * 2.4; var d := 1.4 + i * radius / 18.0
+		var x := at.x + sin(a) * d; var z := at.z + cos(a) * d
+		var y := Terrain.h(x, z)
+		if absf(y - at.y) > 2.0: y = at.y
+		var mi := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.02; cm.bottom_radius = 0.3 + d * 0.05; cm.height = 1.2 + d * 0.22; cm.radial_segments = 5
+		mi.mesh = cm; mi.material_override = rock
+		mi.rotation = Vector3(cos(a) * 0.4, a, -sin(a) * 0.4)
+		var h0 := cm.height
+		I._track(mi, 1.0, func(n: MeshInstance3D, k: float): n.position = Vector3(x, y - h0 * 0.5 + h0 * 0.9 * smoothstep(0.0, 0.1, k) - h0 * smoothstep(0.65, 1.0, k), z))
+
+## Glowing translucent palm that flies forward (Qi Palm).
+static func palm_mesh(col: Color, s: float) -> MeshInstance3D:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var parts := [[Vector3(0, 0, 0), Vector3(0.9, 0.95, 0.25)]]
+	for k in 4: parts.append([Vector3(-0.36 + k * 0.24, 0.8, 0), Vector3(0.19, [0.62, 0.8, 0.84, 0.66][k], 0.2)])
+	parts.append([Vector3(0.62, 0.05, 0), Vector3(0.22, 0.6, 0.2)])
+	for p in parts:
+		var bm := BoxMesh.new(); bm.size = p[1]
+		st.append_from(bm, 0, Transform3D(Basis.IDENTITY, p[0] + Vector3(0, p[1].y * 0.5 - 0.45, 0)))
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit()
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(col.r, col.g, col.b, 0.55); m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = 3.0; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m; mi.scale = Vector3.ONE * s; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi

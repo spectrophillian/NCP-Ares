@@ -1,0 +1,47 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+config/name="Nine Cloud Peak"
+config/description="A small wuxia / cultivation action game."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+
+[autoload]
+G="*res://scripts/core/game_state.gd"
+Sfx="*res://scripts/core/synth.gd"
+
+[display]
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/mode=3
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/vsync/vsync_mode=1
+
+[physics]
+common/physics_ticks_per_second=60
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+renderer/rendering_method="forward_plus"
+anti_aliasing/quality/msaa_3d=0
+anti_aliasing/quality/screen_space_aa=0
+anti_aliasing/quality/use_taa=false
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=0
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=0
+mesh_lod/lod_change/threshold_pixels=28.0
+textures/default_filters/anisotropic_filtering_level=0
+shading/overrides/force_vertex_shading=true
+
+[shader_globals]
+
+ps2_terrain_h={
+"type": "sampler2D",
+"value": ""
+}
+ps2_grime={
+"type": "sampler2D",
+"value": ""
+}

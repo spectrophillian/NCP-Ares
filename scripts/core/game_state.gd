@@ -1,0 +1,625 @@
+extends Node
+## Progression, inventory, missions and saving. Autoloaded as `G`.
+
+signal banner(title: String, sub: String, dur: float)
+signal toast(text: String, color: Color)
+signal changed
+
+# ───────────── tuning: change these to rebalance ─────────────
+# Qi realms: 12 major realms of 9 stages each. Requirements climb exponentially (see qi_need) and every
+# major realm closes with a heavenly tribulation. Art unlocks key on the major realm index (ARTS.r).
+const REALMS := [
+	{n = "Mortal", z = "凡人", robe = Color("8d7a5c"), trim = Color("4a3526"), aura = Color("c8d8c0"), art = ""},
+	{n = "Qi Condensation", z = "炼气", robe = Color("5f8f80"), trim = Color("1d4446"), aura = Color("4fe0a8"),
+		art = "New art: Mountain Fall (E). You can now double jump. Elder Wen will speak with you about your path."},
+	{n = "Foundation Establishment", z = "筑基", robe = Color("dfe3dc"), trim = Color("1c6f7d"), aura = Color("7fe0ff"),
+		art = "New art: Flying Swords (R). Jump a third time in the air to ride your sword."},
+	{n = "Golden Core", z = "金丹", robe = Color("f3ead2"), trim = Color("c08a1e"), aura = Color("ffd35a"),
+		art = "Your core shines across the valley. The Crimson Elder waits on the Summit of Severed Clouds."},
+	{n = "Nascent Soul", z = "元婴", robe = Color("e8e2f0"), trim = Color("5a3e8a"), aura = Color("c9a8ff"), art = "A soul is born within your core."},
+	{n = "Spirit Severing", z = "化神", robe = Color("dfe9ee"), trim = Color("2b5f7a"), aura = Color("9ad8ff"), art = "You sever the mortal threads of your spirit."},
+	{n = "Void Refinement", z = "炼虚", robe = Color("d6d8de"), trim = Color("2a2f3a"), aura = Color("b0c4de"), art = "The void bends to your breath."},
+	{n = "Body Integration", z = "合体", robe = Color("efe6d8"), trim = Color("7a3a1e"), aura = Color("ffb27a"), art = "Spirit and flesh become one."},
+	{n = "Great Ascension", z = "大乘", robe = Color("f5efe0"), trim = Color("9a7a2a"), aura = Color("ffe9a8"), art = "The heavens begin to take notice."},
+	{n = "Tribulation Crossing", z = "渡劫", robe = Color("e6ecf2"), trim = Color("2a4a8a"), aura = Color("8ab8ff"), art = "Every step now invites the lightning."},
+	{n = "True Immortal", z = "真仙", robe = Color("fbf8f0"), trim = Color("3a8a7a"), aura = Color("aaffe8"), art = "You stand beyond death."},
+	{n = "Golden Immortal", z = "金仙", robe = Color("fff6dc"), trim = Color("c8961e"), aura = Color("ffe070"), art = "Your name is written in the heavens."},
+]
+const MINORS := 9
+const LAST := 12 * 9 - 1     # Golden Immortal IX: the end of the Qi ladder
+const NUMERALS := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"]
+const BOSS_LVL := 27        # Golden Core I: the Crimson Elder comes down to meet you
+
+# Body realms: a separate ladder (health and damage), raised by training, fighting and taking blows.
+const BODY := [
+	{n = "Skin Tempering", z = "炼皮"}, {n = "Flesh Forging", z = "锻肉"}, {n = "Sinew Binding", z = "缚筋"},
+	{n = "Bone Refining", z = "炼骨"}, {n = "Marrow Washing", z = "洗髓"}, {n = "Blood Renewal", z = "换血"},
+	{n = "Bronze Body", z = "铜身"}, {n = "Iron Body", z = "铁身"}, {n = "Jade Body", z = "玉身"}, {n = "Diamond Body", z = "金刚"},
+	{n = "Golden Body", z = "金身"}, {n = "Undying Body", z = "不灭"},
+]
+const BLAST := 12 * 9 - 1
+
+# Paths, chosen from Qi Condensation on. Each has two leanings.
+const PATHS := {
+	righteous = {n = "Righteous Path", g = "正", col = Color("f0e6c0"),
+		desc = "Cultivation deepens the longer you sit or train without stopping (up to 3×). Good deeds (reputation) raise all cultivation. 1.25× breakthrough speed.",
+		subs = {radiant = {n = "Radiant Heart", d = "1.5× breakthrough speed, 0.8× health"}, steadfast = {n = "Steadfast Heart", d = "1.25× health"}}},
+	demonic = {n = "Demonic Path", g = "魔", col = Color("e0465a"),
+		desc = "1.5× health, 1.25× damage, 1.25× spirit stones; 0.75× qi and breakthrough speed. Infamy raises health (up to 3×). Foes drop blood stones: burn them for a surge of cultivation.",
+		subs = {ruthless = {n = "Ruthless Heart", d = "a further 1.4× health, but 0.8× damage"}, abyssal = {n = "Abyssal Heart", d = "a further 1.5× spirit stones"}}},
+	beast = {n = "Beast Path", g = "妖", col = Color("e0a050"),
+		desc = "Grows a beast core: each refinement multiplies qi by 1.48, at ten times the stones of the last. Kills feed you more essence. 0.7× health and damage, 0.75× spirit stones.",
+		subs = {feral = {n = "Feral Heart", d = "1.15× health, 0.85× spirit stones"}, primal = {n = "Primal Heart", d = "1.2× spirit stones, 0.8× health"}}},
+}
+
+# Cultivation methods: one is practised at a time; tiers unlock with the Qi realm.
+const METHODS := {
+	gather = {n = "Cloud-Drinking Sutra", g = "吞", qi = [1.25, 2.5, 3.75, 5.0, 6.5], bt = [0.8, 1.5, 2.25, 3.0, 4.0],
+		desc = "Drinks qi greedily, but the barriers resist."},
+	pierce = {n = "Barrier-Piercing Sutra", g = "破", qi = [0.9, 1.6, 2.4, 3.2, 4.2], bt = [1.4, 2.6, 4.0, 5.3, 6.8],
+		desc = "Gathers slowly, but breaks barriers swiftly."},
+	still = {n = "Still Water Sutra", g = "静", qi = [1.0, 2.0, 3.0, 4.0, 5.0], bt = [1.0, 2.0, 3.0, 4.0, 5.0],
+		desc = "Even in all things."},
+}
+const METHOD_TIERS := ["Novice", "Adept", "Advanced", "Expert", "Peak"]
+const METHOD_REQ := [0, 2, 3, 5, 8]          # major Qi realm needed per tier
+const METHOD_COST := [2, 6, 15, 35, 70]      # sect merit per tier
+
+const ARTS := [
+	{k = "q", n = "Qi Palm", g = "掌", qi = 14.0, cd = 0.9, r = 0},
+	{k = "e", n = "Mountain Fall", g = "山", qi = 28.0, cd = 5.0, r = 1},
+	{k = "r", n = "Flying Swords", g = "剑", qi = 38.0, cd = 9.0, r = 2},
+	{k = "c", n = "Meditate", g = "坐"},
+	{k = "t", n = "Train Body", g = "练"},
+	{k = "b", n = "Break Through", g = "破"},
+]
+
+const PILLS := {
+	heal = {n = "Jade Marrow Pill", g = "愈", price = 6, desc = "Restores half your health over two seconds."},
+	qi = {n = "Spirit Gathering Pill", g = "气", price = 5, desc = "Refills your qi at once."},
+	essence = {n = "Essence Condensing Pill", g = "精", price = 14, desc = "Adds a quarter of a stage as essence. Meditate to refine it."},
+	calm = {n = "Calm Spirit Pill", g = "宁", price = 8, desc = "Clears all fatigue at once."},
+	ward = {n = "Thunder Ward Pill", g = "雷", price = 20, desc = "Lightning of your next tribulation deals 40% less."},
+}
+const PILL_KEYS := ["heal", "qi", "essence", "calm"]  # hotkeys 1-4; the ward is used automatically
+
+const MANUALS := {
+	palm = {n = "Azure Palm Scripture", g = "掌", cost = [3, 6, 10], desc = "Qi Palm deals 25% more and grows larger per level."},
+	mountain = {n = "Collapsing Mountain Manual", g = "山", cost = [4, 8, 12], desc = "Mountain Fall's quake grows wider and harder per level."},
+	swords = {n = "Myriad Swords Canon", g = "剑", cost = [5, 9, 14], desc = "Two more flying swords per level, each striking harder."},
+	body = {n = "Bronze Bone Method", g = "骨", cost = [3, 6, 9], desc = "+12% health and +8% strike damage per level."},
+	step = {n = "Cloud Step Treatise", g = "步", cost = [3, 6, 9], desc = "Dodge recovers faster and costs less stamina per level."},
+}
+
+const MISSIONS := {
+	bandits = {n = "Scatter the Black Ridge Bandits", foe = "bandit", count = 6, stones = 14, merit = 3, where = "Black Ridge camp, south-west",
+		text = "Bandits have been robbing pilgrims on the valley road. Break their camp on Black Ridge."},
+	foxes = {n = "Cull the Maddened Fox Spirits", foe = "fox", count = 5, stones = 10, merit = 2, where = "Pine forest, east",
+		text = "Spirit foxes in the eastern pines have tasted demonic qi and turned on travellers. Thin their numbers."},
+	demons = {n = "Purge the Sunken Shrine", foe = "demon", count = 4, stones = 22, merit = 5, where = "Sunken Shrine ruins, south-east",
+		text = "Demonic cultivators gather in the old shrine. Strike before their ritual matures. They shoot bolts: guard just before impact to throw them back."},
+	ridge = {n = "Cleanse the Scorched Ridge", foe = "demon", count = 8, stones = 40, merit = 9, where = "Scorched Ridge, far south-west", req = 3,
+		text = "Blood cultivators have made a camp in the ash on the Scorched Ridge. Only a Golden Core should go. Burn them out."},
+	frost = {n = "Hold the Frost Pass", foe = "fox", count = 10, stones = 60, merit = 14, where = "Frost Pass, below the summit", req = 5,
+		text = "Frost-maddened spirit beasts pour down the pass below the summit. Hold it."},
+}
+
+# ───────────── progression ─────────────
+var lvl := 0             # Qi level: major realm × 9 + stage
+var cult := 0.0
+var ess := 0.0
+var blvl := 0            # Body level
+var bpts := 0.0
+var fatigue := 0.0       # 0..100: training raises it, rest and meditation lower it; death sets it to 100
+var path := ""           # "", righteous, demonic, beast
+var sub := ""
+var rep := 0.0           # reputation: positive from sect work, negative (infamy) from killing guards and dark contracts
+var core := 0            # beast core refinements
+var blood := 0           # blood stones (demonic)
+var blood_boost := 0.0   # active blood surge: extra multiplier and seconds left
+var blood_t := 0.0
+var method := "still"
+var methods := {still = 0, gather = -1, pierce = -1}   # tier owned, -1 = not learnt
+var serene := 0.0        # seconds of unbroken cultivation (righteous)
+var dark := ""           # active demonic contract
+var dark_n := 0
+var kills := 0
+var time := 0.0
+var won := false
+var sat := false
+var stones := 0
+var merit := 0
+var pills := {heal = 1, qi = 1, essence = 0, calm = 1, ward = 0}
+var manuals := {palm = 0, mountain = 0, swords = 0, body = 0, step = 0}
+var mission := ""        # active mission id
+var mission_n := 0
+var missions_done := {}
+var female := false
+var met_elder := false
+
+func realm(l := -1) -> int:
+	return mini(REALMS.size() - 1, (lvl if l < 0 else l) / MINORS)
+func brealm(b := -1) -> int:
+	return mini(BODY.size() - 1, (blvl if b < 0 else b) / MINORS)
+static func qi_need(l: int) -> float:
+	return 30.0 * pow(1.38, l) * pow(2.6, l / 9)
+static func body_need(b: int) -> float:
+	return 60.0 * pow(1.3, b) * pow(2.4, b / 9)
+func need() -> float:
+	return qi_need(lvl)
+func bneed() -> float:
+	return body_need(blvl)
+func full() -> bool:
+	return lvl < LAST and cult >= need()
+func bfull() -> bool:
+	return blvl < BLAST and bpts >= bneed()
+func major_next() -> bool:
+	return lvl % MINORS == MINORS - 1
+
+# combat numbers: the same formulas rate foes, so a fight between equal ranks is even
+static func hp_at(b: int, l: int) -> float:
+	return 100.0 * pow(1.17, b) * pow(1.06, l)
+static func dmg_at(l: int, b: int) -> float:
+	return 10.0 * pow(1.17, l) * pow(1.06, b)
+
+func path_hp() -> float:
+	var k := 1.0
+	match path:
+		"demonic":
+			k = 1.5 * minf(3.0, 1.0 + 0.5 * log(1.0 + maxf(0.0, -rep)) / log(100.0))
+			if sub == "ruthless": k *= 1.4
+		"beast": k = 0.7 * (1.15 if sub == "feral" else 0.8 if sub == "primal" else 1.0)
+		"righteous": k = 1.25 if sub == "steadfast" else 0.8 if sub == "radiant" else 1.0
+	return k
+func path_dmg() -> float:
+	match path:
+		"demonic": return 1.25 * (0.8 if sub == "ruthless" else 1.0)
+		"beast": return 0.7
+	return 1.0
+func stone_mult() -> float:
+	match path:
+		"demonic": return 1.25 * (1.5 if sub == "abyssal" else 1.0)
+		"beast": return 0.75 * (0.85 if sub == "feral" else 1.2 if sub == "primal" else 1.0)
+	return 1.0
+
+func max_hp(l := -1, b := -1) -> float:
+	return hp_at(blvl if b < 0 else b, lvl if l < 0 else l) * (1.0 + 0.12 * manuals.body) * path_hp() * gear_mult("robe") * buff("hp")
+func max_qi(l := -1) -> float:
+	return 60.0 + 12.0 * (lvl if l < 0 else l)
+func power(l := -1) -> float:
+	return dmg_at(lvl if l < 0 else l, blvl) * (1.0 + 0.08 * manuals.body) * path_dmg() * gear_mult("sword") * buff("str") * refine_mult()
+
+func serene_mult() -> float:
+	return 1.0 + minf(2.0, serene / 90.0) if path == "righteous" else 1.0
+func rep_mult() -> float:
+	return 1.0 + 0.2 * log(1.0 + maxf(0.0, rep)) / log(10.0) if path == "righteous" else 1.0
+func core_mult() -> float:
+	return pow(1.48, core) if path == "beast" else 1.0
+func core_cost() -> int:
+	return int(5 * pow(10, core))
+func blood_mult() -> float:
+	return 1.0 + blood_boost if blood_t > 0.0 else 1.0
+func method_tier(k := "") -> int:
+	return int(methods.get(method if k == "" else k, -1))
+
+## Qi gained per second while meditating, before the place's multiplier.
+func qi_rate() -> float:
+	var m := method_tier()
+	var k: float = METHODS[method].qi[m] if m >= 0 else 1.0
+	k *= serene_mult() * rep_mult() * core_mult() * blood_mult() * gear_mult("pendant") * buff("qi")
+	if path == "demonic": k *= 0.75
+	return need() / (25.0 * pow(1.045, lvl)) * k
+## Body points per second while training, before the place's multiplier and fatigue.
+func body_rate() -> float:
+	return bneed() / (25.0 * pow(1.045, blvl)) * serene_mult() * blood_mult() * gear_mult("weights") * buff("body") * (0.5 if fatigue >= 100.0 else 1.0)
+## Breakthrough speed multiplier.
+func btr() -> float:
+	var m := method_tier()
+	var k: float = METHODS[method].bt[m] if m >= 0 else 1.0
+	match path:
+		"righteous": k *= 1.25 * (1.5 if sub == "radiant" else 1.0)
+		"demonic": k *= 0.75
+	return k * blood_mult() * gear_mult("ring") * buff("bt")
+## Seconds of channelling a breakthrough takes.
+func bt_time(body := false) -> float:
+	return 2.5 * pow(1.035, blvl if body else lvl) / btr()
+
+func stage_name() -> String:
+	return "Peak" if lvl >= LAST else NUMERALS[lvl % MINORS]
+func body_name() -> String:
+	return "%s %s" % [BODY[brealm()].n, NUMERALS[blvl % MINORS]]
+func realm_data() -> Dictionary:
+	return REALMS[realm()]
+func rank_name(l: int, b: int) -> String:
+	return "%s %s · %s %s" % [REALMS[mini(11, l / 9)].n, NUMERALS[l % 9], BODY[mini(11, b / 9)].n, NUMERALS[b % 9]]
+
+## Big numbers the way cultivators count them: 1.2K, 34.5M, 6.7B, 8.9T, then Qa, Qi, Sx...
+static func fmt(x: float) -> String:
+	var u := ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"]
+	var a := absf(x); var i := 0
+	while a >= 1000.0 and i < u.size() - 1: a /= 1000.0; i += 1
+	if i == 0: return str(int(roundf(x))) if absf(x) >= 10.0 or is_equal_approx(x, roundf(x)) else "%.1f" % x
+	return ("-" if x < 0 else "") + ("%.1f" % a if a < 100.0 else "%d" % int(a)) + u[i]
+
+func pill_price(k: String) -> int:
+	return int(roundf(PILLS[k].price * stone_scale()))
+
+func add_body(x: float) -> void:
+	if blvl < BLAST: bpts = minf(bneed(), bpts + x)
+
+func add_essence(x: float) -> void:
+	if lvl < LAST:
+		ess = minf(maxf(0.0, need() - cult), ess + x)
+	changed.emit()
+
+const DARK := {
+	guards = {n = "Silence the Valley Guards", foe = "guard", count = 3, blood = 12, rep = 300.0,
+		text = "The sect's guards walk the valley road as if they own it. Cut down three. No one will mourn them."},
+	foxes = {n = "Harvest Fox Spirit Hearts", foe = "fox", count = 8, blood = 8, rep = 120.0,
+		text = "Spirit fox hearts feed a blood ritual. Bring me eight."},
+	bandits = {n = "Bleed the Black Ridge", foe = "bandit", count = 10, blood = 10, rep = 150.0,
+		text = "Bandit blood is cheap but it is blood. Spill ten men's worth at the camp."},
+}
+
+func on_kill(foe: String) -> void:
+	kills += 1
+	if foe == "guard": rep -= 60.0 * (1 + realm())
+	# technique-users count toward tasks as their kin
+	foe = {blood = "demon", master = "demon", ember = "demon", rogue = "bandit", tiger = "bandit", assassin = "bandit", frost = "fox"}.get(foe, foe)
+	if dark != "" and DARK[dark].foe == foe and dark_n < DARK[dark].count:
+		dark_n += 1
+		if dark_n >= DARK[dark].count: toast.emit("Contract fulfilled. Return to the Veiled Man at the shrine.", Color("e0465a"))
+		else: toast.emit("%s  %d / %d" % [DARK[dark].n, dark_n, DARK[dark].count], Color("e0a0a0"))
+	if mission != "" and MISSIONS[mission].foe == foe and mission_n < MISSIONS[mission].count:
+		mission_n += 1
+		if mission_n >= MISSIONS[mission].count:
+			toast.emit("Mission complete. Report to Elder Wen at the sect.", Color("f0bf4c"))
+		else:
+			toast.emit("%s  %d / %d" % [MISSIONS[mission].n, mission_n, MISSIONS[mission].count], Color("f6eddb"))
+	changed.emit()
+
+func mission_ready() -> bool:
+	return mission != "" and mission_n >= MISSIONS[mission].count
+
+func mission_stones(m: Dictionary) -> int:
+	return int(roundf(m.stones * 1.5 * stone_scale() * stone_mult()))
+func mission_merit(m: Dictionary) -> int:
+	return int(m.merit * (1 + realm() / 2))
+func mission_rep(m: Dictionary) -> float:
+	return 20.0 * m.merit * (1.0 + realm())
+
+func dark_ready() -> bool:
+	return dark != "" and dark_n >= DARK[dark].count
+func dark_blood(m: Dictionary) -> int:
+	return int(m.blood * (1 + realm() / 2))
+func dark_rep(m: Dictionary) -> float:
+	return m.rep * (1.0 + realm())
+func dark_turn_in() -> Dictionary:
+	var m: Dictionary = DARK[dark]
+	blood += dark_blood(m); rep -= dark_rep(m); stones += mission_stones({stones = m.blood})
+	dark = ""; dark_n = 0
+	changed.emit(); save()
+	return m
+## Burn blood stones for a surge: cultivation and breakthrough speed doubled (and more with more stones).
+func burn_blood(n: int) -> void:
+	if blood < n: return
+	blood -= n; blood_boost = 1.0 + 0.1 * (n - 5); blood_t = 90.0
+	changed.emit()
+
+func turn_in() -> Dictionary:
+	var m: Dictionary = MISSIONS[mission]
+	stones += mission_stones(m); merit += mission_merit(m); rep += mission_rep(m)
+	missions_done[mission] = int(missions_done.get(mission, 0)) + 1
+	mission = ""; mission_n = 0
+	changed.emit(); save()
+	return m
+
+# ───────────── gear, herbs, alchemy, techniques ─────────────
+# Gear: one piece per slot, six tiers. A piece below its realm requirement lies dormant.
+const GEAR := {
+	sword = {n = "Sword", stat = "Strike", g = "剑", names = ["Iron Jian", "Spirit-Steel Jian", "Gold-Vein Jian", "Thunder-Forged Jian", "Jade Dragon Jian", "Starfall Jian"]},
+	robe = {n = "Robe", stat = "Health", g = "袍", names = ["Quilted Robe", "Silk Battle Robe", "Gold-Thread Robe", "Cloudweave Robe", "Jade Scale Robe", "Starlight Robe"]},
+	pendant = {n = "Pendant", stat = "Qi gathering", g = "坠", names = ["Bronze Pendant", "Silver Pendant", "Gold Pendant", "Platinum Pendant", "Jade Pendant", "Star-Jade Pendant"]},
+	ring = {n = "Ring", stat = "Breakthrough speed", g = "戒", names = ["Bronze Ring", "Silver Ring", "Gold Ring", "Platinum Ring", "Jade Ring", "Star-Jade Ring"]},
+	weights = {n = "Weights", stat = "Body training", g = "钧", names = ["10-Jin Weights", "100-Jin Weights", "1,000-Jin Weights", "10,000-Jin Weights", "100,000-Jin Weights", "Mountain Weights"]},
+}
+const GEAR_MULT := [1.2, 1.5, 2.0, 3.0, 5.0, 8.0]
+const WEIGHT_MULT := [1.25, 2.0, 3.5, 6.0, 10.0, 18.0]
+const GEAR_REQ := [0, 1, 2, 3, 5, 7]          # Qi realm (body realm for weights)
+const GEAR_TIER_COL := [Color("b08050"), Color("c8ccd4"), Color("f0c050"), Color("d8e8f0"), Color("70e0a0"), Color("c8a8ff")]
+const WEIGHT_COST := [40, 400, 4000, 25000, 120000, 600000]
+const SMITH_COST := {sword = [30, 300], robe = [30, 300]}   # the smith only forges the first two tiers
+
+const HERBS := {
+	ginseng = {n = "Mountain Ginseng", aff = "earth", time = 3.0},
+	stoneroot = {n = "Stoneroot Tuber", aff = "earth", time = 4.5},
+	moonpetal = {n = "Moonpetal", aff = "heaven", time = 5.0},
+	starberry = {n = "Starberry Vine", aff = "heaven", time = 6.0},
+	ghostgrass = {n = "Ghost-Whisper Grass", aff = "yin", time = 4.0},
+	bloodlotus = {n = "Blood Lotus", aff = "yin", time = 6.0},
+	lingzhi = {n = "Sun Lingzhi", aff = "yang", time = 4.0},
+	flameorchid = {n = "Flame Orchid", aff = "yang", time = 7.0},
+}
+const AFF := {earth = {n = "Earth", col = Color("c8a060")}, heaven = {n = "Heaven", col = Color("cfe6ff")}, yin = {n = "Yin", col = Color("b070e0")}, yang = {n = "Yang", col = Color("ff7a3a")}}
+const AGES := ["1-year", "10-year", "100-year", "1,000-year", "10,000-year", "100,000-year"]
+
+# Alchemy: four herbs in, one elixir out. Grade from the herbs' total potency (10 per age step) and mastery.
+const RECIPES := {
+	breach = {n = "Barrier-Breaking Pill", g = "破", need = ["earth", "earth", "earth", "earth"], stat = "bt", dur = 600.0, d = "breakthrough speed"},
+	breath = {n = "Heaven's Breath Pill", g = "天", need = ["heaven", "heaven", "earth", "earth"], stat = "qi", dur = 600.0, d = "qi gathering"},
+	marrow = {n = "Iron Marrow Pill", g = "髓", need = ["yang", "yang", "yang", "yang"], stat = "body", dur = 600.0, d = "body training"},
+	tide = {n = "Blood Tide Pill", g = "血", need = ["yin", "yin", "yang", "yang"], stat = "war", dur = 300.0, d = "strike and health"},
+	serene = {n = "Serene Heart Pill", g = "宁", need = ["yin", "yin", "yin", "yin"], stat = "calm", dur = 600.0, d = "clears fatigue and halves new fatigue"},
+	failed = {n = "Failed Pill", g = "渣", need = [], stat = "qi", dur = 300.0, d = "a little qi gathering"},
+}
+const GRADES := ["Low", "Middle", "High", "Expert", "Master", "Peak"]
+const GRADE_MIN := [40, 80, 120, 160, 200, 240]
+const GRADE_MULT := [1.3, 1.6, 2.0, 2.6, 3.4, 4.5]
+
+# Techniques: learnt from manuals that certain foes carry. Each has a requirement before it can be used.
+const TECHS := {
+	sense = {n = "Qi Sense", g = "感", key = "", d = "See foes' ranks and health, and sense qi and training grounds on the compass. Foes of a higher realm stay hidden.", from = "Rogue Disciples"},
+	heavy = {n = "Iron Mountain Fist", g = "拳", key = "Z", qi = 10.0, cd = 6.0, d = "A slow, crushing blow for four times your strike.", from = "Valley Guards", req = "1 body breakthrough"},
+	burst = {n = "Dantian Burst", g = "爆", key = "X", qi = 30.0, cd = 12.0, d = "Release all your qi at once. Range and damage grow with the qi spent.", from = "Iron Tiger Wu", req = "3 qi breakthroughs"},
+	refine = {n = "Blood-Boiling Art", g = "沸", key = "V", cd = 25.0, d = "Burn 30% of your qi: for 10 s strike, speed and toughness surge (more with a stronger body).", from = "Shadow Assassins", req = "Skin Tempering complete"},
+	pressure = {n = "Qi Pressure", g = "压", key = "G", cd = 20.0, d = "Spend half your qi to crush the air around you for 6 s: foes slow and suffer. Two realms below you, they wither; six below, they die.", from = "the Renegade Sect Master", req = "10 qi breakthroughs"},
+}
+const TECH_KEYS := ["heavy", "burst", "refine", "pressure"]
+
+var gear := {sword = -1, robe = -1, pendant = -1, ring = -1, weights = -1}
+var herbs := {}        # "ginseng:2" -> count
+var elixirs := {}      # "breach:3" -> count  (recipe:grade)
+var buffs := []        # [{k, stat, mult, t}]
+var techs := {}        # id -> true
+var seen := {}         # one-time tutorials already shown (id -> true)
+var harvest_xp := 0
+var alch_xp := 0
+var chest_t := {}      # chest id -> G.time when it refills
+var refine_t := 0.0    # Blood-Boiling Art seconds left
+
+func gear_req(slot: String, tier: int) -> bool:
+	return (brealm() if slot == "weights" else realm()) >= GEAR_REQ[tier]
+func gear_mult(slot: String) -> float:
+	var t := int(gear[slot])
+	if t < 0 or not gear_req(slot, t): return 1.0
+	return WEIGHT_MULT[t] if slot == "weights" else GEAR_MULT[t]
+func gear_name(slot: String, tier: int) -> String:
+	return GEAR[slot].names[tier]
+## A new piece: kept if better, otherwise melted down for stones. Returns a line for the toast.
+func give_gear(slot: String, tier: int) -> String:
+	tier = clampi(tier, 0, 5)
+	if tier > int(gear[slot]):
+		gear[slot] = tier; changed.emit()
+		return "%s %s" % [GEAR[slot].g, gear_name(slot, tier)] + ("" if gear_req(slot, tier) else " (dormant until %s)" % (BODY if slot == "weights" else REALMS)[GEAR_REQ[tier]].n)
+	var st := int(stone_scale() * 20.0 * (tier + 1))
+	stones += st; changed.emit()
+	return "%s (melted for %s stones)" % [gear_name(slot, tier), fmt(st)]
+
+func harvest_lvl() -> int:
+	return 1 + int(sqrt(harvest_xp * 2.0))
+func alch_lvl() -> int:
+	return 1 + int(sqrt(alch_xp * 1.5))
+func herb_key(id: String, age: int) -> String:
+	return "%s:%d" % [id, age]
+func add_herb(id: String, age: int, n := 1) -> void:
+	var k := herb_key(id, age); herbs[k] = int(herbs.get(k, 0)) + n; changed.emit()
+func herb_count(aff: String) -> int:
+	var n := 0
+	for k in herbs: if HERBS[k.get_slice(":", 0)].aff == aff: n += int(herbs[k])
+	return n
+## Pick four herbs for a recipe (best or weakest first). Returns [] if you lack them.
+func pick_herbs(rid: String, best: bool) -> Array:
+	var need: Array = RECIPES[rid].need
+	var pool := {}
+	for k in herbs:
+		for i in int(herbs[k]): pool[k + "#" + str(i)] = k
+	var used := []; var taken := {}
+	for aff in need:
+		var cand := []
+		for kk in pool:
+			var k: String = pool[kk]
+			if taken.has(kk) or HERBS[k.get_slice(":", 0)].aff != aff: continue
+			cand.append(kk)
+		if cand.is_empty(): return []
+		cand.sort_custom(func(a, b): return int(pool[a].get_slice(":", 1)) > int(pool[b].get_slice(":", 1)) if best else int(pool[a].get_slice(":", 1)) < int(pool[b].get_slice(":", 1)))
+		taken[cand[0]] = true; used.append(pool[cand[0]])
+	return used
+func potency(picked: Array) -> float:
+	var p := 0.0
+	for k: String in picked: p += 10.0 * (int(k.get_slice(":", 1)) + 1)
+	return p * (1.0 + 0.02 * (alch_lvl() - 1))
+func grade_of(p: float) -> int:
+	var g := -1
+	for i in GRADE_MIN.size(): if p >= GRADE_MIN[i]: g = i
+	return g
+## Concoct at the cauldron. Returns {ok, rid, grade}.
+func concoct(rid: String, best: bool) -> Dictionary:
+	var picked := pick_herbs(rid, best)
+	if picked.is_empty(): return {ok = false}
+	for k: String in picked:
+		herbs[k] = int(herbs[k]) - 1
+		if herbs[k] <= 0: herbs.erase(k)
+	var gr := grade_of(potency(picked))
+	var ok := gr >= 0 and randf() < minf(0.97, 0.6 + 0.03 * alch_lvl())
+	alch_xp += maxi(1, gr + 1)
+	var key := "%s:%d" % [rid, gr] if ok else "failed:0"
+	elixirs[key] = int(elixirs.get(key, 0)) + 1
+	changed.emit(); save()
+	return {ok = ok, rid = rid if ok else "failed", grade = maxi(gr, 0)}
+func buff_limit() -> int:
+	return mini(5, 1 + brealm() / 3)
+## Take an elixir. Fails when every active slot is full (a stronger dose of the same pill replaces the old).
+func take_elixir(key: String) -> String:
+	var rid := key.get_slice(":", 0); var gr := int(key.get_slice(":", 1))
+	var r: Dictionary = RECIPES[rid]
+	var mult: float = 1.1 if rid == "failed" else GRADE_MULT[gr]
+	for b in buffs:
+		if b.k == rid:
+			if b.mult > mult: return "A stronger %s is already working." % r.n
+			buffs.erase(b); break
+	if buffs.size() >= buff_limit(): return "Your meridians hold no more (limit %d; a stronger body holds more)." % buff_limit()
+	elixirs[key] = int(elixirs[key]) - 1
+	if elixirs[key] <= 0: elixirs.erase(key)
+	buffs.append({k = rid, stat = r.stat, mult = mult, t = r.dur})
+	if r.stat == "calm": fatigue = 0.0
+	changed.emit()
+	return ""
+## Beast path: eat a herb raw for a minute of extra qi.
+func eat_herb(k: String) -> void:
+	var age := int(k.get_slice(":", 1))
+	herbs[k] = int(herbs[k]) - 1
+	if herbs[k] <= 0: herbs.erase(k)
+	for b in buffs:
+		if b.k == "meal": buffs.erase(b); break
+	buffs.append({k = "meal", stat = "qi", mult = 1.1 + 0.05 * (age + 1), t = 60.0})
+	changed.emit()
+func buff(stat: String) -> float:
+	var m := 1.0
+	for b in buffs:
+		if b.stat == stat or (stat in ["str", "hp"] and b.stat == "war"): m *= b.mult
+	return m
+func tick_buffs(dt: float) -> void:
+	var i := 0
+	while i < buffs.size():
+		buffs[i].t -= dt
+		if buffs[i].t <= 0.0:
+			var k: String = buffs[i].k
+			buffs.remove_at(i)
+			toast.emit("%s has worn off" % ("Your herb meal" if k == "meal" else RECIPES[k].n), Color(1, 1, 1, 0.7))
+		else: i += 1
+	if refine_t > 0.0: refine_t = maxf(0.0, refine_t - dt)
+func refine_mult() -> float:
+	return minf(3.0, 1.5 + 0.1 * brealm()) if refine_t > 0.0 else 1.0
+
+func tech_ready(k: String) -> bool:
+	if not techs.has(k): return false
+	match k:
+		"heavy": return blvl >= 1
+		"burst": return lvl >= 3
+		"refine": return blvl >= 9
+		"pressure": return lvl >= 10
+	return true
+func learn_tech(k: String) -> bool:
+	if techs.has(k): return false
+	techs[k] = true; changed.emit(); save()
+	return true
+
+## Stone values grow with rank so prices keep pace: about ×2 per major realm.
+func stone_scale(l := -1) -> float:
+	return pow(2.0, (lvl if l < 0 else l) / 9.0)
+
+# ───────────── saving ─────────────
+## One file per character in user://saves/. G.slot names the one being played; the newest file is the default.
+const SAVE_DIR := "user://saves/"
+const OLD_PATH := "user://save.json"   # the single save from before characters had names
+var slot := ""
+var char_name := ""
+var pending := ""          # "new" or "load": after the scene reloads for another character, skip the title and start
+var PATH: String:
+	get: return SAVE_DIR + slot + ".json"
+
+## Move the old single save in as the first character, then pick the most recently played one.
+func init_saves() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIR))
+	if FileAccess.file_exists(OLD_PATH):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(OLD_PATH))
+		if typeof(d) == TYPE_DICTIONARY:
+			if str(d.get("char_name", "")) == "": d.char_name = "Wanderer"
+			var f := FileAccess.open(SAVE_DIR + "c_wanderer.json", FileAccess.WRITE)
+			if f:
+				f.store_string(JSON.stringify(d)); f.close()
+				DirAccess.rename_absolute(ProjectSettings.globalize_path(OLD_PATH), ProjectSettings.globalize_path("user://save_pre_slots.json"))
+	if slot == "":
+		var all := list_saves()
+		if all.size(): slot = all[0].slot
+
+## Every character on disk, most recently played first: {slot, name, lvl, blvl, time, female, path, mtime}.
+func list_saves() -> Array:
+	var out := []
+	var dir := DirAccess.open(SAVE_DIR)
+	if dir == null: return out
+	for fn in dir.get_files():
+		if not fn.ends_with(".json") or fn.begins_with("zz_"): continue
+		var path := SAVE_DIR + fn
+		var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if typeof(d) != TYPE_DICTIONARY: continue
+		out.append({slot = fn.get_basename(), name = str(d.get("char_name", "Nameless")), lvl = int(d.get("lvl", 0)), blvl = int(d.get("blvl", 0)),
+			time = float(d.get("time", 0.0)), female = bool(d.get("female", false)), path = str(d.get("path", "")), mtime = FileAccess.get_modified_time(path)})
+	out.sort_custom(func(a, b): return a.mtime > b.mtime)
+	return out
+
+## A fresh file id for a new character (the name, made safe, plus the time so two of the same name can coexist).
+func new_slot(nm: String) -> String:
+	var safe := ""
+	for ch in nm.to_lower():
+		if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9"): safe += ch
+		elif safe != "" and not safe.ends_with("_"): safe += "_"
+	return "c_%s_%d" % [safe.left(20).trim_suffix("_"), int(Time.get_unix_time_from_system())]
+
+func delete_save(sl: String) -> void:
+	var p := SAVE_DIR + sl + ".json"
+	if FileAccess.file_exists(p): DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	if sl == slot: slot = ""
+
+const NAME_A := ["Lin", "Yun", "Shen", "Bai", "Qing", "Mo", "Xu", "Han", "Su", "Feng", "Lan", "Jiang", "Ye", "Wei", "Zhao", "Gu"]
+const NAME_B := ["Feng", "Yue", "Hao", "Xue", "Chen", "Ming", "Ruo", "Tian", "Yan", "Lie", "Wu", "Ying", "Jing", "Xian", "Rong", "He"]
+func random_name() -> String:
+	return "%s %s" % [NAME_A[randi() % NAME_A.size()], NAME_B[randi() % NAME_B.size()]]
+
+func to_dict() -> Dictionary:
+	return {ver = 2, char_name = char_name, lvl = lvl, cult = cult, ess = ess, blvl = blvl, bpts = bpts, fatigue = fatigue, path = path, sub = sub, rep = rep, core = core,
+		blood = blood, blood_boost = blood_boost, blood_t = blood_t, method = method, methods = methods, dark = dark, dark_n = dark_n,
+		kills = kills, time = time, won = won, sat = sat, stones = stones, merit = merit,
+		pills = pills, manuals = manuals, mission = mission, mission_n = mission_n, missions_done = missions_done, female = female, met_elder = met_elder,
+		gear = gear, herbs = herbs, elixirs = elixirs, buffs = buffs, techs = techs, harvest_xp = harvest_xp, alch_xp = alch_xp, chest_t = chest_t, seen = seen}
+
+func save() -> void:
+	if slot == "": return
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIR))
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(to_dict()))
+
+func has_save() -> bool:
+	return slot != "" and FileAccess.file_exists(PATH)
+
+func load_game() -> bool:
+	if not has_save(): return false
+	var d = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	if typeof(d) != TYPE_DICTIONARY: return false
+	reset()
+	for k in d:
+		if k in ["pills", "manuals", "methods", "gear", "herbs", "elixirs"]:
+			var dst: Dictionary = get(k)
+			for kk in d[k]: dst[kk] = int(d[k][kk])
+		elif k in ["lvl", "blvl", "kills", "stones", "merit", "mission_n", "core", "blood", "dark_n", "harvest_xp", "alch_xp"]:
+			set(k, int(d[k]))
+		elif k in ["missions_done", "techs", "chest_t", "seen"]:
+			set(k, d[k])
+		elif k == "buffs":
+			buffs = []
+			for b in d[k]: buffs.append({k = str(b.k), stat = str(b.stat), mult = float(b.mult), t = float(b.t)})
+		elif k in self:
+			set(k, d[k])
+	if int(d.get("ver", 1)) < 2:
+		# old saves: 4 realms of 3 stages. Map each old stage onto three new ones and start the body where it was.
+		lvl = lvl * 3; cult = 0.0; ess = 0.0; blvl = lvl / 2
+	lvl = clampi(lvl, 0, LAST); blvl = clampi(blvl, 0, BLAST)
+	if not METHODS.has(method): method = "still"
+	changed.emit()
+	return true
+
+func reset() -> void:
+	char_name = ""
+	lvl = 0; cult = 0.0; ess = 0.0; kills = 0; time = 0.0; won = false; sat = false; stones = 0; merit = 0
+	blvl = 0; bpts = 0.0; fatigue = 0.0; path = ""; sub = ""; rep = 0.0; core = 0; blood = 0; blood_boost = 0.0; blood_t = 0.0
+	method = "still"; methods = {still = 0, gather = -1, pierce = -1}; serene = 0.0; dark = ""; dark_n = 0
+	pills = {heal = 1, qi = 1, essence = 0, calm = 1, ward = 0}
+	manuals = {palm = 0, mountain = 0, swords = 0, body = 0, step = 0}
+	mission = ""; mission_n = 0; missions_done = {}; met_elder = false
+	gear = {sword = -1, robe = -1, pendant = -1, ring = -1, weights = -1}; herbs = {}; elixirs = {}; buffs = []; techs = {}
+	harvest_xp = 0; alch_xp = 0; chest_t = {}; refine_t = 0.0; seen = {}
+	changed.emit()
+
+func wipe() -> void:
+	if has_save(): DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	reset()

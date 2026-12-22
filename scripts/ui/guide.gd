@@ -1,0 +1,121 @@
+class_name Guide
+extends Control
+## The guidebook (H): short pages on every system, a topic list on the left and the page on the right.
+
+const PAGES := [
+	["start", "First steps", [
+		"You are a young disciple of the Azure Cloud Sect. Two ladders make you stronger: Qi (your realm) and Body.",
+		"1.  Speak with Elder Wen in the main hall (F near people). He gives missions for spirit stones and sect merit.",
+		"2.  Meditate (C) in a spirit array to gather qi. When the qi bar is full, break through (B).",
+		"3.  Train your body (T) in the training yard by the gate. Fighting also trains it.",
+		"4.  Buy pills from Alchemist Lu, open chests (F) and gather glowing herbs (F) in the wild.",
+		"Press I for your inventory, Tab for your cultivation record, H for this guide and F8 to report a bug."]],
+	["qi", "Qi and realms", [
+		"Your Qi realm sets your strike and unlocks arts. There are 12 realms of 9 stages, from Mortal to Golden Immortal.",
+		"Meditate (C) to gather qi. Spirit arrays multiply it: the Sect Spirit Array ×2, the Pine Glade ×4, the Ley Font ×10, the Summit ×25 and the Cloud Sea Terrace ×80. The stronger arrays need a higher realm.",
+		"Kills leave essence. Meditating also refines that essence into qi.",
+		"When the bar is full, hold still and break through (B). It takes a few seconds; moving abandons it."]],
+	["body", "Body training", [
+		"Your Body realm sets most of your health. It has 12 realms of 9 stages, from Skin Tempering to Undying Body.",
+		"Train (T) to raise it. Training grounds multiply it: the Sect Training Yard ×1.5, the Cold Torrent Ford ×3, the Ember Spring ×6, the Scorched Ridge ×15 and the Frost Pass ×40. A ground above your body realm only hurts you.",
+		"Landing hits, taking blows and kills also train the body.",
+		"Training builds fatigue. See Fatigue."]],
+	["fatigue", "Fatigue", [
+		"Fatigue runs from 0 to 100 and is shown under your status panel.",
+		"Training raises it. Meditating and resting lower it. Dying sets it to 100.",
+		"Above 20 you cannot break through. At 100, body training gains are halved.",
+		"Clear it at once with a Calm Spirit Pill (4) or tea from the tea house keeper by the bridge."]],
+	["break", "Breakthroughs and tribulation", [
+		"A full qi bar lets you break through (B) to the next stage. Better rings and some elixirs speed it up.",
+		"The last stage of every realm calls a Heavenly Tribulation: lightning falls on glowing circles around you. Keep moving and survive every strike to enter the next realm.",
+		"A Thunder Ward pill, bought from Alchemist Lu, makes the next tribulation's lightning weaker."]],
+	["combat", "Combat", [
+		"Left mouse attacks (combos), right mouse guards. Guarding just before a hit parries it and reflects bolts.",
+		"Shift dodges; hold it to sprint. F (or middle mouse) locks on.",
+		"Arts cost qi: Qi Palm (Q), Mountain Fall (E, from Qi Condensation) and Flying Swords (R, from Foundation).",
+		"Foes match your Qi level plus their zone's offset. Their label shows their Qi and Body realm: red means above you.",
+		"Elites (Iron Tiger Wu, the Renegade Sect Master, the Wardens) carry a big health bar and drop gear and manuals."]],
+	["techs", "Techniques", [
+		"Manuals for techniques drop from particular foes or sit in chests. Learnt ones show above your arts bar.",
+		"Qi Sense (Rogue Disciples) shows foe health and marks zones on the compass.",
+		"Iron Mountain Fist (Z, Valley Guards), Dantian Burst (X, Iron Tiger Wu), Blood-Boiling Art (V, Shadow Assassins) and Qi Pressure (G, the Renegade Sect Master).",
+		"Each has a requirement before you can use it; Tab → Techniques lists them."]],
+	["paths", "Paths and reputation", [
+		"From Qi Condensation you may choose a path. Each forks again at Foundation.",
+		"Righteous (Elder Wen): unbroken cultivation builds up to ×3, and renown boosts qi.",
+		"Beast (Elder Wen): eat herbs raw and refine beast cores at the alchemist.",
+		"Demonic (the Veiled Man at the Sunken Shrine): more health, damage and stones; blood stones from kills burn for a surge.",
+		"Missions give renown. Killing the valley guards or taking dark contracts gives infamy."]],
+	["gear", "Gear and inventory", [
+		"Press I for your inventory. Five gear slots: sword (strike), robe (health), pendant (qi), ring (breakthrough speed) and weights (training).",
+		"Gear comes in six tiers and lies dormant until you reach its realm. A better find is equipped by itself and the worse is melted for stones.",
+		"Forge-master Bo in the training yard forges weights and the first tiers of sword and robe.",
+		"In the inventory, hover or arrow to an item to read it, and click or press Enter to use it."]],
+	["herbs", "Herbs and alchemy", [
+		"Herbs glow in patches in the wild. Stand by one and press F to gather it.",
+		"Each herb has a nature (Earth, Heaven, Yin, Yang) and an age. Older herbs are rarer and make better pills.",
+		"At Alchemist Lu's cauldron four herbs of the right natures make an elixir: faster breakthroughs, more qi, better training, more strike and health, or calm.",
+		"Only a few elixirs work at once; a stronger body holds more."]],
+	["sword", "Sword flight", [
+		"From Foundation, press jump three times to step onto your flying sword.",
+		"Hold Space to rise and Ctrl to sink; it holds its height when you let go. Double-tap W for full speed.",
+		"Sink to the ground to step off. The Cloud Sea Terrace floats east of the sect and can only be reached by sword."]],
+	["missions", "Missions, merit and stones", [
+		"Elder Wen's missions pay spirit stones and sect merit. Harder ones open at higher realms.",
+		"Stones buy pills, weights and gear. Merit buys cultivation methods from Archivist Shen.",
+		"Methods change how you cultivate: Cloud-Drinking (more qi, slower breakthroughs), Barrier-Piercing (the reverse) and Still Water (even)."]],
+	["chars", "Characters and saving", [
+		"The game saves by itself every 20 seconds and when you quit. Pause → Save saves at once.",
+		"Each character has their own save. On the title screen, Characters lets you play, rename or delete them, and New Cultivator starts another without touching the rest.",
+		"Pause → Save and return to title lets you switch characters."]],
+]
+
+var hud
+var topic := "start"
+var page_box: VBoxContainer
+var buttons := {}
+
+func _init(h, t := "") -> void:
+	hud = h
+	if t != "": topic = t
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pc := PanelContainer.new(); pc.add_theme_stylebox_override("panel", hud.frame_sb)
+	pc.set_anchors_preset(Control.PRESET_CENTER); pc.grow_horizontal = Control.GROW_DIRECTION_BOTH; pc.grow_vertical = Control.GROW_DIRECTION_BOTH
+	pc.custom_minimum_size = Vector2(1360, 760); pc.offset_left = -680; pc.offset_right = 680; pc.offset_top = -380; pc.offset_bottom = 380
+	add_child(pc)
+	var root := VBoxContainer.new(); root.add_theme_constant_override("separation", 10); pc.add_child(root)
+	var head := HBoxContainer.new(); root.add_child(head)
+	var t: Label = hud._label("Guidebook", hud.serif, 34, hud.GOLD); t.autowrap_mode = TextServer.AUTOWRAP_OFF; head.add_child(t)
+	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(sp)
+	var k: Label = hud._label("H or Esc to close", hud.sans, 18, hud.DIM); k.autowrap_mode = TextServer.AUTOWRAP_OFF; head.add_child(k)
+	var body := HBoxContainer.new(); body.add_theme_constant_override("separation", 24); body.size_flags_vertical = Control.SIZE_EXPAND_FILL; root.add_child(body)
+	var list := VBoxContainer.new(); list.custom_minimum_size.x = 380; list.add_theme_constant_override("separation", 2); body.add_child(list)
+	for pg in PAGES:
+		var b := Button.new(); b.text = pg[1]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.mouse_entered.connect(func(): b.grab_focus())
+		b.focus_entered.connect(func(): _show(pg[0]))
+		b.pressed.connect(func(): _show(pg[0]))
+		list.add_child(b); buttons[pg[0]] = b
+	var sc := ScrollContainer.new(); sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(sc)
+	page_box = VBoxContainer.new(); page_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; page_box.add_theme_constant_override("separation", 14); sc.add_child(page_box)
+	_show(topic)
+	(func(): if buttons.has(topic): buttons[topic].grab_focus()).call_deferred()
+
+func _show(id: String) -> void:
+	if id == topic and page_box.get_child_count() > 0: return
+	topic = id
+	for c in page_box.get_children(): c.queue_free()
+	for pg in PAGES:
+		if pg[0] != id: continue
+		page_box.add_child(hud._label(pg[1], hud.serif, 30, hud.GOLD))
+		for para: String in pg[2]: page_box.add_child(hud._label(para, hud.sans, 21, hud.PAPER))
+	for kk in buttons: buttons[kk].text = ("▸ " if kk == id else "") + _title(kk)
+	Sfx.play("page", -22.0, 0.9)
+
+func _title(id: String) -> String:
+	for pg in PAGES: if pg[0] == id: return pg[1]
+	return id

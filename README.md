@@ -1,0 +1,166 @@
+# Nine Cloud Peak 九霄峰
+
+A small wuxia / cultivation action game in Godot 4.8. Rise from Body Tempering to Golden Core in the Azure Cloud Sect's valley, then face the Crimson Elder on the Summit of Severed Clouds.
+
+## Run
+    godot --path ~/Projects/nine-cloud-peak
+
+(Godot 4.8 lives in `~/.local/opt/godot/`, linked as `~/.local/bin/godot`.) The first launch imports assets, which takes a few minutes. After that the world builds in about 8 seconds.
+
+## Controls
+| | Keyboard / mouse | Gamepad |
+|---|---|---|
+| Move / look | WASD / mouse | sticks |
+| Strike (3-hit combo; in the air: dive) | LMB | X |
+| Guard (tap just before a hit to parry and reflect bolts) | RMB | LB / LT |
+| Dodge (tap) / sprint (hold) | Shift | B |
+| Jump / double jump (Qi Condensation) / third press mounts the flying sword (Foundation) | Space | A |
+| On the sword: hold to rise / hold to sink (it holds altitude when you let go; sink to the ground to step off). Double-tap forward for full speed; Shift still rolls and you stay on the blade | Space / Ctrl | A / RB |
+| Qi Palm · Mountain Fall · Flying Swords | Q · E · R | D-pad ← ↑ → / RT for Q |
+| Meditate · Train body · Break through (channelled; move to abandon) | C · T · B | Back · L3 · D-pad ↓ |
+| Speak / lock on | F (middle mouse to lock) | Y / R3 |
+| Pills (heal, qi, essence, calm) | 1 2 3 4 | |
+| Techniques: Iron Mountain Fist · Dantian Burst · Blood-Boiling Art · Qi Pressure | Z · X · V · G | |
+| Open a chest / gather a herb | F | Y |
+| Cultivation record · inventory · pause | Tab · I · Esc | Start |
+| Guidebook · debug menu · bug report | H · F9 · F8 | |
+
+## Loop
+A long, grindy climb (systems loosely inspired by Roblox cultivation games, all names and content original; tables live in `scripts/core/game_state.gd`):
+
+- **Qi ladder:** 12 realms × 9 stages (Mortal → Golden Immortal). Requirements grow ×1.38 per stage and ×2.6 more per realm, so numbers are shown as K/M/B/T/Qa…. Meditate (C) to gather qi and refine essence from kills. The last stage of every realm calls a lightning tribulation. Arts and movement still unlock at Qi Condensation and Foundation.
+- **Body ladder:** 12 body realms × 9 stages (Skin Tempering → Undying Body), raised by training (T), landing hits, taking blows and kills. Health comes mostly from the body, strike mostly from qi.
+- **Foes grow with you:** foes spawn at your Qi level plus a zone offset (camp −2 … Frost Pass +4, with minimums), and their body matches their qi. Neglecting either ladder makes fights harder. Essence per kill is a share of a stage at the foe's own rank.
+- **Qi zones** (meditation ×, needs a Qi realm): Sect Spirit Array ×2, Whispering Pine Glade ×4 (QC), Sunken Ley Font ×10 (Foundation), Summit Golden Array ×25 (Golden Core), Cloud Sea Terrace ×80 (Spirit Severing; floats east of the sect, reach it on the sword).
+- **Body zones** (training ×, needs a Body realm, otherwise it only hurts): Sect Training Yard ×1.5 (dummies), Cold Torrent Ford ×3, Ember Spring ×6, Scorched Ridge ×15, Frost Pass ×40.
+- **Fatigue** 0–100: training raises it, meditating and resting lower it, death sets it to 100. No breakthroughs above 20; at 100 body gains halve. Calm Spirit Pill (4) or tea clears it.
+- **Breakthroughs** are channelled (B): their time grows per level and is cut by breakthrough speed.
+- **Paths** (from Qi Condensation; each forks again at Foundation): Righteous (Elder Wen): unbroken cultivation up to ×3 and renown boosts qi; Beast (Elder Wen): a beast core refined at the alchemist, ×1.48 qi each at ten times the stones; Demonic (the Veiled Man at the Sunken Shrine): more health, damage and stones, infamy adds health, blood stones from kills and dark contracts burn for a ×2+ surge.
+- **Reputation:** sect missions give renown; killing the valley guards at the guard post (who never start fights) or doing dark contracts gives infamy.
+- **Cultivation methods** (Archivist Shen, merit): Cloud-Drinking (more qi, slower barriers), Barrier-Piercing (the reverse), Still Water (even), each in 5 tiers gated by realm.
+
+- **Gear** (inventory, I): sword (strike), robe (health), pendant (qi), ring (breakthrough speed), weights (training). Six tiers (Bronze/Iron … Star-Jade/Starfall) at ×1.2–×8 (weights ×1.25–×18), dormant below their realm. A better find replaces the worse, duplicates are melted for stones. Forge-master Bo in the training yard sells weights and the first two tiers of sword and robe; the rest comes from chests, elites and the wardens.
+- **Chests:** 13 around the valley (Weathered, Bronze-Bound, Treasure), richer in harsher places (the summit, the ridge, the pass, the cloud terrace). They refill after 5, 12 or 30 minutes of play.
+- **Herbs:** eight herbs in four natures (Earth, Heaven, Yin, Yang) glow in patches. F gathers (takes a few seconds; Beast path twice as fast). Age (1-year … 100,000-year) rolls from the place and your harvest mastery. The Beast path can eat herbs raw for a qi boost.
+- **Alchemy** (Alchemist Lu's cauldron): four herbs of the right natures make an elixir. Five recipes boost breakthrough speed, qi, training, strike and health, or clear fatigue. Grade (Low … Peak, ×1.3–×4.5) comes from herb age and alchemy mastery, and a careless hand makes a Failed Pill. You can have 1 + body realm ÷ 3 elixirs active at once.
+- **Techniques:** manuals dropped by particular foes or found in chests. Qi Sense (Rogue Disciples; shows foe ranks and health, and puts zones on the compass), Iron Mountain Fist (Valley Guards), Dantian Burst (Iron Tiger Wu), Blood-Boiling Art (Shadow Assassins), Qi Pressure (the Renegade Sect Master). Each has a requirement before you can use it.
+- **Foes with techniques:** Rogue Disciples throw qi bolts; Shadow Assassins vanish and reappear behind you for a backstab; Blood Cultivators' bolts heal them and they detonate when you close in; Iron Tiger Wu leaps and bursts at the camp; the Renegade Sect Master's pressure slows you while he blinks and fans swords; the Ember Warden (ridge) burns and the Frost Warden (pass) slows with novas. Elites show a health bar and drop gear.
+
+Missions, pill prices and drops scale with your realm. The Crimson Elder comes to the summit at Golden Core I.
+
+## Characters and saves
+Every character has a name and their own save in `user://saves/<id>.json` (on Linux `~/.local/share/godot/app_userdata/Nine Cloud Peak/saves/`).
+The title screen has Continue (the most recently played), New Cultivator (name + swordsman/swordswoman) and Characters
+(play, rename, delete). Pause → Save and return to title switches characters. The old single `save.json` was moved in as
+"Wanderer" (the original is kept as `save_pre_slots.json`).
+
+## Dev tools
+- **F9** in play opens the debug menu: realms, body, stats, path, items, gear, techniques, god mode, teleports, elites, tribulation, storm, chests and story flags.
+- `godot --path . -- autotest`: a scripted play-through that saves screenshots to `shots/play_*.png` (your save is backed up and restored; audio is muted, and runs should add `--audio-driver Dummy`).
+- `godot --path . -s tools/world_shot.gd -- <view>`: world screenshots. `tools/char_shot.gd [-- head]`: character previews.
+- `godot --path . -s tools/mh_shot.gd -- hero_m elder ...`: MakeHuman cast previews (poses and head close-ups) in `shots/mh_*.png`.
+- Add `nomh` after `--` to any run to fall back to the old mannequins (handy for A/B checks).
+
+## Characters (MakeHuman)
+The cast lives in `assets/chars/mh/` (one `.gltf` per character, shared textures in `tex/`). To change or add one:
+1. Edit the `CAST` table in `tools/makehuman/build_chars.py` (body macros, skin, brows, eye colour), the
+   `HAIR` table (style and beard) and `OUTFIT` (clothes).
+2. `blender -b -P tools/makehuman/build_chars.py -- <id> [<id>...]` (no ids rebuilds everyone).
+3. `godot --headless --path . --import`, then `python3 tools/makehuman/patch_imports.py` (adds the retarget
+   settings to new imports) and `python3 tools/ps2_textures.py`, then delete the changed characters' old imports
+   (`.godot/imported/<id>.gltf-*.scn` and `*.md5`) and import again. Godot only notices a change to the `.gltf`
+   text, not to the `.bin` geometry beside it, so touching the file is not enough.
+4. Check the clothes in motion: `xvfb-run -a godot --audio-driver Dummy --path . -s tools/outfit_shot.gd -- <id>...`
+   writes contact sheets (ten moves, front and back) to `shots/outfit_<id>.png`.
+5. Use it with `mh = "<id>"` in a look dictionary (`Rig.setup`).
+
+Outfits by path: the player wears `hero_<m|f>` until choosing a path, then `hero_<m|f>_<righteous|demonic|beast>`
+(cuts in `OUTFIT`, colours per path and leaning in `scripts/actors/outfits.gd`). Below the sash every robe and skirt is
+cut into panels (`LAYOUTS` in `hanfu.py`) on their own cloth chains; the game swings each front and back panel with
+its own thigh, so legs move panels aside instead of pushing through them.
+
+Needs Blender 4.2+ with the MPFB extension and the MakeHuman CC0 system asset pack (installed into MPFB's
+user data folder: `~/.config/blender/<ver>/extensions/.user/user_default/mpfb/data`). Hats, topknots,
+headbands and the demon mask are generated in `rig.gd` and fitted to each head at load.
+
+### Bug reports
+Press **F8** anywhere in the game, or choose *Report a bug* in the pause menu. The game pauses and keeps the
+current frame. Type what happened, pick a category and save. Each report goes to `bugs/<date-time>/`:
+- `report.md`: your note plus a snapshot of the game state (mode, player position and state, camera,
+  realm and mission, nearest foes and their AI state, fps and GPU time) and the last 60 log lines
+- `shot.png`: the captured frame
+
+`bugs/INDEX.md` lists every report as a checkbox. Running from the project writes to `bugs/` in the
+project; an exported build writes to `user://bugs`. Smoke test: `godot --path . -- run=bug_test`.
+
+### PS2 style
+The whole game is built to look like a gritty early-2000s PS2 action game:
+- **Rendering** (`Atmosphere._present`): the 3D image is drawn at about 448 lines, then upscaled with hard
+  edges. `shaders/ps2.gdshader` grades it muted and contrasty, with a green-grey shadow tint and crushed
+  blacks. It adds film grain, a vignette, colour bleed, 15-bit colour with an ordered dither and faint
+  scanlines. It also drains the colour toward red-grey when the player is badly hurt.
+- **Lighting and air:** vertex lighting throughout (`force_vertex_shading`), filmic tonemap, an overcast sky
+  with two scrolling cloud layers (`shaders/sky.gdshader`), close grey-green fog, hard 2048 px shadows.
+  There is no GI, SSAO or volumetrics.
+- **World surfaces** (`Mats.pbr` → `shaders/ps2_surface.gdshaderinc`): albedo only, without normal or
+  roughness maps. Two stand-ins for the baked lighting of the era:
+  - grime blotches and vertical rain streaks from a global noise texture
+  - contact shadows that darken walls and posts where they meet the ground (a global terrain height map;
+    both globals are set in `Mats.setup_globals`)
+- **Terrain** (`shaders/terrain.gdshader`): albedo-only layers with noisy, hard-ish splat edges, desaturated
+  cliff rock with moss, damp dark banks and two scales of grime.
+- **Vegetation:** grass is sparse crossed alpha cards with a generated blade texture, drawn within about 45 m.
+  Tree leaves are muted, with no normal maps or translucency.
+- **Water:** a murky translucent plane with scrolling ridged ripples, a flat sky sheen, grey bank foam and
+  depth-darkening.
+- **Characters:** built for the PS2 from the ground up, about 6–8k triangles each:
+  - the body is MakeHuman's own low-poly proxy mesh (`male1591` / `female1605`, ~2.8k triangles). The
+    clothes are still tailored on the full base mesh, and the skin they always cover is dropped from the
+    proxy. Under long robes and skirts that includes the legs; those characters wear knee boots instead.
+  - solid sculpted hair (`tools/makehuman/hair.py`) instead of alpha cards: a helmet cap over the skull with
+    an angled hairline, plus a ponytail, braid or long loose hair on a `cl_hair` chain that swings in the
+    cloth sim. Beards are solid too: a drooping moustache and a chin beard on a `cl_beard` chain.
+    `shaders/hair_ps2.gdshader` paints strands and a shine band along the UVs.
+  - low-poly eyes, no teeth or lashes; coarse garment grids (resolutions in `hanfu.py`)
+  - pre-lit: the build bakes ambient occlusion into a vertex colour layer (Cycles), which the body, fabric
+    and hair shaders multiply in
+  - fabric is matte and worn: grime blotches, with dust and mud rising from the hem
+- **Textures:** `python3 tools/ps2_textures.py` caps every 3D texture's import size: 256 px, 128 for eyes,
+  brows and fabric. Run it after adding textures, then reimport. FX use small posterised textures with
+  nearest sampling.
+- **UI** (`Hud`):
+  - **Canvas:** everything is laid out on a 1080-line canvas and rendered at 540 lines in a SubViewport,
+    then scaled up with nearest filtering. Mouse and key input is pushed into it, scaled to match.
+  - **Text:** body text uses Fusion Pixel 12 at exact multiples, with drop shadows. Titles keep the brush
+    and serif fonts.
+  - **Panels:** generated pixel-art nine-patches: a gold-bevelled frame with corner studs, small slot
+    frames, and a highlighted row with a ▶ cursor for menus.
+  - **Screens:** title (letterboxed logo, PRESS ANY KEY, then the menu), NOW LOADING with a segmented bar,
+    a centred pause box, framed area banners and dialogue boxes.
+
+### Hanfu and cloth
+`tools/makehuman/hanfu.py` tailors the clothes to each body during the build. The `OUTFIT` table in
+`build_chars.py` picks the outfit:
+- `robe`: a long wrap robe, left lapel over right, with a white inner collar, hem and closure trims, a sash
+  with knot and ribbons, wide/mid/narrow sleeves, an optional jade pendant, boots and trousers.
+- `ruqun`: a short wrap top under a chest-high pleated skirt, with an optional gauze shawl (`pibo`).
+
+The body skin the clothes always cover is masked off. Skirts, sleeves, ribbons, shawls and pendants get
+`cl_*` bone chains, which `scripts/actors/cloth_sim.gd` simulates in game (Verlet):
+- pulled softly toward the animated pose
+- pushed out of leg and torso capsules
+- skirt chains tied in a ring, hung from the waist (they turn with the hips but don't tilt with them)
+  and partly carried by both thighs, so panels in front of a striding leg move with it
+- hair and beard chains hang from the head
+- paused off-screen and beyond 16 m
+
+`--preview` on the build renders Cycles turnarounds to `shots/blend_<id>_*.png`.
+`godot --path . -s tools/cloth_shot.gd -- <ids>` runs characters around to check the cloth (`nocloth` turns
+the sim off). Fabric materials are `shaders/fabric*.gdshader` (damask, fret trim, twill weave, sheen); their
+textures come from `python3 tools/gen_fabric.py`.
+
+## Windows build
+
+`godot --headless --path . --export-release "Windows Desktop" build/windows/NineCloudPeak.exe` (needs the 4.8 export
+templates in `~/.local/share/godot/export_templates/4.8.stable/`). It leaves out `tools/`, `shots/` and `bugs/`. The
+F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_userdata\Nine Cloud Peak\bugs`.

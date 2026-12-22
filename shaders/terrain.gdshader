@@ -1,0 +1,64 @@
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_disabled;
+
+// PS2-style ground: albedo-only layers (no normal maps), splat edges broken up by noise rather than
+// height-blended, triplanar rock on cliffs, darker damp banks, and grime blotches at two scales.
+// Splat: R road, G forest litter, B paved stone, A river stones. Grass is the base; rock comes from slope.
+global uniform sampler2D ps2_grime;
+uniform sampler2D splat : filter_linear, repeat_disable;
+uniform sampler2D macro : filter_linear_mipmap, repeat_enable;
+uniform sampler2D grass_d : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D road_d : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D forest_d : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D paved_d : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D river_d : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D rock_d : source_color, filter_linear_mipmap, repeat_enable;
+
+uniform float map_half = 512.0;
+uniform float map_size = 1024.0;
+uniform vec3 grass_tint : source_color = vec3(0.78, 0.84, 0.66);
+uniform vec3 dry_tint : source_color = vec3(0.84, 0.76, 0.56);
+uniform float wet = 0.0;
+
+varying vec3 wpos;
+varying vec3 wnrm;
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	vec2 suv = (wpos.xz + map_half) / map_size;
+	vec4 s = texture(splat, suv);
+	vec2 uv = wpos.xz / 3.0;
+	float mac = texture(macro, wpos.xz / 260.0).r;
+	float brk = texture(ps2_grime, wpos.xz * 0.11).r;          // breaks up splat edges
+	s = clamp((s - 0.5 + (brk - 0.5) * 0.7) * 2.2 + 0.5, 0.0, 1.0) * step(0.02, s);
+	vec3 alb = texture(grass_d, uv).rgb * mix(grass_tint, dry_tint, smoothstep(0.35, 0.8, mac));
+	alb = mix(alb, texture(forest_d, uv * 0.9).rgb * 0.85, s.g);
+	alb = mix(alb, texture(road_d, uv * 0.8).rgb * vec3(0.92, 0.88, 0.8), s.r);
+	alb = mix(alb, texture(paved_d, uv * 0.6).rgb * 1.25, s.b);
+	alb = mix(alb, texture(river_d, uv).rgb * 0.75, s.a);
+	float slope = 1.0 - wnrm.y;
+	float rockw = smoothstep(0.24, 0.36, slope + (brk - 0.5) * 0.15);
+	if (rockw > 0.001) {
+		vec3 bw = pow(abs(wnrm), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
+		float sc = 1.0 / 7.0;
+		vec3 ra = texture(rock_d, wpos.zy * sc).rgb * bw.x + texture(rock_d, wpos.xz * sc).rgb * bw.y + texture(rock_d, wpos.xy * sc).rgb * bw.z;
+		float lr = dot(ra, vec3(0.33));
+		ra = mix(vec3(lr), ra, 0.3) * vec3(0.86, 0.88, 0.86);
+		float cling = smoothstep(0.5, 0.75, mac + wnrm.y * 0.6) * smoothstep(25.0, 60.0, wpos.y);
+		ra = mix(ra, vec3(0.1, 0.13, 0.08), cling * 0.8);
+		alb = mix(alb, ra, rockw);
+	}
+	// grime: big dark patches and finer mottling
+	float g1 = texture(ps2_grime, wpos.xz * 0.013).r;
+	float g2 = texture(ps2_grime, wpos.xz * 0.09 + 0.3).r;
+	alb *= 0.62 + 0.5 * g1 * (0.7 + 0.3 * g2);
+	float damp = clamp(smoothstep(1.6, 0.1, wpos.y) + wet, 0.0, 1.0);
+	alb *= mix(1.0, 0.5, damp);
+	ALBEDO = alb;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+}

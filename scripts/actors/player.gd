@@ -1,0 +1,638 @@
+class_name Player
+extends Actor
+## The cultivator. States: move, atk, dash, cast, call, slam, dive, hurt, dead, sit, train, breach, gather, tech, pill.
+
+const COMBO := [
+	{anim = "Sword_Regular_A", hit = 0.23, chain = 0.3, end = 0.43, mul = 1.0, reach = 2.6, kb = 4.0, rec = "Sword_Regular_A_Rec", tilt = -0.35, arc = 2.4},
+	{anim = "Sword_Regular_B", hit = 0.27, chain = 0.36, end = 0.53, mul = 1.15, reach = 2.6, kb = 4.0, rec = "Sword_Regular_B_Rec", tilt = 0.4, arc = 2.4},
+	{anim = "Sword_Regular_C", hit = 0.65, chain = 0.95, end = 1.15, mul = 2.0, reach = 3.2, kb = 11.0, rec = "", tilt = -0.1, arc = 4.4},
+]
+const ATK_SPEED := 1.25
+
+var state := "sit"
+var t := 0.0
+var hp := 100.0
+var qi := 60.0
+var inv := 0.0
+var combo := 0
+var combo_t := 0.0
+var atk := 0
+var did := false
+var rush := 0.0
+var buf := ""
+var buf_t := 0.0
+var cd := {q = 0.0, e = 0.0, r = 0.0, dash = 0.0, heavy = 0.0, burst = 0.0, refine = 0.0, pressure = 0.0}
+var jumps := 0
+var ride := false
+var ride_y := 0.0      # altitude the sword holds while no climb/sink key is held
+var ride_fast := false # double-tapped forward on the sword
+var _fwd_tap := -1.0
+var block := false
+var block_t := 0.0
+var guard_held := false
+var lock: Node3D = null
+var sprint := false
+var dash_dir := Vector3.FORWARD
+var draw_t := 0.0
+var heal_t := 0.0
+var wish := Vector3.ZERO
+var lotus: LotusPose
+var board: Node3D
+var aura_t := 0.0
+var fall_from := 0.0
+var interact_target: Node3D = null
+var swimming := false
+var punch := 0        # alternates jab and cross while training
+var breach_body := false
+var zone_note := ""   # what the place you stand in offers, for the HUD
+var gather_node: Node = null
+var slow_t := 0.0      # slowed by a foe's qi pressure or frost
+var burn_t := 0.0      # burning from an ember nova
+var god := false            # debug menu: take no damage
+var vis_pos := Vector3.ZERO   # where the body is drawn: smoothed between physics ticks (the camera follows this)
+var _prev_pos := Vector3.ZERO
+var _board_base := Vector3.ZERO
+var was_swimming := false
+
+func _ready() -> void:
+	add_to_group("player")
+	collision_layer = 2; collision_mask = 1
+	make_shape()
+	dress()
+	board = Rig.jian(); board.scale = Vector3(3.2, 3.2, 3.2); board.visible = false; add_child(board)
+	board.rotation = Vector3(PI * 0.5, 0, 0)
+	var steel := (board.get_node("Blade") as MeshInstance3D).material_override.duplicate() as StandardMaterial3D
+	steel.emission_enabled = true; steel.emission = Color("7fe0ff"); steel.emission_energy_multiplier = 1.4
+	(board.get_node("Blade") as MeshInstance3D).material_override = steel
+
+func dress() -> void:
+	if rig: rig.queue_free(); remove_child(rig)
+	var r: Dictionary = G.realm_data()
+	var look := {mh = Outfits.hero_id(G.female, G.path), female = G.female, robe = r.robe, trim = r.trim, sword = true, hair = Color("17130f"), long_hair = G.realm() > 1,
+		pants = (Color("cdc6b6") if G.female else Color("3e3b36")) if G.realm() < 2 else Color("d9dcd4"), skirt = (r.robe as Color).lerp(Color("efe9da"), 0.75), crown = G.realm() > 2 and G.path in ["", "righteous"]}
+	look.merge(Outfits.PATH_LOOK.get(G.path, {}), true)
+	look.merge(Outfits.SUB_LOOK.get(G.sub, {}), true)
+	make_rig(look)
+	lotus = LotusPose.new(); rig.skel.add_child(lotus)
+	rig.set_param("aura_col", r.aura)
+	rig.set_param("aura", minf(0.7, 0.15 * G.realm()))
+
+func max_hp() -> float: return G.max_hp()
+func max_qi() -> float: return G.max_qi()
+
+# ───────────── input ─────────────
+func press(a: String) -> void:
+	buf = a; buf_t = 0.25
+
+func _wish() -> Vector3:
+	var iv := Input.get_vector("move_l", "move_r", "move_f", "move_b")
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return Vector3.ZERO
+	var f := -cam.global_basis.z; f.y = 0; f = f.normalized()
+	var r := cam.global_basis.x; r.y = 0; r = r.normalized()
+	return (f * -iv.y + r * iv.x).limit_length(1.0)
+
+func free_to_act() -> bool:
+	match state:
+		"move", "sit", "train", "breach": return true
+		"atk": return t * ATK_SPEED > COMBO[atk].chain
+		"cast": return t > 0.32
+		"tech": return t > 0.6
+		"call": return t > 0.4
+		"pill": return t > 0.6
+	return false
+
+func _act() -> void:
+	if buf == "": return
+	var a := buf
+	if a == "lock":
+		buf = ""
+		lock = null if lock else Main.I.director.nearest_foe(global_position, 30.0)
+		return
+	if a == "interact":
+		buf = ""
+		if interact_target and state in ["move", "sit", "train"]:
+			if interact_target is Pickup:
+				if interact_target.kind == "herb": start_gather(interact_target)
+				else: interact_target.open_chest()
+			else: Main.I.hud.open_npc(interact_target)
+		return
+	if a == "dash":
+		if (free_to_act() or state in ["atk", "cast", "hurt"]) and cd.dash <= 0.0:
+			_start_dash(); buf = ""
+		return
+	if not free_to_act(): return
+	if swimming and a != "jump": buf = ""; return
+	buf = ""
+	match a:
+		"atk": strike()
+		"jump": _jump()
+		"c": _toggle_sit()
+		"t": _toggle_train()
+		"b": _breach()
+		"q", "e", "r": _art(a)
+		"heavy", "burst", "refine", "pressure": _tech(a)
+		"pill1", "pill2", "pill3", "pill4": _pill(G.PILL_KEYS[int(a.substr(4)) - 1])
+
+## Space: jump, double jump (Qi Condensation), then a third press mounts the flying sword (Foundation).
+## On the sword: hold Space to climb, hold Ctrl to sink, let go to hold that altitude; sink to the ground to step off.
+func _jump() -> void:
+	if ride: return
+	if not air or swimming:
+		velocity.y = 10.0; air = true; jumps = 1; swimming = false; state = "move"; Sfx.play("dash", -8.0, 1.2)
+		rig.play("Jump", 0.12, 1.0)
+	elif G.realm() > 0 and jumps < 2:
+		velocity.y = 10.5; jumps = 2; state = "move"; Sfx.play("dash", -6.0, 1.4)
+		Fx.ring(global_position, Color("d6fff0"), 1.6, 0.3)
+		rig.play("NinjaJump_Start", 0.05, 1.6, true)
+	elif G.realm() > 1 and qi > 5.0 and state == "move":
+		ride = true; ride_y = global_position.y + 1.0
+		Sfx.play("cast", -6.0, 1.3); Fx.ring(global_position, Color("7fe0ff"), 2.2, 0.3)
+
+func _toggle_sit() -> void:
+	if state == "sit": _stand(); return
+	if air or Main.I.director.trib: return
+	state = "sit"; t = 0.0; G.sat = true; draw_t = 0.0; velocity = Vector3.ZERO
+	rig.play("Sitting_Idle", 0.4)
+	Sfx.play("gong", -18.0, 2.0, 0.0)
+
+## T: body refining. Strikes at the air (or the dummies) raise the Body realm; the place sets how fast.
+func _toggle_train() -> void:
+	if state == "train": _stand(); return
+	if air or swimming or ride or Main.I.director.trib: return
+	state = "train"; t = 0.0; punch = 0; velocity = Vector3.ZERO; draw_t = 0.0
+	rig.play("Punch_Jab", 0.15, 1.1, true)
+
+## Techniques from manuals: Z Iron Mountain Fist, X Dantian Burst, V Blood-Boiling Art, G Qi Pressure.
+func _tech(k: String) -> void:
+	var tc: Dictionary = G.TECHS[k]
+	if not G.techs.has(k): Fx.say(chest(2.2), "You have not learnt this technique", Color("f6eddb"), 18); return
+	if not G.tech_ready(k): Fx.say(chest(2.2), "%s needs %s" % [tc.n, tc.req], Color("f6eddb"), 18); return
+	if cd[k] > 0.0 or air or swimming: return
+	var d := Main.I.director
+	match k:
+		"heavy":
+			if qi < tc.qi: Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
+			qi -= tc.qi
+			state = "tech"; t = 0.0; did = false; buf = ""
+			var e := lock if lock else d.nearest_foe(global_position, 6.0, fwd(), 0.2)
+			if e: yaw = atan2(dir_to(e).x, dir_to(e).z)
+			rig.play("Punch_Cross", 0.06, 0.8, true); Sfx.play("dash", -4.0, 0.6)
+		"burst":
+			if qi < tc.qi: Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
+			var spent := qi; qi = 0.0
+			var radius := minf(12.0, 4.0 + spent / 40.0)
+			state = "cast"; t = 0.0; did = true
+			rig.play("Spell_Simple_Shoot", 0.05, 1.2, true)
+			d.qi_burst(self, radius, minf(12.0, 1.0 + spent / 20.0))
+		"refine":
+			if qi < max_qi() * 0.3: Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
+			qi -= max_qi() * 0.3
+			var was := max_hp()
+			G.refine_t = 10.0
+			hp *= max_hp() / was if was > 0.0 else 1.0
+			Sfx.play("gong", -6.0, 0.7, 0.0); Fx.ring(global_position, Color("ff4a3a"), 4.0, 0.5)
+			Fx.burst(chest(), Color("ff5a4a"), 40, 6.0, 0.14, 0.6, -2.0)
+			Fx.say(chest(2.4), "Blood boils ×%.1f" % G.refine_mult(), Color("ff7a6a"), 26)
+		"pressure":
+			if qi < 10.0: Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
+			qi *= 0.5
+			d.start_pressure(self)
+			Sfx.play("thunder", -8.0, 0.6); Fx.ring(global_position, G.realm_data().aura, 6.0 + G.realm(), 0.7)
+	cd[k] = tc.cd
+
+## F at a herb: crouch and gather for a few seconds. Moving or being hit stops it.
+func start_gather(pk: Node) -> void:
+	if not pk.available(): return
+	state = "gather"; t = 0.0; gather_node = pk; velocity = Vector3.ZERO
+	yaw = atan2(pk.global_position.x - global_position.x, pk.global_position.z - global_position.z)
+	rig.play("Crouch_Idle", 0.25)
+
+func gather_k() -> float:
+	return clampf(t / gather_node.gather_time(), 0.0, 1.0) if state == "gather" and is_instance_valid(gather_node) else 0.0
+
+## B: channel a breakthrough. Qi first when it is full, else the body. Fatigue above 20 refuses.
+func _breach() -> void:
+	var d := Main.I.director
+	if d.trib or air or ride or swimming: return
+	if not G.full() and not G.bfull():
+		Fx.say(chest(2.2), "Your cultivation is not full", Color("f6eddb"), 20); return
+	if G.fatigue > 20.0:
+		Fx.say(chest(2.2), "Too fatigued to break through (%d)" % int(G.fatigue), Color("ffb080"), 20)
+		Main.I.hud.toast("Rest, meditate or take a Calm Spirit Pill (4) to clear fatigue.", Color("ffb080")); return
+	breach_body = not G.full()
+	if not breach_body and G.major_next():
+		d.break_through(); return          # a major realm: straight into the tribulation
+	state = "breach"; t = 0.0; velocity = Vector3.ZERO
+	rig.play("Sitting_Idle", 0.3)
+	Sfx.play("gong", -14.0, 1.6, 0.0)
+
+func breach_k() -> float:
+	return clampf(t / G.bt_time(breach_body), 0.0, 1.0) if state == "breach" else 0.0
+
+func _stand() -> void:
+	state = "move"; t = 0.0
+
+func _start_dash() -> void:
+	state = "dash"; t = 0.0
+	cd.dash = 0.62 - 0.08 * G.manuals.step
+	inv = 0.34
+	dash_dir = wish.normalized() if wish.length() > 0.1 else fwd()
+	yaw = atan2(dash_dir.x, dash_dir.z)
+	combo = 0
+	rig.play("Roll", 0.05, 1.7, true)
+	Sfx.play("dash", -4.0)
+	Fx.burst(global_position + Vector3(0, 0.3, 0), Color("cfc4a8"), 12, 2.5, 0.5, 0.5, 0.0, 0.0, true)
+
+func _art(k: String) -> void:
+	var i := ["q", "e", "r"].find(k)
+	var a: Dictionary = G.ARTS[i]
+	if G.realm() < a.r: Fx.say(chest(2.2), "Needs " + G.REALMS[a.r].n, Color("f6eddb"), 20); return
+	if cd[k] > 0.0: return
+	if qi < a.qi: Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
+	if k == "e" and air: return
+	qi -= a.qi; cd[k] = a.cd
+	var d := Main.I.director
+	match k:
+		"q":
+			state = "cast"; t = 0.0; did = false
+			var e := lock if lock else d.nearest_foe(global_position, 22.0, fwd(), 0.3)
+			if e: yaw = atan2(dir_to(e).x, dir_to(e).z)
+			rig.play("Punch_Cross", 0.06, 1.3, true); Sfx.play("cast", -4.0)
+		"e":
+			state = "slam"; t = 0.0; did = false; velocity.y = 13.0; air = true; inv = 0.8
+			var e := lock if lock else d.nearest_foe(global_position, 12.0, fwd(), 0.1)
+			if e:
+				yaw = atan2(dir_to(e).x, dir_to(e).z); rush = minf(flat_dist(e), 11.0) / 0.62
+			else: rush = 5.0
+			rig.play("NinjaJump_Start", 0.05, 1.3, true); Sfx.play("dash", -2.0, 0.8)
+		"r":
+			state = "call"; t = 0.0
+			rig.play("OverhandThrow", 0.08, 1.5, true); Sfx.play("swords", -2.0)
+			d.flying_swords(self, 7 + 2 * G.manuals.swords)
+
+func _pill(id: String) -> void:
+	if int(G.pills.get(id, 0)) <= 0:
+		Fx.say(chest(2.2), "No %s left" % G.PILLS[id].n, Color("f6eddb"), 18); return
+	G.pills[id] -= 1
+	state = "pill"; t = 0.0
+	rig.play("Consume", 0.1, 1.6, true)
+	match id:
+		"heal": heal_t = 2.0; Fx.burst(chest(), Color("8ff0a0"), 20, 2.0, 0.15, 1.0, -1.0)
+		"qi": qi = max_qi(); Fx.burst(chest(), Color("7fe0ff"), 20, 2.0, 0.15, 1.0, -1.0)
+		"essence": G.add_essence(G.need() * 0.25); Fx.burst(chest(), Color("ffd35a"), 24, 2.0, 0.15, 1.0, -1.0)
+		"calm": G.fatigue = 0.0; Fx.burst(chest(), Color("c8b8ff"), 20, 2.0, 0.15, 1.0, -1.0)
+	Sfx.play("orb0", -6.0, 0.8)
+	G.changed.emit()
+
+func strike() -> void:
+	var d := Main.I.director
+	var e: Node3D = lock if lock and flat_dist(lock) < 9.0 else d.nearest_foe(global_position, 5.5, wish if wish.length() > 0.1 else fwd(), -0.2)
+	if e == null: e = d.nearest_foe(global_position, 3.0)
+	if air and global_position.y - ground_y() > 1.1:
+		state = "dive"; t = 0.0; ride = false
+		if e: yaw = atan2(dir_to(e).x, dir_to(e).z)
+		rush = clampf(flat_dist(e) * 3.0, 6.0, 15.0) if e else 10.0
+		rig.play("Sword_Regular_C", 0.06, 2.2, true); Sfx.play("dash", -4.0)
+		return
+	atk = combo; combo = (combo + 1) % 3; combo_t = 1.0
+	state = "atk"; t = 0.0; did = false
+	if e: yaw = atan2(dir_to(e).x, dir_to(e).z)
+	elif wish.length() > 0.1: yaw = atan2(wish.x, wish.z)
+	var c: Dictionary = COMBO[atk]
+	rush = clampf(flat_dist(e) - 1.4, 0.0, 3.4) / (c.hit / ATK_SPEED) if e else 0.0
+	rig.play(c.anim, 0.06, ATK_SPEED, true)
+	Sfx.play("swing", -6.0, 1.0 + atk * 0.08)
+
+# ───────────── damage ─────────────
+## Returns false (ignored/parried), true (took the hit) or "reflect" (parried a projectile).
+func hurt(dmg: float, src: Vector3, hard := false, foe: Node = null, shot := false) -> Variant:
+	if state == "dead" or inv > 0.0 or god or Main.I.mode != "play": return false
+	dmg /= sqrt(G.refine_mult())
+	if block and not hard:
+		yaw = atan2(src.x - global_position.x, src.z - global_position.z)
+		if block_t < 0.24:
+			Sfx.play("parry", -2.0); Fx.kick(0.2, 0.1)
+			Fx.burst(chest(1.3) + fwd() * 0.5, Color("ffd35a"), 30, 9.0, 0.14, 0.35, 4.0)
+			Fx.say(chest(2.2), "Parry", Color("ffd35a"), 34)
+			qi = minf(max_qi(), qi + 14.0); inv = 0.25
+			if foe and foe.has_method("parried"): foe.parried()
+			rig.play("Sword_Block", 0.02, 2.0, true)
+			return "reflect" if shot else false
+		dmg *= 0.25
+		Fx.burst(chest(), Color("bfe9dd"), 10, 5.0, 0.1, 0.25)
+		Sfx.play("clank", -4.0); hp -= dmg; qi = maxf(0.0, qi - 4.0); inv = 0.15
+		Fx.kick(0.12); Fx.say(chest(2.1), G.fmt(dmg), Color("bfe9dd"), 20)
+	else:
+		hp -= dmg; inv = 0.55; flash = 1.0
+		Sfx.play("hurt", -2.0); Fx.kick(0.35, 0.05)
+		Fx.say(chest(2.1), G.fmt(dmg), Color("ff8a6f"), 26)
+		G.add_body(G.bneed() * 0.03 * minf(1.0, dmg / max_hp()))    # blows taken temper the body
+		if state == "sit": Main.I.hud.banner("Meditation broken", "", 1.3)
+		if state == "breach": Main.I.hud.banner("Breakthrough broken", "", 1.3)
+		if not state in ["slam", "dive", "dash"]:
+			state = "hurt"; t = 0.0
+			var a := atan2(global_position.x - src.x, global_position.z - src.z)
+			velocity.x = sin(a) * 6.0; velocity.z = cos(a) * 6.0
+			rig.play("Hit_Knockback" if hard else "Hit_Chest", 0.05, 1.4, true)
+	if hp <= 0.0: die()
+	return true
+
+func die() -> void:
+	hp = 0.0; state = "dead"; t = 0.0; lock = null; ride = false
+	var in_trib := Main.I.director.trib != null
+	Main.I.director.end_trib(false)
+	G.cult *= 0.6 if in_trib else 0.5; G.ess *= 0.5; G.fatigue = 100.0
+	Main.I.hud.banner("The heavens reject you" if in_trib else "Qi deviation", "You wake in the spirit array with part of your cultivation lost.", 3.5)
+	Sfx.play("gong", -4.0, 1.0, 0.0)
+	rig.play("Death01", 0.1, 1.0, true)
+	G.save()
+
+## Timers and drains that run whatever the cultivator is doing, and the note on what this place offers.
+func _step_cultivation(dt: float) -> void:
+	if G.blood_t > 0.0: G.blood_t = maxf(0.0, G.blood_t - dt)
+	var was_hp := max_hp()
+	G.tick_buffs(dt)
+	if max_hp() < was_hp: hp = minf(hp, max_hp())
+	slow_t = maxf(0.0, slow_t - dt)
+	if burn_t > 0.0 and state != "dead":
+		burn_t -= dt; hp -= max_hp() * 0.03 * dt
+		if randf() < dt * 12.0: Fx.motes(chest(0.8), Color("ff6a2a"), 1, 0.1, 0.5, 1.0)
+		if hp <= 0.0: die()
+	if state in ["sit", "train", "breach"]: G.serene += dt
+	elif state != "pill": G.serene = 0.0
+	match state:
+		"sit": G.fatigue = maxf(0.0, G.fatigue - 2.5 * dt)
+		"move": if not Main.I.director.in_combat(): G.fatigue = maxf(0.0, G.fatigue - 0.5 * dt)
+	var w: World = Main.I.world
+	var z: Dictionary = w.training_at(global_position)
+	zone_note = ""
+	if z.name != "":
+		zone_note = z.name + ("  ·  too harsh: needs %s" % G.BODY[z.req].n if z.harm > 0.0 else "  ·  body training ×%s (T)" % G.fmt(z.mult))
+	var qz: Dictionary = w.qi_zone_at(global_position)
+	if qz.name != "":
+		var m := w.meditation_mult(global_position)
+		zone_note = qz.name + ("  ·  meditation ×%s (C)" % G.fmt(m) if m > 1.0 else "  ·  needs %s to draw on it" % G.REALMS[qz.req].n)
+
+func respawn() -> void:
+	var a: Dictionary = Main.I.world.arrays[0]
+	global_position = a.pos + Vector3(0, 0.1, 0); velocity = Vector3.ZERO
+	hp = max_hp(); qi = max_qi(); state = "sit"; t = 0.0; inv = 2.0
+	rig.play("Sitting_Idle", 0.0)
+	Main.I.director.calm_foes()
+
+# ───────────── frame ─────────────
+## The body moves at the physics rate (60 Hz); screens draw faster. Draw it between its last two ticks so it
+## glides instead of stepping, which shows badly at sword speed.
+func _process(_dt: float) -> void:
+	if _prev_pos.distance_to(global_position) > 6.0: _prev_pos = global_position   # teleports and respawns snap
+	vis_pos = _prev_pos.lerp(global_position, Engine.get_physics_interpolation_fraction())
+	var off := vis_pos - global_position
+	if rig: rig.position = off
+	if board: board.position = _board_base + off
+
+func _physics_process(dt: float) -> void:
+	_prev_pos = global_position
+	if Main.I == null or Main.I.mode != "play":
+		_idle_visual(dt); return
+	t += dt; inv -= dt; combo_t -= dt
+	if combo_t < 0.0: combo = 0
+	for k in cd: cd[k] = maxf(0.0, cd[k] - dt)
+	if buf != "":
+		buf_t -= dt
+		if buf_t < 0.0: buf = ""
+	wish = _wish()
+	if lock and (not is_instance_valid(lock) or lock.dead or flat_dist(lock) > 34.0): lock = null
+	if state != "dead": _act()
+	var H := max_hp(); var Q := max_qi()
+	var want := Vector3.ZERO; var grip := 14.0
+	block = state == "move" and guard_held and not air
+	block_t = block_t + dt if block else 0.0
+	sprint = Input.is_action_pressed("dash") and state == "move" and not block and wish.length() > 0.3 and cd.dash < 0.3
+	# on the sword: Shift still rolls (you stay on the blade); double-tap forward for full speed until you let go
+	if Input.is_action_just_pressed("move_f"):
+		var now := Time.get_ticks_msec() / 1000.0
+		if ride and now - _fwd_tap < 0.3: ride_fast = true; Sfx.play("cast", -10.0, 1.8); Fx.ring(global_position, Color("7fe0ff"), 1.6, 0.25)
+		_fwd_tap = now
+	if not ride or not Input.is_action_pressed("move_f"): ride_fast = false
+	if ride and (qi <= 0.5 or not state in ["move", "dash"] or G.realm() < 2): ride = false; jumps = 2
+	if heal_t > 0.0: heal_t -= dt; hp = minf(H, hp + H * 0.25 * dt)
+	lotus.influence = move_toward(lotus.influence, 1.0 if state in ["sit", "breach"] else 0.0, dt * 3.0)
+	_step_cultivation(dt)
+	match state:
+		"move":
+			var sp := (24.0 if ride_fast else 13.0) if ride else (3.2 if swimming else (2.6 if block else (11.0 if sprint else 7.0)))
+			sp *= (0.5 if slow_t > 0.0 else 1.0) * (1.25 if G.refine_t > 0.0 else 1.0)
+			want = wish * sp
+			var near: Node3D = lock if lock else (Main.I.director.nearest_foe(global_position, 9.0) if block else null)
+			if block and near: face(dir_to(near), 18.0, dt)
+			elif wish.length() > 0.1: face(wish, 12.0, dt)
+			if ride:
+				qi -= 5.0 * dt; grip = 4.0
+				rig.play("Spell_Simple_Idle", 0.3)
+			elif swimming:
+				grip = 3.0
+				rig.play("Swim_Fwd" if wish.length() > 0.1 else "Swim_Idle", 0.3)
+			elif air:
+				grip = 5.0
+				if rig.cur != "NinjaJump_Start" or rig.done(): rig.play("Jump", 0.2)
+			elif block:
+				grip = 20.0
+				if rig.cur != "Sword_Block": rig.play("Sword_Block", 0.08, 2.0, true)
+				elif rig.pos() > 0.32: rig.anim.speed_scale = 0.0
+			elif wish.length() > 0.1:
+				rig.play("Sprint" if sprint else "Jog_Fwd", 0.18, clampf(want.length() / (9.0 if sprint else 5.6), 0.6, 1.5))
+			else:
+				var foes_near := Main.I.director.nearest_foe(global_position, 13.0, Vector3.ZERO, -1.0, true) != null
+				rig.play("Sword_Idle" if foes_near or lock else "Idle", 0.3)
+				if rig.cur == "Sword_Idle" and rig.done(): rig.play("Sword_Idle", 0.2, 1.0, true)
+			qi = minf(Q, qi + 2.2 * dt)
+		"atk":
+			var c: Dictionary = COMBO[atk]
+			var at := t * ATK_SPEED
+			grip = 40.0
+			if at < c.hit: want = fwd() * rush
+			if not did and at >= c.hit:
+				did = true
+				var col: Color = G.realm_data().aura
+				Fx.slash(chest(1.15), rig.global_basis, col, c.reach * 0.85, c.arc, c.tilt)
+				Main.I.director.melee(self, c.reach, c.mul, c.kb, atk == 2, -0.2 if atk == 2 else 0.25)
+			if at > c.end:
+				state = "move"; t = 0.0
+				if c.rec != "": rig.play(c.rec, 0.1, 1.3)
+		"dash":
+			var k := clampf(t / 0.42, 0.0, 1.0)
+			want = dash_dir * lerpf(19.0, 6.0, k); grip = 60.0
+			if randf() < 0.6: Fx.motes(chest(0.9), G.realm_data().aura, 1, 0.2, 0.35, 0.0)
+			if t > 0.42:
+				state = "move"; velocity.x *= 0.45; velocity.z *= 0.45
+		"cast":
+			if not did and t > 0.15:
+				did = true
+				Main.I.director.qi_palm(self)
+			if t > 0.48: state = "move"
+		"call":
+			if t > 0.6: state = "move"
+		"slam":
+			grip = 60.0
+			if air:
+				want = fwd() * rush
+				if t > 0.4: velocity.y = minf(velocity.y, -26.0)
+				if rig.cur == "NinjaJump_Start" and rig.pos() > 0.6: rig.play("NinjaJump_Idle", 0.1)
+			elif not did:
+				did = true; t = 0.0
+				Main.I.director.slam(self, 6.5 + G.manuals.mountain * 1.2, 3.0 + G.manuals.mountain * 0.6, true)
+				rig.play("Sword_Attack", 0.02, 1.5, true); rig.anim.seek(0.38, true)
+			elif t > 0.55: state = "move"
+		"dive":
+			grip = 60.0
+			if air:
+				want = fwd() * rush; velocity.y = -20.0
+			elif not did:
+				did = true; t = 0.0
+				Main.I.director.slam(self, 3.2, 1.6, false)
+				rig.play("Sword_Attack", 0.02, 1.8, true); rig.anim.seek(0.38, true)
+			elif t > 0.3: state = "move"
+		"hurt":
+			want = Vector3(velocity.x, 0, velocity.z); grip = 4.0
+			if t > 0.35: state = "move"
+		"dead":
+			if t > 3.2: respawn()
+		"sit":
+			var mult := Main.I.world.meditation_mult(global_position)
+			qi = minf(Q, qi + Q * 0.16 * dt); hp = minf(H, hp + H * 0.07 * dt)
+			if G.lvl < G.LAST:
+				var x := minf(G.ess, G.need() * 0.085 * mult * dt)
+				G.ess -= x
+				G.cult = minf(G.need(), G.cult + x + G.qi_rate() * mult * dt)
+				G.ess = minf(G.ess, G.need() - G.cult)
+			if randf() < dt * (34.0 if mult > 1.0 else 16.0):
+				var a := randf() * TAU; var r := randf_range(1.6, 3.6)
+				Fx.motes(global_position + Vector3(sin(a) * r, randf_range(0.2, 2.2), cos(a) * r), G.realm_data().aura, 1, 0.12, 0.9, 0.3)
+			if wish.length() > 0.3 or guard_held: _stand()
+			if G.lvl < G.LAST:
+				draw_t += dt
+				if draw_t > 14.0:
+					draw_t = 0.0
+					if Main.I.director.draw_challenger(global_position): Fx.say(chest(2.3), "Your qi draws a challenger", Color("f6eddb"), 20)
+		"train":
+			var z: Dictionary = Main.I.world.training_at(global_position)
+			var tk := int(t * 1.9)
+			if tk != punch:
+				punch = tk
+				rig.play("Punch_Jab" if punch % 2 == 0 else "Punch_Cross", 0.06, 1.2, true)
+				Sfx.play("step", -10.0, 0.8 + 0.1 * (punch % 3))
+				Fx.burst(chest(1.2) + fwd() * 0.6, Color("ffd0a0") if z.mult > 1.0 else Color("e8dcc8"), 5, 2.5, 0.08, 0.25)
+				Main.I.world.knock_dummy(global_position)
+			if z.harm > 0.0:
+				hp -= H * z.harm * dt; flash = maxf(flash, 0.3)
+				if hp <= 0.0: die()
+			else:
+				G.add_body(G.body_rate() * z.mult * dt)
+				G.fatigue = minf(100.0, G.fatigue + z.tire * dt * (0.5 if G.buff("calm") > 1.0 else 1.0))
+			if wish.length() > 0.3 or guard_held: _stand()
+			draw_t += dt
+			if draw_t > 18.0:
+				draw_t = 0.0
+				if Main.I.director.draw_challenger(global_position): Fx.say(chest(2.3), "Your training draws a challenger", Color("f6eddb"), 20)
+		"gather":
+			if not is_instance_valid(gather_node) or not gather_node.available() or wish.length() > 0.3 or guard_held:
+				state = "move"
+			elif gather_k() >= 1.0:
+				gather_node.harvest(); state = "move"; gather_node = null
+			elif randf() < dt * 6.0:
+				Fx.motes(gather_node.global_position + Vector3(0, 0.4, 0), gather_node.glow.light_color, 1, 0.08, 0.6, 0.6)
+		"tech":
+			if not did and t > 0.32:
+				did = true
+				Main.I.director.melee(self, 3.0, 4.0, 15.0, true, 0.3)
+				Fx.kick(0.4, 0.06); Fx.ring(global_position + fwd() * 1.5, Color("ffd0a0"), 2.5, 0.3)
+				Sfx.play("hit_heavy", -2.0, 0.7)
+			if t > 0.75: state = "move"
+		"breach":
+			hp = minf(H, hp + H * 0.05 * dt)
+			var k := breach_k()
+			if randf() < dt * (20.0 + 60.0 * k):
+				var a := randf() * TAU; var r := lerpf(3.4, 0.6, k)
+				Fx.motes(global_position + Vector3(sin(a) * r, randf_range(0.2, 2.2), cos(a) * r), Color("ffb070") if breach_body else G.realm_data().aura, 1, 0.14, 0.6, -0.4)
+			if wish.length() > 0.3 or guard_held:
+				_stand(); Main.I.hud.banner("Breakthrough abandoned", "", 1.3)
+			elif k >= 1.0:
+				state = "sit"; t = 0.0
+				if breach_body: Main.I.director.body_up()
+				else: Main.I.director.break_through()
+		"pill":
+			if t > 0.9: state = "move"
+	# root motion from attacks and reactions, on top of the steering velocity
+	var rm := rig.take_root_motion()
+	if rm != Vector3.ZERO and state in ["atk", "hurt", "dead", "slam", "dive"] and dt > 0.0:
+		want += rig.global_basis * rm / dt * 0.6
+	var k := 1.0 - exp(-grip * dt)
+	velocity.x += (want.x - velocity.x) * k
+	velocity.z += (want.z - velocity.z) * k
+	# water: wade, then swim at chest depth (no attacks or arts while swimming)
+	var water := Terrain.WATER - global_position.y
+	swimming = Terrain.WATER - ground_y() > 1.35 and water > 0.5 and not ride and state != "dead"
+	if water > 0.3 and not ride:
+		var drag := clampf(water / 1.2, 0.0, 1.0) * 0.45
+		velocity.x *= 1.0 - drag * 0.25; velocity.z *= 1.0 - drag * 0.25
+		if randf() < 0.25 and Vector2(velocity.x, velocity.z).length() > 1.0:
+			Fx.motes(Vector3(global_position.x, Terrain.WATER + 0.05, global_position.z), Color("dff1f0"), 1, 0.1, 0.5, -1.0)
+	if swimming:
+		velocity.y += ((Terrain.WATER - 0.95 - global_position.y) * 6.0 - velocity.y) * (1.0 - exp(-6.0 * dt))
+		if not was_swimming:
+			Sfx.play("dash", -4.0, 0.6); Fx.ring(Vector3(global_position.x, Terrain.WATER + 0.05, global_position.z), Color("e8f6f4"), 2.0, 0.5, 1.5)
+	was_swimming = swimming
+	if ride:
+		var gy := maxf(ground_y(), Terrain.WATER)
+		var climb := Input.get_action_strength("jump") - Input.get_action_strength("descend")
+		var want_vy := 0.0
+		if absf(climb) > 0.05:
+			want_vy = climb * 9.0
+			ride_y = global_position.y          # let go and it holds right here
+		else:
+			want_vy = clampf((ride_y - global_position.y) * 4.0, -12.0, 12.0)
+		ride_y = clampf(ride_y, gy + 1.0, gy + 90.0)   # never into the ground, never out of sight
+		if global_position.y > gy + 90.0: want_vy = minf(want_vy, 0.0)
+		if global_position.y < gy + 1.0: want_vy = maxf(want_vy, 4.0)
+		if climb < 0.0 and global_position.y - gy < 1.4:
+			ride = false; jumps = 2; Sfx.play("step", -4.0)    # sank to the ground: step off
+		else:
+			velocity.y += (want_vy - velocity.y) * (1.0 - exp(-14.0 * dt))
+	elif swimming:
+		pass
+	elif not is_on_floor() or velocity.y > 0.0:
+		velocity.y -= GRAV * dt
+	var was_air := air
+	if state in ["sit", "dead", "train", "breach", "gather"]: velocity.x = 0.0; velocity.z = 0.0
+	move_and_slide()
+	air = not is_on_floor()
+	if was_air and not air:
+		jumps = 0
+		Fx.burst(global_position + Vector3(0, 0.1, 0), Color("a89878"), 8, 2.0, 0.45, 0.5, 1.0, 0.0, true)
+		Sfx.play("step", -6.0)
+	if global_position.y < -20.0: global_position = Main.I.world.arrays[0].pos + Vector3(0, 1, 0)
+	board.visible = ride
+	if ride:
+		# blade forward and flat, its middle under the feet (the hilt is the model's origin)
+		board.rotation = Vector3(PI * 0.5, yaw, 0)
+		_board_base = Vector3(0, 0.05, 0) - Basis(Vector3.UP, yaw) * Vector3(0, 0, 1.75)
+		if randf() < 0.5: Fx.motes(global_position + Vector3(0, 0.1, 0), Color("9fe9ff"), 1, 0.2, 0.5, 0.0)
+	if G.realm() > 0 and randf() < dt * (2.0 + G.realm() * 4.0):
+		Fx.motes(global_position + Vector3(randf_range(-0.5, 0.5), randf_range(0.1, 1.2), randf_range(-0.5, 0.5)), G.realm_data().aura, 1, 0.07, 0.9, 1.1)
+	sync_rig(dt)
+	rig.visible = not (inv > 0.33 and inv < 1.9 and state != "slam" and state != "dead" and fmod(t * 30.0, 1.0) > 0.7)
+	_interact_scan()
+
+func _idle_visual(dt: float) -> void:
+	if rig:
+		lotus.influence = move_toward(lotus.influence, 1.0 if state == "sit" else 0.0, dt * 3.0)
+		sync_rig(dt)
+
+func _interact_scan() -> void:
+	interact_target = null
+	if state != "move" and state != "sit": return
+	var best := 3.2
+	for n in get_tree().get_nodes_in_group("npc"):
+		var d := flat_dist(n)
+		if d < best: best = d; interact_target = n

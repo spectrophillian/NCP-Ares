@@ -1,0 +1,268 @@
+"""PS2-style hair: solid sculpted shells instead of alpha-card hair, built in Blender from the body's own head.
+
+A cap hugs the skull above the hairline (thin at the edge so it sits flush, fuller on the crown) and
+style pieces hang from it: a ponytail or braid (a tapered tube) or long loose hair (a curved panel down
+the back). The hanging pieces ride a cl_hair bone chain, so the game's cloth sim swings them.
+Everything is material g_hair; UV v runs along the strands (the game paints strands along v).
+"""
+import math
+import numpy as np
+from mathutils import Vector, kdtree
+from hanfu import Piece, smooth, top4, blend, chain_w, catmull
+
+TAU = math.tau
+
+class Head:
+	"""Skull measurements from the visible head vertices (Blender axes: -y front, z up)."""
+	def __init__(self, b):
+		self.b = b
+		idx = np.nonzero(b.visible & (np.array(b.dom) == "Head"))[0]
+		self.idx = idx
+		P = b.co[idx]
+		self.P = P
+		mid = P[np.abs(P[:, 0]) < 0.012]
+		self.nose = Vector(mid[np.argmin(mid[:, 1])])
+		self.top = float(P[:, 2].max())
+		self.cx = 0.0
+		self.cy = float(P[:, 1].mean())
+		self.hairline = self.nose.z + 0.118
+		self.back = float(P[:, 1].max())
+
+	def line(self, c, low=0.0):
+		"""Hairline height at this point's angle around the skull: forehead, temples, above the ears, nape."""
+		th = abs(math.atan2(c[0] - self.cx, -(c[1] - self.cy)))
+		n = self.nose.z
+		keys = [(0.0, n + 0.106), (0.45, n + 0.1), (1.05, n + 0.085), (1.35, n + 0.088), (1.9, n + 0.085), (2.35, n + 0.02 - low), (math.pi, n - 0.035 - low)]
+		for (a0, z0), (a1, z1) in zip(keys, keys[1:]):
+			if th <= a1:
+				return z0 + (z1 - z0) * smooth(a0, a1, th)
+		return keys[-1][1]
+
+	def r(self, z, th):
+		"""Skull radius at height z, angle th around the vertical axis through (cx, cy); 0 = front."""
+		d = self.P[:, :2] - np.array([self.cx, self.cy])
+		ang = np.arctan2(d[:, 0], -d[:, 1])
+		da = np.abs((ang - th + math.pi) % TAU - math.pi)
+		m = (np.abs(self.P[:, 2] - z) < 0.012) & (da < 0.12)
+		if not m.any(): return 0.07
+		return float(np.percentile(np.linalg.norm(d[m], axis=1), 85))
+
+	def at(self, z, th, out):
+		r = self.r(z, th) + out
+		return Vector((self.cx + math.sin(th) * r, self.cy - math.cos(th) * r, z))
+
+
+def cap(b, h, low=0.0, bulk=0.014):
+	"""Shell over the scalp. `low` lowers the hairline at the sides and back (bobs, long hair)."""
+	def coverage(i):
+		c = b.co[i]
+		return c[2] - h.line(c, low)
+	sel = set(int(i) for i in h.idx if coverage(i) > -0.004)
+	faces = [f for f in b.faces if all(v in sel for v in f)]
+	used = sorted(set(v for f in faces for v in f))
+	remap = {v: k for k, v in enumerate(used)}
+	pc = Piece("hair_cap", "g_hair")
+	for v in used:
+		c = Vector(b.co[v]); n = Vector(b.no[v])
+		edge = smooth(-0.004, 0.012, coverage(v))       # flush at the hairline, full over the crown
+		crown = smooth(h.hairline, h.top, c.z); back = smooth(-0.02, 0.06, c.y - h.cy)
+		o = 0.009 + (bulk + 0.008 * crown + 0.008 * back) * edge
+		p = c + n * o
+		pc.v.append(p)
+		th = math.atan2(c.x - h.cx, -(c.y - h.cy))
+		pc.uv.append((th / TAU * 6.0, (h.top - c.z) * 6.0 + abs(th) * 0.15))
+		pc.w.append(top4(b.weights[v]))
+	pc.faces = [tuple(remap[v] for v in f) for f in faces]
+	# round off the body mesh's detail (ears, skull bumps): a PS2 helmet of hair
+	nb = [set() for _ in used]
+	for f in pc.faces:
+		for k in range(len(f)):
+			nb[f[k]].add(f[k - 1]); nb[f[k]].add(f[(k + 1) % len(f)])
+	for _ in range(6):
+		pc.v = [pc.v[i] * 0.5 + sum((pc.v[j] for j in nb[i]), Vector()) * (0.5 / max(len(nb[i]), 1)) for i in range(len(pc.v))]
+	return pc
+
+
+def tube(name, pts, radii, sides=6, braid=False, twist=0.0, flat=1.0, mat="g_hair"):
+	"""A tapered tube through pts (catmull-smoothed by the caller). Returns the Piece and its rings' arc positions."""
+	P = []; UV = []
+	acc = [0.0]
+	for i in range(1, len(pts)): acc.append(acc[-1] + (pts[i] - pts[i - 1]).length)
+	up = Vector((0, 0, 1))
+	for i, p in enumerate(pts):
+		t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+		a = t.cross(Vector((1, 0, 0)) if abs(t.x) < 0.9 else up).normalized(); c = t.cross(a)
+		r = radii[i]
+		row = []; uvr = []
+		for k in range(sides + 1):
+			phi = TAU * k / sides + twist * i
+			rr = r
+			if braid:   # three plaits: lobes that wind along the length
+				rr = r * (0.82 + 0.3 * max(0.0, math.cos(3 * phi - i * 2.1)))
+			row.append(p + (a * math.cos(phi) * flat + c * math.sin(phi)) * rr)
+			uvr.append((k / sides * 1.5, acc[i] * 6.0))
+		P.append(row); UV.append(uvr)
+	pc = Piece(name, mat); pc.grid(P, UV, flip=True)
+	# close the tip
+	tip_i = len(pc.v); pc.v.append(pts[-1] + (pts[-1] - pts[-2]).normalized() * radii[-1] * 0.6); pc.uv.append((0.5, acc[-1] * 6.0 + 0.2)); pc.w.append(None)
+	base = (len(pts) - 1) * (sides + 1)
+	for k in range(sides):
+		pc.faces.append((base + k, tip_i, base + k + 1))
+	return pc, [x / acc[-1] for x in acc]
+
+
+def ponytail(b, h, chains, length, r0, low=False):
+	"""A tail tied at the back of the crown (or the nape when `low`), hanging down the back."""
+	z0 = (h.top - 0.035) if not low else (h.nose.z + 0.02)
+	root = h.at(z0, math.pi, 0.012)
+	lift = h.at(z0 - 0.04, math.pi, 0.05 if not low else 0.035)
+	ctrl = [root, lift]
+	zt = lift.z - length
+	for k in range(1, 4):
+		z = lift.z - length * k / 3
+		y = max(b.ycen(min(z, 1.6)) + b.r(min(z, 1.6), math.pi) + 0.04, lift.y + 0.01 * k) if z < b.z_neck else lift.y + 0.01 * k
+		ctrl.append(Vector((0.0, y, z)))
+	pts = catmull(ctrl, 3)
+	radii = [r0 * (0.75 + 0.35 * smooth(0.0, 0.15, i / (len(pts) - 1))) * (1.0 - 0.6 * smooth(0.4, 1.0, i / (len(pts) - 1))) for i in range(len(pts))]
+	return _hang(b, h, chains, "ponytail", pts, radii, ctrl[1:], braid=False)
+
+
+def braid(b, h, chains, length, r0):
+	z0 = h.nose.z + 0.0
+	root = h.at(z0, math.pi, 0.01)
+	ctrl = [root, root + Vector((0, 0.03, -0.05))]
+	for k in range(1, 4):
+		z = ctrl[1].z - length * k / 3
+		y = b.ycen(min(z, 1.6)) + b.r(min(z, 1.6), math.pi) + 0.035 if z < b.z_neck else ctrl[1].y
+		ctrl.append(Vector((0.0, y, z)))
+	pts = catmull(ctrl, 4)
+	n = len(pts)
+	radii = [r0 * (1.0 - 0.35 * (i / (n - 1))) for i in range(n)]
+	pc_list = _hang(b, h, chains, "braid", pts, radii, ctrl[1:], braid=True)
+	return pc_list
+
+
+def _hang(b, h, chains, name, pts, radii, chain_pts, braid):
+	names = chains.add("cl_hair", chain_pts, "Head")
+	pc, arc = tube(name, pts, radii, sides=6, braid=braid)
+	sides = 6
+	# arc position of the chain's start along the tube
+	acc = [0.0]
+	for i in range(1, len(pts)): acc.append(acc[-1] + (pts[i] - pts[i - 1]).length)
+	c_len = sum((chain_pts[i + 1] - chain_pts[i]).length for i in range(len(chain_pts) - 1))
+	s0 = (chain_pts[0] - pts[0]).length
+	for i in range(len(pts)):
+		sp = max(0.0, (acc[i] - s0) / c_len)
+		w = blend({"Head": 1.0}, chain_w(names, None, min(sp, 1.0)), smooth(0.0, 0.12, sp))
+		for k in range(sides + 1): pc.w[i * (sides + 1) + k] = top4(w)
+	pc.w[-1] = {names[-1]: 1.0}
+	return [pc]
+
+
+def long_hair(b, h, chains, length, width=0.2):
+	"""Loose hair: a curved panel from the back of the skull down the back, thicker at the crown."""
+	z_top = h.hairline - 0.01
+	z_bot = b.z_neck - length
+	rows = 9; cols = 6
+	P = []; UV = []; S = []
+	for j in range(rows + 1):
+		v = j / rows
+		z = z_top + (z_bot - z_top) * v
+		if z > b.z_neck + 0.03:
+			hw = width * 0.5 * (0.62 + 0.3 * v)
+			r_mid = h.r(z, math.pi)
+			row = []
+			for i in range(cols + 1):
+				u = i / cols * 2 - 1
+				th = math.pi + u * hw / max(r_mid, 0.05)
+				row.append(h.at(z, th, 0.012 + 0.008 * (1 - u * u)))
+		else:
+			zz = min(z, 1.6)
+			hw = width * 0.5 * (1.0 + 0.25 * smooth(b.z_neck, z_bot, z))
+			r_mid = b.r(zz, math.pi) + 0.03
+			row = []
+			for i in range(cols + 1):
+				u = i / cols * 2 - 1
+				th = math.pi + u * hw / max(r_mid, 0.05)
+				r = b.r(zz, th) + 0.028 + 0.01 * (1 - u * u)
+				row.append(Vector((math.sin(th) * r, b.ycen(zz) - math.cos(th) * r, z)))
+		P.append(row); UV.append([(i / cols * 1.6, v * length * 6.0) for i in range(cols + 1)])
+		S.append(v)
+	# a ragged, tapered tip: the middle hangs lowest
+	for i in range(cols + 1):
+		u = i / cols * 2 - 1
+		P[-1][i] = P[-1][i] + Vector((0, 0, 0.06 * u * u))
+	pc = Piece("hair_long", "g_hair"); pc.grid(P, UV, flip=True)
+	# chain down the middle, from the nape
+	j0 = next(j for j in range(rows + 1) if P[j][cols // 2].z <= b.z_neck + 0.03)
+	ctrl = [P[j0][cols // 2] + Vector((0, -0.02, 0))] + [P[j][cols // 2] + Vector((0, -0.02, 0)) for j in (j0 + (rows - j0) // 3, j0 + 2 * (rows - j0) // 3, rows)]
+	names = chains.add("cl_hair", ctrl, "Head")
+	for j in range(rows + 1):
+		sp = max(0.0, (j - j0) / max(rows - j0, 1))
+		w = blend({"Head": 1.0}, chain_w(names, None, sp), smooth(0.0, 0.15, sp)) if j >= j0 else {"Head": 1.0}
+		for i in range(cols + 1): pc.w[j * (cols + 1) + i] = top4(w)
+	return [pc]
+
+
+def _front(h, x, z, tol=0.006):
+	"""The skin surface point at (x, z) on the face: the most forward head vertex there."""
+	m = (np.abs(h.P[:, 0] - x) < tol) & (np.abs(h.P[:, 2] - z) < tol) & (h.P[:, 1] < h.cy)
+	if not m.any(): return Vector((x, h.nose.y + 0.02, z))
+	return Vector(h.P[m][np.argmin(h.P[m][:, 1])])
+
+def beard(b, h, chains, length):
+	"""A drooping moustache and a chin beard (material g_beard; the game then skips its card beard).
+	A beard longer than a hand's width hangs on a cl_beard chain."""
+	zm = h.nose.z - 0.024                       # mouth line
+	lip = _front(h, 0.0, zm + 0.013)
+	out = []
+	# moustache: over the upper lip, round the mouth corners, drooping past the chin line
+	pts = []
+	for s_ in (-1, 1):
+		side = [_front(h, s_ * 0.03, zm - 0.03) + Vector((s_ * 0.004, -0.008, 0)), _front(h, s_ * 0.028, zm - 0.004) + Vector((0, -0.007, 0)),
+		        _front(h, s_ * 0.014, zm + 0.011) + Vector((0, -0.007, 0))]
+		pts.append(side)
+	ctrl = pts[0] + [lip + Vector((0, -0.008, 0.001))] + list(reversed(pts[1]))
+	path = catmull(ctrl, 3)
+	n = len(path)
+	radii = [0.0035 + 0.003 * math.sin(math.pi * i / (n - 1)) for i in range(n)]
+	pc, _ = tube("moustache", path, radii, sides=5, mat="g_beard")
+	for k in range(len(pc.v)): pc.w[k] = {"Head": 1.0}
+	out.append(pc)
+	# chin beard: from under the lower lip, over the chin, hanging
+	chin = _front(h, 0.0, zm - 0.045, tol=0.008)
+	top = _front(h, 0.0, zm - 0.018) + Vector((0, -0.005, 0))
+	ctrl = [top, chin + Vector((0, -0.01, -0.005))]
+	for k in range(1, 4):
+		ctrl.append(chin + Vector((0, -0.012 - 0.025 * k / 3, -length * k / 3)))
+	path = catmull(ctrl, 3)
+	n = len(path)
+	radii = [(0.012 + 0.016 * smooth(0.0, 0.3, i / (n - 1))) * (1.0 - 0.75 * smooth(0.35, 1.0, i / (n - 1))) for i in range(n)]
+	pc, _ = tube("beard", path, radii, sides=6, flat=0.45, mat="g_beard")
+	if length > 0.09:
+		names = chains.add("cl_beard", ctrl[1:], "Head")
+		acc = [0.0]
+		for i in range(1, n): acc.append(acc[-1] + (path[i] - path[i - 1]).length)
+		s0 = (ctrl[1] - ctrl[0]).length
+		c_len = sum((ctrl[i + 1] - ctrl[i]).length for i in range(1, len(ctrl) - 1))
+		for i in range(n):
+			sp = max(0.0, (acc[i] - s0) / c_len)
+			w = top4(blend({"Head": 1.0}, chain_w(names, None, min(sp, 1.0)), smooth(0.0, 0.15, sp)))
+			for k in range(7): pc.w[i * 7 + k] = w
+		pc.w[-1] = {names[-1]: 1.0}
+	else:
+		for k in range(len(pc.v)): pc.w[k] = {"Head": 1.0}
+	out.append(pc)
+	return out
+
+def make(b, chains, style):
+	"""style: dict(kind=short|ponytail|braid|long|bob, length=m)."""
+	h = Head(b)
+	kind = style.get("kind", "short")
+	pieces = [cap(b, h, low=0.035 if kind in ("bob", "long") else 0.0, bulk=0.02 if kind == "bob" else 0.014)]
+	ln = style.get("length", 0.4)
+	if kind == "ponytail": pieces += ponytail(b, h, chains, ln, style.get("r", 0.032), low=style.get("low", False))
+	elif kind == "braid": pieces += braid(b, h, chains, ln, style.get("r", 0.026))
+	elif kind == "long": pieces += long_hair(b, h, chains, ln, style.get("width", 0.2))
+	if style.get("beard"): pieces += beard(b, h, chains, style["beard"])
+	return pieces
