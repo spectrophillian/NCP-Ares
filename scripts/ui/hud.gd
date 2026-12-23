@@ -1445,7 +1445,11 @@ func _paint_corner(c: Control, S: Vector2, m: Main) -> void:
 	_txt(c, sans, Vector2(x - 12 - sans_b.get_string_size(G.fmt(G.stones), HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x, y), "Spirit stones", 19, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, -1, 5)
 	_txt(c, sans_b, Vector2(x, y + 34), "%d" % G.merit, 24, JADE, HORIZONTAL_ALIGNMENT_RIGHT, -1, 5)
 	_txt(c, sans, Vector2(x - 12 - sans_b.get_string_size(str(G.merit), HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x, y + 34), "Sect merit", 19, JADE, HORIZONTAL_ALIGNMENT_RIGHT, -1, 5)
-	y += 90
+	if m.world and m.world.atmo:   # time of day and weather
+		var at: Atmosphere = m.world.atmo
+		var dayc := at.day_k > 0.5
+		_txt(c, sans, Vector2(x + 18, y + 66), "%s %s  ·  %s" % ["☀" if dayc else "☾", at.clock_text(), at.WEATHER[at.weather].n], 17, Color("f0e0b0") if dayc else Color("aab8e0"), HORIZONTAL_ALIGNMENT_RIGHT, -1, 4)
+	y += 104
 	if G.mission != "":
 		var ms: Dictionary = G.MISSIONS[G.mission]
 		_txt(c, serif, Vector2(x, y), ms.n, 21, PAPER, HORIZONTAL_ALIGNMENT_RIGHT, -1, 5)

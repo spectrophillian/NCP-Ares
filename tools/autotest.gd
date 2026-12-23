@@ -6,8 +6,9 @@ func shot(n: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://shots/play_%s.png" % n)
 	print("shot ", n)
+var fast := false   # "fast" arg: game time runs 2.5x so the whole run finishes sooner
 func wait(s: float) -> void:
-	await get_tree().create_timer(s, true, false, true).timeout
+	await get_tree().create_timer(s, true, false, not fast).timeout
 func tp(p: Player, x: float, z: float, yaw := 0.0) -> void:
 	p.global_position = Vector3(x, Terrain.h(x, z) + 0.2, z); p.velocity = Vector3.ZERO; p.yaw = yaw
 	var c := Main.I.cam; c.yaw = yaw + PI; c.target = p.global_position + Vector3(0, 1.5, 0)
@@ -19,6 +20,8 @@ func _ready() -> void:
 	var user_slot := G.slot
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("only="): only = a.substr(5).split(",")
+		if a == "fast": fast = true
+	if fast: Engine.time_scale = 2.5; Engine.max_physics_steps_per_frame = 16
 	if G.load_game(): print("your save: ", G.rank_name(G.lvl, G.blvl), " · health ", G.fmt(G.max_hp()), " · strike ", G.fmt(G.power()), " · qi/s ", G.fmt(G.qi_rate()), " · gear ", G.gear, " · techs ", G.techs.keys().size())
 	var m := Main.I; var p := m.player; var d := m.director
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
@@ -412,6 +415,22 @@ func _ready() -> void:
 	G.lvl = 20; G.blvl = 20; p.dress()
 	m.hud.settings.fps = false
 	p.god = false
+	# day and night, and every weather
+	var atm: Atmosphere = m.world.atmo
+	tp(p, 60, 30, 0.6); m.cam.pitch = -0.12
+	for hour in [["dawn", 0.02], ["noon", 0.25], ["dusk", 0.48], ["night", 0.75]]:
+		G.time += fposmod(hour[1] - atm.clock_phase(), 1.0) * atm.DAY_LEN
+		atm.set_weather("clear"); for k in atm.wx: atm.wx[k] = atm.WEATHER.clear[k]
+		await wait(1.0)
+		await shot("time_%s" % hour[0])
+		print("time %s: clock %s, day_k %.2f, sun energy %.2f" % [hour[0], atm.clock_text(), atm.day_k, atm.sun.light_energy])
+	G.time += fposmod(0.3 - atm.clock_phase(), 1.0) * atm.DAY_LEN
+	for wk in ["foggy", "rain", "downpour", "thunder"]:
+		atm.set_weather(wk); for k in atm.wx: atm.wx[k] = atm.WEATHER[wk][k]
+		await wait(1.2)
+		await shot("weather_%s" % wk)
+		print("weather %s: fog %.4f, rain sound storm %.2f" % [wk, atm.env.fog_density, Sfx.storm])
+	atm.set_weather("clear"); for k in atm.wx: atm.wx[k] = atm.WEATHER.clear[k]
 	# graphics options: each upscaler / resolution, then back to the player's own settings (never saved)
 	var keep: Dictionary = m.hud.settings.duplicate()
 	m.pause(true); m.hud.show_settings(m.hud.show_pause); await wait(0.3); await shot("options")

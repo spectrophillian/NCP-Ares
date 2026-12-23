@@ -209,6 +209,12 @@ func _world() -> void:
 	r = _row("Storm", "%.2f" % w.atmo.storm)
 	_b(r, "On", func(): w.atmo.storm_target = 1.0)
 	_b(r, "Off", func(): w.atmo.storm_target = 0.0)
+	r = _row("Weather", "%s  (turns in %ds)" % [w.atmo.WEATHER[w.atmo.weather].n, int(w.atmo.weather_t)])
+	for wk in w.atmo.WEATHER: _b(r, w.atmo.WEATHER[wk].n, func(): w.atmo.set_weather(wk); _build())
+	r = _row("Time of day", w.atmo.clock_text())
+	_b(r, "+3 hours", func(): G.time += w.atmo.DAY_LEN / 8.0; _build())
+	_b(r, "Noon", func(): G.time += fposmod(0.25 - w.atmo.clock_phase(), 1.0) * w.atmo.DAY_LEN; _build())
+	_b(r, "Midnight", func(): G.time += fposmod(0.75 - w.atmo.clock_phase(), 1.0) * w.atmo.DAY_LEN; _build())
 	r = _row("Chests", "%d on cooldown" % G.chest_t.size())
 	_b(r, "Refill all", func():
 		G.chest_t.clear()

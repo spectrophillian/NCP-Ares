@@ -88,6 +88,10 @@ const PAGES := [
 		"From Foundation, press jump three times to step onto your flying sword.",
 		"Hold Space to rise and Ctrl to sink; it holds its height when you let go. Double-tap W for full speed.",
 		"Sink to the ground to step off. The Cloud Sea Terrace floats east of the sect and can only be reached by sword."]],
+	["sky", "Day, night and weather", [
+		"A full day lasts 50 minutes: 25 of daylight, 25 of night. The clock and the weather show under your stones.",
+		"The weather drifts every few minutes: clear, foggy, rain, heavy rain or a thunderstorm.",
+		"Thunderstorm lightning far off is only noise and light. The lightning of a tribulation is not."]],
 	["outer", "The outer lands", [
 		"Four passes cut through the valley's mountain wall (north-west, north-east, south-west, south-east). Roads lead out to the settlements beyond.",
 		"Six settlements sit on a ring road. Their people talk about the sects that trouble them: the nearer a sect's home, the more they speak of it.",

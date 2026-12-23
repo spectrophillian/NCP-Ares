@@ -35,7 +35,9 @@ func build(progress: Callable) -> void:
 	await get_tree().process_frame
 	atmo = Atmosphere.new(); add_child(atmo)
 	terrain = Terrain.new(); terrain.name = "Terrain"; add_child(terrain)
-	terrain.build(_terrain_mat())
+	var tm := _terrain_mat()
+	terrain.build(tm)
+	atmo.terrain_mat = tm
 	_water()
 	_far_mountains()
 	progress.call(0.45, "Raising the sect halls")

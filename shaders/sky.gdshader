@@ -11,6 +11,8 @@ uniform vec3 storm_top : source_color = vec3(0.05, 0.055, 0.07);
 uniform vec3 storm_low : source_color = vec3(0.17, 0.18, 0.2);
 uniform float storm = 0.0;
 uniform float flash = 0.0;
+uniform float night = 0.0;
+uniform float dusk = 0.0;
 uniform float cover = 0.72;
 uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;   // small tiling noise (R)
 
@@ -35,6 +37,15 @@ void sky() {
 	if (!AT_CUBEMAP_PASS && d.y < 0.0) col = mix(col, horizon * 0.85, smoothstep(0.0, -0.2, d.y));
 	vec3 sc = mix(storm_low, storm_top, smoothstep(0.0, 0.6, y)) + 0.07 * c;
 	col = mix(col, sc, storm);
+	// dusk glow low on the horizon, then night: a deep blue sky with stars where the clouds part
+	col += vec3(0.55, 0.26, 0.1) * dusk * exp(-y * 5.0) * (1.0 - cl * 0.5);
+	col = mix(col, col * vec3(0.1, 0.12, 0.2) + vec3(0.01, 0.015, 0.03), night);
+	if (!AT_CUBEMAP_PASS) {
+		vec3 g = floor(d * 320.0);
+		float hsh = fract(sin(dot(g, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+		float star = step(0.9975, hsh) * smoothstep(0.02, 0.2, y) * (1.0 - cl) * (1.0 - storm);
+		col += vec3(0.85, 0.9, 1.0) * star * night * (0.6 + 0.4 * sin(TIME * 2.0 + hsh * 50.0));
+	}
 	col += vec3(0.75, 0.85, 1.0) * flash;
 	COLOR = col;
 }

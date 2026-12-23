@@ -14,6 +14,42 @@ const SUN_COL := Color("e8dcc4")
 var _post: CanvasLayer
 var _post_mat: ShaderMaterial
 var _hurt := 0.0
+
+# ───── day and night: 25 minutes of day, 25 of night, from the play clock (so it saves with the game)
+const DAY_LEN := 3000.0
+const CLOCK_START := 450.0      # a new game starts mid-morning
+var day_k := 1.0                # 1 in daylight, 0 at night
+# ───── weather: drifts between states every few minutes
+const WEATHER := {
+	clear = {n = "Clear", cover = 0.45, fog = 0.8, rain = 0.0, dark = 0.0, wet = 0.0, thunder = 0.0, w = 3.0},
+	foggy = {n = "Foggy", cover = 0.85, fog = 3.2, rain = 0.0, dark = 0.12, wet = 0.15, thunder = 0.0, w = 1.5},
+	rain = {n = "Rain", cover = 0.9, fog = 1.5, rain = 0.35, dark = 0.3, wet = 0.6, thunder = 0.0, w = 1.5},
+	downpour = {n = "Heavy rain", cover = 0.95, fog = 2.0, rain = 0.8, dark = 0.5, wet = 1.0, thunder = 0.0, w = 1.0},
+	thunder = {n = "Thunderstorm", cover = 0.97, fog = 1.8, rain = 1.0, dark = 0.72, wet = 1.0, thunder = 1.0, w = 0.6},
+}
+var weather := "clear"
+var weather_t := 240.0          # seconds until the weather next turns
+var wx := {cover = 0.45, fog = 0.8, rain = 0.0, dark = 0.0, wet = 0.0, thunder = 0.0}   # blended values
+var terrain_mat: ShaderMaterial
+
+func clock_phase() -> float:
+	return fposmod(G.time + CLOCK_START, DAY_LEN) / DAY_LEN   # 0 sunrise, 0.5 sunset
+
+## "06:00".."05:59": sunrise at 06:00, sunset at 18:00.
+func clock_text() -> String:
+	var h := fposmod(6.0 + clock_phase() * 24.0, 24.0)
+	return "%02d:%02d" % [int(h), int(fmod(h, 1.0) * 60.0)]
+
+func set_weather(k: String) -> void:
+	weather = k; weather_t = randf_range(180.0, 420.0)
+
+func _pick_weather() -> void:
+	var tot := 0.0
+	for k in WEATHER: tot += WEATHER[k].w
+	var r := randf() * tot
+	for k in WEATHER:
+		r -= WEATHER[k].w
+		if r <= 0.0: set_weather(k); return
 ## Graphics options (set by the HUD's Options → Graphics; see apply_gfx).
 static var gfx := {res = "448", upscale = "bilinear", aa = "off", shadows = "high", view = "normal", detail = "ps2", glow = true, retro = true, lighting = "enhanced"}
 
@@ -126,6 +162,13 @@ func flash(k := 1.0) -> void:
 
 func _process(dt: float) -> void:
 	storm = move_toward(storm, storm_target, dt * 0.45)
+	weather_t -= dt
+	if weather_t <= 0.0: _pick_weather()
+	var tw: Dictionary = WEATHER[weather]
+	for k in wx: wx[k] = move_toward(wx[k], tw[k], dt * (0.02 if k == "fog" else 0.03) * maxf(1.0, absf(tw[k] - wx[k]) * 3.0))
+	if wx.thunder > 0.3 and randf() < dt * 0.07 * wx.thunder:   # distant thunderstorm lightning: light and sound only
+		flash(0.7); var sfx0 := get_node_or_null("/root/Sfx")
+		if sfx0: sfx0.play("thunder", -10.0, randf_range(0.6, 0.9), 0.0)
 	# drain the colour from the screen as the player's health runs low
 	var want := 0.0
 	var main = get_tree().current_scene   # looked up dynamically so -s tools can build the world without Main
@@ -135,15 +178,33 @@ func _process(dt: float) -> void:
 	_hurt = move_toward(_hurt, want, dt * 2.0)
 	if _post_mat: _post_mat.set_shader_parameter("hurt", _hurt)
 	_flash = maxf(0.0, _flash - dt * 4.5)
-	var s := smoothstep(0.0, 1.0, storm)
+	var st := smoothstep(0.0, 1.0, storm)               # the tribulation's storm
+	var s := maxf(st, wx.dark)                         # how dark and stormy the sky is overall
+	var rain := maxf(st, wx.rain)
+	# sun by day, moon by night, each arcing east to west
+	var ph := clock_phase()
+	var a := ph * TAU
+	var up := sin(a)                                   # > 0 by day
+	day_k = smoothstep(-0.08, 0.18, up)
+	var arc := a if up >= 0.0 else a - PI
+	var lp := Vector3(cos(arc) * 0.85, maxf(0.2, absf(sin(arc)) * 0.8), 0.4).normalized()
+	sun.look_at_from_position(Vector3.ZERO, -lp, Vector3.UP)
+	var dusk := clampf(1.0 - absf(up) * 4.0, 0.0, 1.0) * (1.0 - s)   # warm light near sunrise and sunset
+	var light_e := lerpf(0.5, 1.6, day_k) * (1.0 - 0.15 * dusk)
+	sun.light_energy = lerpf(light_e, light_e * 0.2, s) + _flash * 5.0
+	var day_col := SUN_COL.lerp(Color("ffb070"), dusk * 0.7)
+	sun.light_color = Color("8fa4d8").lerp(day_col, day_k).lerp(Color("b9c6e6"), s).lerp(Color("e6f0ff"), minf(1.0, _flash))
 	sky_mat.set_shader_parameter("storm", s)
 	sky_mat.set_shader_parameter("flash", _flash * 0.6)
-	sun.light_energy = lerpf(1.6, 0.3, s) + _flash * 5.0
-	sun.light_color = SUN_COL.lerp(Color("b9c6e6"), s).lerp(Color("e6f0ff"), minf(1.0, _flash))
-	env.ambient_light_energy = lerpf(0.75, 0.5, s) + _flash * 1.5
-	env.fog_light_color = FOG.lerp(Color("343a42"), s)
-	env.fog_density = lerpf(fog_base, 0.009, s)
-	env.adjustment_saturation = lerpf(1.0, 0.75, s)
+	sky_mat.set_shader_parameter("night", 1.0 - day_k)
+	sky_mat.set_shader_parameter("dusk", dusk)
+	sky_mat.set_shader_parameter("cover", wx.cover)
+	env.ambient_light_energy = lerpf(0.45, 0.75, day_k) * lerpf(1.0, 0.7, s) + _flash * 1.5
+	var fog_c := Color("2a3244").lerp(FOG.lerp(Color("c89a78"), dusk * 0.35), day_k)
+	env.fog_light_color = fog_c.lerp(Color("343a42") * lerpf(0.5, 1.0, day_k), s)
+	env.fog_density = lerpf(fog_base * wx.fog, 0.009, st)
+	env.adjustment_saturation = lerpf(1.0, 0.75, s) * lerpf(0.8, 1.0, day_k)
+	if terrain_mat: terrain_mat.set_shader_parameter("wet", wx.wet)
 	var sfx := get_node_or_null("/root/Sfx")
-	if sfx: sfx.storm = s
-	get_tree().call_group("weather", "set_storm", s)
+	if sfx: sfx.storm = rain
+	get_tree().call_group("weather", "set_storm", rain)
