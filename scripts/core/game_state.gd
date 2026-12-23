@@ -180,9 +180,48 @@ func realm(l := -1) -> int:
 	return mini(NREALMS - 1, (lvl if l < 0 else l) / MINORS)
 func brealm(b := -1) -> int:
 	return mini(NREALMS - 1, (blvl if b < 0 else b) / MINORS)
+# ── hard requirements: Max Qi / Max Health needed to break out of a stage ──
+# Qi: 61 to leave Mortal I, ×1.378 a minor stage, ×3.72 more into the next realm (×49 a realm: 61, 3.0K, 148K,
+# 7.3M, 360M, 17.8B, 878B ...). Body: 50 health, ×1.118 a stage, ×2.79 more into the next realm (×5.66 a realm).
+# Past the twelve named realms they grow gently (qi ×1.06, body ×1.03 a stage) so the numbers stay finite.
+const QI_REQ0 := 61.0
+const QI_MINOR := 1.378
+const QI_PEAK := 3.72
+const QI_REALM := 49.32          # 1.378^8 × 3.72 × 1.02
+const BODY_REQ0 := 50.0
+const BODY_MINOR := 1.118247
+const BODY_PEAK := 2.7934
+const BODY_REALM := 5.6585       # 1.118247^8 × 2.7934 × 0.82843
+static func _req(l: int, r0: float, minor: float, peak: float, per_realm: float, tail: float) -> float:
+	if l < 0: return r0 / minor
+	if l >= K_TAIL: return _req(K_TAIL - 1, r0, minor, peak, per_realm, tail) * pow(tail, l - K_TAIL + 1)
+	var s := l % MINORS
+	return r0 * pow(per_realm, l / MINORS) * pow(minor, s) * (minor * peak if s == MINORS - 1 else 1.0) / (minor if s == MINORS - 1 else 1.0)
+## Max qi needed to break out of qi stage l.
+static func qi_req(l: int) -> float:
+	return _req(l, QI_REQ0, QI_MINOR, QI_PEAK, QI_REALM, 1.06)
+## Max health needed to break out of body stage b.
+static func body_req(b: int) -> float:
+	return _req(b, BODY_REQ0, BODY_MINOR, BODY_PEAK, BODY_REALM, 1.03)
+## Where a stage starts: the requirement you met to reach it.
+static func qi_floor(l: int) -> float:
+	return qi_req(l - 1)
+static func body_floor(b: int) -> float:
+	return body_req(b - 1)
+## Qi / health to gather through stage l (from its floor up to its requirement).
 static func qi_need(l: int) -> float:
-	return 30.0 * _ex(l, 1.45, 1.03) * pow(2.8, mini(l, K_TAIL - 1) / 9) * pow(1.3, maxi(0, l - K_TAIL + 1) / 9)
+	return qi_req(l) - qi_floor(l)
 static func body_need(b: int) -> float:
+	return body_req(b) - body_floor(b)
+## A smooth health curve over the body ladder (stage starts, without the jump at each new realm): rates foes.
+static func body_curve(b: int) -> float:
+	var r := mini(b, K_TAIL - 1) / MINORS
+	var base := BODY_REQ0 / BODY_MINOR * pow(BODY_REALM, r) * pow(BODY_REALM, float(mini(b, K_TAIL - 1) % MINORS) / MINORS)
+	return base * pow(1.03, maxi(0, b - K_TAIL + 1))
+## The old (pre-requirement) needs, only to carry old saves' progress over.
+static func _old_qi_need(l: int) -> float:
+	return 30.0 * _ex(l, 1.45, 1.03) * pow(2.8, mini(l, K_TAIL - 1) / 9) * pow(1.3, maxi(0, l - K_TAIL + 1) / 9)
+static func _old_body_need(b: int) -> float:
 	return 60.0 * _ex(b, 1.34, 1.03) * pow(2.6, mini(b, K_TAIL - 1) / 9) * pow(1.3, maxi(0, b - K_TAIL + 1) / 9)
 ## Base seconds of plain meditation / training per stage: grows exponentially with every breakthrough
 ## (gently on the endless ladder, where far richer grounds make up the difference).
@@ -212,41 +251,46 @@ func need() -> float:
 	return qi_need(lvl)
 func bneed() -> float:
 	return body_need(blvl)
-## "Full": gathered enough for a sure breakthrough (the bar is gone; you may try any time, see bt_chance).
+## Ready: Max Qi (or Max Health) has reached the stage's requirement.
 func full() -> bool:
-	return lvl < LAST and qi_power() >= need()
+	return lvl < LAST and qi_power() >= qi_req(lvl)
 func bfull() -> bool:
-	return blvl < BLAST and body_power() >= bneed()
+	return blvl < BLAST and body_power() >= body_req(blvl)
 
-# ── breakthroughs: try at any time. The odds are (power / need)^3; power is what you gathered, magnified by
-# Qi Sea (qi) or Vitality (body) pills. Gathering never stops at the need: past it, it goes on at OVERFLOW
-# speed, the surplus raises your max qi / health a little, and at the breakthrough it carries you further stages.
+# ── breakthroughs: hard requirements. Cultivating slowly raises Max Qi, training slowly raises Max Health; a
+# breakthrough opens once it reaches the stage's requirement (qi_req / body_req) and never fails. Pills that
+# magnify Max Qi / Max Health count, so they can carry you over several requirements at once (stage leaps).
+# Past the requirement gathering goes on at OVERFLOW speed. cult / bpts: gathered within the current stage.
 const OVERFLOW := 0.35
-const BT_FAIL_LOSS := 0.25
+func qi_raw() -> float:
+	return qi_floor(lvl) + cult
+func body_raw() -> float:
+	return body_floor(blvl) + bpts
+## What the requirement is checked against: Max Qi / Max Health as shown.
 func qi_power() -> float:
-	return cult * buff("maxqi")
+	return max_qi()
 func body_power() -> float:
-	return bpts * buff("hp")
+	return max_hp()
 func bt_chance(body: bool) -> float:
-	if (blvl >= BLAST) if body else (lvl >= LAST): return 0.0
-	var k := (body_power() / bneed()) if body else (qi_power() / need())
-	return 1.0 if k >= 1.0 else clampf(k * k * k, 0.0, 1.0)
-## How many stages a breakthrough now would carry you (1 = just the next; qi stops before a tribulation).
-func bt_reach(body: bool) -> int:
+	return 1.0 if (bfull() if body else full()) else 0.0
+## Progress through the stage towards its requirement, 0..1 (the breakthrough bar).
+func bt_progress(body: bool) -> float:
+	var f := body_floor(blvl) if body else qi_floor(lvl)
+	var rq := body_req(blvl) if body else qi_req(lvl)
 	var pw := body_power() if body else qi_power()
+	return clampf((pw - f) / maxf(1e-9, rq - f), 0.0, 1.0)
+## How many stages a breakthrough now would carry you (qi stops before a tribulation).
+func bt_reach(body: bool) -> int:
+	var k := (body_power() / body_raw()) if body else (qi_power() / qi_raw())   # what multiplies the raw total
+	var raw := body_raw() if body else qi_raw()
 	var l := blvl if body else lvl
 	var n := 0
-	while n < 60:
-		var nd := body_need(l) if body else qi_need(l)
-		if pw < nd or l >= (BLAST if body else LAST): break
-		pw -= nd; l += 1; n += 1
+	while n < 60 and l < (BLAST if body else LAST):
+		if raw * k < (body_req(l) if body else qi_req(l)): break
+		l += 1; n += 1
 		if not body and l % MINORS == MINORS - 1: break   # the next one is a tribulation
 	return n
-## Max qi / health from gathering past the need: +10% per need's worth of surplus, up to +90%.
-func surplus_mult(body: bool) -> float:
-	var k := (bpts / bneed()) if body else (cult / need())
-	return 1.0 + 0.1 * clampf(k - 1.0, 0.0, 9.0)
-## Gathered qi: full speed up to the need, OVERFLOW speed past it.
+## Gathered qi: full speed up to the requirement, OVERFLOW speed past it.
 func gain_cult(x: float) -> void:
 	if lvl >= LAST or x <= 0.0: return
 	var room := maxf(0.0, need() - cult)
@@ -255,10 +299,12 @@ func major_next() -> bool:
 	return lvl % MINORS == MINORS - 1
 
 # combat numbers: the same formulas rate foes, so a fight between equal ranks is even
-static func hp_at(b: int, l: int) -> float:
-	return 100.0 * _ex(b, 1.17, 1.012) * _ex(l, 1.06, 1.004)
-static func dmg_at(l: int, b: int) -> float:
-	return 10.0 * _ex(l, 1.17, 1.012) * _ex(b, 1.06, 1.004)
+# Health keys on the body ladder, damage on the qi ladder, both on the body requirement curve: an equal-rank
+# foe takes as many blows to fall as you do. (A rank-0 foe: 45 health, 4.5 damage.)
+static func hp_at(b: int, _l: int) -> float:
+	return body_curve(b)
+static func dmg_at(l: int, _b: int) -> float:
+	return 0.1 * body_curve(l)
 
 func path_hp() -> float:
 	var k := 1.0
@@ -281,9 +327,12 @@ func stone_mult() -> float:
 	return 1.0
 
 func max_hp(l := -1, b := -1) -> float:
-	return hp_at(blvl if b < 0 else b, lvl if l < 0 else l) * (surplus_mult(true) if b < 0 else 1.0) * (1.0 + 0.12 * manuals.body) * path_hp() * gear_mult("robe") * buff("hp") * float(perm.hp)
+	return (body_raw() if b < 0 else body_floor(b)) * (1.0 + 0.12 * manuals.body) * path_hp() * gear_mult("robe") * buff("hp") * float(perm.hp)
 func max_qi(l := -1) -> float:
-	return (60.0 + 12.0 * (lvl if l < 0 else l)) * (surplus_mult(false) if l < 0 else 1.0) * float(perm.qi) * buff("maxqi")
+	return (qi_raw() if l < 0 else qi_floor(l)) * float(perm.qi) * buff("maxqi")
+## Arts and flight cost qi in proportion to the stage's pool (the old pool was 60 + 12 a stage).
+func qi_k() -> float:
+	return qi_floor(lvl) / (60.0 + 12.0 * lvl)
 func power(l := -1) -> float:
 	return dmg_at(lvl if l < 0 else l, blvl) * (1.0 + 0.08 * manuals.body) * path_dmg() * gear_mult("sword") * buff("str") * refine_mult() * float(perm.str)
 
@@ -654,7 +703,7 @@ func on_innocent(kind: String) -> void:
 	var got := gain_blood(1.0 if kind == "innocent" else 2.0)
 	toast.emit("%s falls. Infamy +%s%s" % [{innocent = "An innocent", sect = "A sect disciple", righteous = "A righteous disciple"}.get(kind, "Someone"), fmt(w * (1.0 + realm())), "  ·  +%d blood stone%s" % [got, "" if got == 1 else "s"] if got > 0 else ""], Color("e0465a"))
 	changed.emit()
-var pace := 1.0        # the share of your gained speed you choose to use (- and = keys), 0.2 to 1
+var pace := 1.0        # the share of your gained speed you choose to use (- and = keys), 0.01 to 1
 var sense_on := true   # Qi Sense switched on (K)
 var ways := {}         # waystones attuned: id -> true
 func sense() -> bool:
@@ -892,7 +941,7 @@ func random_name() -> String:
 	return "%s %s" % [NAME_A[randi() % NAME_A.size()], NAME_B[randi() % NAME_B.size()]]
 
 func to_dict() -> Dictionary:
-	return {ver = 2, char_name = char_name, lvl = lvl, cult = cult, ess = ess, blvl = blvl, bpts = bpts, fatigue = fatigue, path = path, sub = sub, rep = rep, core = core,
+	return {ver = 3, char_name = char_name, lvl = lvl, cult = cult, ess = ess, blvl = blvl, bpts = bpts, fatigue = fatigue, path = path, sub = sub, rep = rep, core = core,
 		blood = blood, blood_boost = blood_boost, blood_t = blood_t, method = method, methods = methods, dark = dark, dark_n = dark_n,
 		kills = kills, time = time, won = won, sat = sat, stones = stones, merit = merit,
 		pills = pills, manuals = manuals, mission = mission, mission_n = mission_n, missions_done = missions_done, female = female, met_elder = met_elder,
@@ -938,6 +987,10 @@ func load_game() -> bool:
 		# old saves: 4 realms of 3 stages. Map each old stage onto three new ones and start the body where it was.
 		lvl = lvl * 3; cult = 0.0; ess = 0.0; blvl = lvl / 2
 	lvl = clampi(lvl, 0, LAST); blvl = clampi(blvl, 0, BLAST)
+	if int(d.get("ver", 1)) < 3:
+		# before hard requirements: carry the share of the stage gathered over to the new needs
+		cult = clampf(cult / _old_qi_need(lvl), 0.0, 1.0) * need()
+		bpts = clampf(bpts / _old_body_need(blvl), 0.0, 1.0) * bneed()
 	# the permanent stat pills were removed: their bonuses go, leftover pills crumble (the count stays, see pink())
 	perm = {hp = 1.0, qi = 1.0, str = 1.0}
 	for ek in elixirs.keys():

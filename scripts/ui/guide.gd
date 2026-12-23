@@ -31,13 +31,14 @@ const PAGES := [
 		"Above 20 you cannot break through. At 100, body training gains are halved.",
 		"Clear it at once with a Calm Spirit Pill (4) or tea from the tea house keeper by the bridge."]],
 	["break", "Breakthroughs and tribulation", [
-		"A full qi bar lets you break through (B) to the next stage. Better rings and some elixirs speed it up.",
+		"Meditating slowly raises your Max Qi; training slowly raises your Max Health. Each stage has a hard requirement (Max Qi 61 to leave Mortal I, about ×1.38 a stage and ×49 a realm; Max Health 50, about ×1.12 a stage and ×5.7 a realm). The bars under your health and qi show how far you are.",
+		"Once you meet the requirement, press B to break through (Shift+B for the body). It never fails. Better rings and some elixirs make the channelling quicker.",
+		"Pills that raise Max Qi (Qi Sea) or Max Health (Vitality) count towards the requirement, so a strong one can carry you over several stages at once.",
 		"The last stage of every realm calls a Heavenly Tribulation: lightning falls on glowing circles around you. Keep moving and survive every strike to enter the next realm.",
 		"A Thunder Ward pill, bought from Alchemist Lu, makes the next tribulation's lightning weaker.",
 		"Breakthroughs cost you: qi for the qi ladder, health for the body. The cost grows with every stage and realm (shown when the bar is full).",
 		"After a breakthrough you go straight back to what you were doing: meditating or training.",
-		"A long gathering on a full bar can leap several stages at once; a banner says how many were skipped.",
-		"Keep meditating on a full bar: each second there is a small chance (0.05%) the breakthrough happens by itself, and after a minute a stage-leap chance starts to build (up to 50%). A leap skips a stage, but never a tribulation.",
+		"Past the requirement you keep gathering at about a third of the speed: enough Max Qi or Max Health for the next stages too means a breakthrough leaps them all, but never a tribulation.",
 		"A seal turns beneath you while you cultivate: qi seals for meditation, body seals for training. It gains a ring and grows with every realm. Scroll out to see it whole.",
 		"Flying from a tribulation (sword, cloud, or hanging high in the air) brings Heaven's Wrath: twice the strikes, twice as fast, twice as wide, three times the bolts."]],
 	["combat", "Combat", [
@@ -64,7 +65,7 @@ const PAGES := [
 		"Ranks: Adept 10, Expert 25, Master 50, Grandmaster 75, Perfected 100. From Master on, an alchemist's pill may come out a grade higher."]],
 	["techs", "Techniques", [
 		"Manuals for techniques drop from particular foes or sit in chests. Learnt ones show above your arts bar.",
-		"Qi Sense (Rogue Disciples) shows foe health and marks zones on the compass.",
+		"Qi Sense (Rogue Disciples) shows foe health and marks only the best cultivation spot and the best training spot open to you, on the compass and with pillars of light.",
 		"Iron Mountain Fist (Z, Valley Guards), Dantian Burst (X, Iron Tiger Wu), Blood-Boiling Art (V, Shadow Assassins) and Qi Pressure (G, the Renegade Sect Master).",
 		"Each has a requirement before you can use it; Tab → Techniques lists them."]],
 	["paths", "Paths and reputation", [

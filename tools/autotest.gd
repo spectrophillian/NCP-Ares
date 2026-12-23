@@ -10,6 +10,8 @@ var fast := false   # "fast" arg: game time runs 2.5x so the whole run finishes 
 func _dur(sec: float) -> String:
 	return ("%.0f s" % sec) if sec < 120.0 else (("%.1f min" % (sec / 60.0)) if sec < 7200.0 else "%.1f h" % (sec / 3600.0))
 
+func _key_ev(action: String) -> InputEventAction:
+	var e := InputEventAction.new(); e.action = action; e.pressed = true; return e
 func wait(s: float) -> void:
 	await get_tree().create_timer(s, true, false, not fast).timeout
 func tp(p: Player, x: float, z: float, yaw := 0.0) -> void:
@@ -266,24 +268,31 @@ func _ready() -> void:
 		m.cam.zoom(-bl * 1.2)
 		p.press("t"); await wait(0.6)
 	G.blvl = 20; p.dress()
-	# eepy batch 2: breakthroughs at any time, by the odds; surplus carries further stages
+	# hard requirements (Trello table): Max Qi / Max Health must reach the stage's requirement
+	print("qi requirements: ", [0, 1, 7, 8, 9, 18, 27, 36, 45, 54].map(func(l): return "%d:%s" % [l, G.fmt(G.qi_req(l))]))
+	print("body requirements: ", [0, 1, 7, 8, 9, 18, 27, 36].map(func(l): return "%d:%s" % [l, G.fmt(G.body_req(l))]))
+	print("endless ladder: qi req at 500 %s, at %d %s; body at %d %s" % [G.fmt(G.qi_req(500)), G.LAST, G.fmt(G.qi_req(G.LAST)), G.BLAST, G.fmt(G.body_req(G.BLAST))])
 	G.lvl = 19; G.fatigue = 0.0; G.buffs = []
 	var nd0: float = G.need()
-	for fr in [0.0, 0.25, 0.5, 0.8, 1.0]:
-		G.cult = nd0 * fr; print("  odds with %.0f%% of the need: %.1f%%" % [fr * 100.0, G.bt_chance(false) * 100.0])
-	G.cult = nd0 * 0.01; var cf: float = G.cult
-	d.break_through()
-	print("failed attempt: level %d (stays 19), gathered %.0f%% left, fatigue %d" % [G.lvl, 100.0 * G.cult / cf, int(G.fatigue)])
-	G.fatigue = 0.0; G.cult = nd0
+	G.cult = nd0 * 0.6; var lv1 := G.lvl
+	print("60%% through: max qi %s / %s, bar %.2f, %s" % [G.fmt(G.max_qi()), G.fmt(G.qi_req(G.lvl)), G.bt_progress(false), Hud.odds_text(false)])
+	d.break_through(); print("below the requirement: level %d -> %d (want no change)" % [lv1, G.lvl])
+	G.cult = nd0; var raw0 := G.qi_raw(); d.break_through()
+	print("at the requirement: level %d, max qi kept %s -> %s, bar %.2f" % [G.lvl, G.fmt(raw0), G.fmt(G.qi_raw()), G.bt_progress(false)])
+	G.lvl = 19; G.cult = nd0
 	G.gain_cult(nd0); print("overflow: gathering one more need's worth past full gives %.2f needs (want 1.35)" % (G.cult / nd0))
-	G.cult = nd0 * 3.0; print("surplus: max qi ×%.2f, reach %d stages" % [G.surplus_mult(false), G.bt_reach(false)])
-	G.cult = nd0 * 1.6
+	G.cult = nd0 * 0.5
 	var rch0: int = G.bt_reach(false)
 	G.buffs = [{k = "qisea", stat = "maxqi", mult = 4.0, t = 600.0}]
-	print("Qi Sea pill ×4: reach %d -> %d stages, odds %.0f%%" % [rch0, G.bt_reach(false), G.bt_chance(false) * 100.0])
+	print("Qi Sea pill ×4 at 50%%: reach %d -> %d stages, ready %s" % [rch0, G.bt_reach(false), G.full()])
 	var lv0 := G.lvl
 	d.break_through()
-	print("pill-boosted breakthrough: level %d -> %d (leapt %d, stops before the tribulation at %d)" % [lv0, G.lvl, G.lvl - lv0 - 1, (lv0 / 9 + 1) * 9 - 1])
+	print("pill-boosted breakthrough: level %d -> %d (leapt %d, stops before the tribulation at %d), cult %s" % [lv0, G.lvl, G.lvl - lv0 - 1, (lv0 / 9 + 1) * 9 - 1, G.fmt(G.cult)])
+	G.buffs = []; G.lvl = 19; G.cult = 0.0
+	print("rank 0 / 27 / 54: foe hp %s / %s / %s, foe dmg %s / %s / %s; arts qi ×%.2f / ×%.1f / ×%s" % [G.fmt(G.hp_at(0, 0)), G.fmt(G.hp_at(27, 27)), G.fmt(G.hp_at(54, 54)), G.fmt(G.dmg_at(0, 0)), G.fmt(G.dmg_at(27, 27)), G.fmt(G.dmg_at(54, 54)), G.qi_floor(0) / 60.0, G.qi_floor(27) / (60.0 + 12 * 27), G.fmt(G.qi_floor(54) / (60.0 + 12 * 54))])
+	G.pace = 0.2
+	for i in 6: Input.parse_input_event(_key_ev("pace_down"))
+	await wait(0.1); print("pace after six steps down from 20%%: %d%%" % roundi(G.pace * 100.0)); G.pace = 1.0
 	G.buffs = []
 	for pl in [0, 9, 27, 54, 80, 107, 108, 500]:
 		print("  pace: stage %d takes %s at the best grounds (×%s, method ×2)" % [pl, _dur(G.target_secs(pl)), G.fmt(G.qi_ref(pl / 9))])
@@ -455,6 +464,7 @@ func _ready() -> void:
 	G.techs["sense"] = true; G.sense_on = true; m.world.update_beacons()
 	print("qi sense beacons: qi %s, body %s; best qi %s, best training %s" % [m.world._beacons[0].visible, m.world._beacons[1].visible, m.world.best_qi_zone().get("name", "-"), m.world.best_train_zone().get("name", "-")])
 	G.sense_on = false; m.world.update_beacons(); print("sense off: beacon visible %s" % m.world._beacons[0].visible); G.sense_on = true
+	await wait(0.3); await shot("qi_sense_compass")
 	var cs := Terrain.SUMMIT
 	var eld: Foe = m.director.spawn("boss", Vector3(cs.x, Terrain.SUMMIT_H + 0.5, cs.y + 8.0), G.BOSS_LVL + 4, "summit")
 	print("Crimson Elder: hp %s, dmg %s" % [G.fmt(eld.max_hp), G.fmt(eld.dmg)])

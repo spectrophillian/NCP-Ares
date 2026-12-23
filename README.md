@@ -222,3 +222,12 @@ F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_us
 - Not every realm floats now: every other realm from 7 on (7, 9, 11 ...) has its cultivation grounds and hunting ground at a vista on the ground; the others keep their sky isles. The map's best-grounds filter points at whichever it is.
 - Jian and dao fight differently: the jian keeps its quick three-cut flow; the dao has its own heavier chain: a hooking slash, a broad cut, then a big overhead chop (more damage and knockback per swing, slower).
 - tools/vista_shot.gd: `godot --path . -- run=vista_shot [kind ...]` photographs the vistas with a throwaway character.
+
+## Eepy batch 6: hard requirements
+- Meditating slowly raises Max Qi; training slowly raises Max Health. Every stage has a hard requirement, following the qi and body realm tables of the Soul Cultivation Trello (Max Qi 61 to leave Mortal I, ×1.378 a stage, ×3.72 more into the next realm, ×49 a realm; Max Health 50, ×1.118 a stage, ×2.79 more into a new realm, ×5.66 a realm). Our realms have nine stages: the ninth takes the table's step into the next realm. Past the twelve named realms they grow gently (×1.06 / ×1.03 a stage).
+- Breakthroughs no longer roll odds and never fail: B works once you meet the requirement. Max Qi / Max Health pills count, and enough for several stages leaps them (never a tribulation). Gathering past the requirement runs at 35%.
+- Breakthrough bars are back: they show how far Max Qi / Max Health has come from the stage's floor to its requirement.
+- Foes' health and damage are rebased on the body requirement curve (health keys on the body ladder, damage on the qi ladder), so equal-rank fights stay as even as before. Arts and flight cost qi in proportion to your stage's pool.
+- Qi Sense marks only the best cultivation spot and the best training spot open to you.
+- Pace (- / =) now goes below 20%: 15, 10, 5, 2 and 1%.
+- Old saves keep the share of their current stage. `-- run=zone_list` prints every cultivation and training zone with its multiplier.

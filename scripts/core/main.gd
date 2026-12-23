@@ -220,7 +220,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 		G.sense_on = not G.sense_on; Sfx.play("click", -6.0, 1.3 if G.sense_on else 0.8)
 		hud.toast("Qi Sense " + ("on: the best qi and training grounds for you glow" if G.sense_on else "off"), Color("8fe9cb")); return
 	if ev.is_action_pressed("pace_down") or ev.is_action_pressed("pace_up"):
-		G.pace = clampf(G.pace + (0.1 if ev.is_action_pressed("pace_up") else -0.1), 0.2, 1.0)
+		# 10% steps down to 20%, then finer: 15, 10, 5, 2, 1%
+		var steps := [0.01, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+		var i := 0
+		for j in steps.size(): if absf(steps[j] - G.pace) < absf(steps[i] - G.pace): i = j
+		G.pace = steps[clampi(i + (1 if ev.is_action_pressed("pace_up") else -1), 0, steps.size() - 1)]
 		hud.toast("Pace %d%% of your speed" % roundi(G.pace * 100.0), Color("f6eddb")); return
 	for a in ["atk", "jump", "dash", "lock", "q", "e", "r", "c", "t", "b", "pill1", "pill2", "pill3", "pill4", "heavy", "burst", "refine", "pressure", "sheathe"]:
 		if ev.is_action_pressed(a): player.press(a); return

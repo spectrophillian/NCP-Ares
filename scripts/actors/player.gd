@@ -189,7 +189,7 @@ func _act() -> void:
 		var again := now - _dash_press < 0.4
 		_dash_press = now
 		# Shadow Step: Shift again mid-roll (Golden Core)
-		if state == "dash" and again and G.realm() >= 3 and qi >= 6.0:
+		if state == "dash" and again and G.realm() >= 3 and qi >= 6.0 * G.qi_k():
 			if spend_stamina(22.0): _shadow_step()
 			buf = ""; return
 		# Gale Lunge: Shift during a strike (Foundation)
@@ -232,7 +232,7 @@ func _jump() -> void:
 		velocity.y = 10.5; jumps = 2; state = "move"; Sfx.play("dash", -6.0, 1.4)
 		Fx.ring(global_position, Color("d6fff0"), 1.6, 0.3)
 		rig.play("NinjaJump_Start", 0.05, 1.6, true)
-	elif G.realm() > 1 and qi > 5.0 and state == "move":
+	elif G.realm() > 1 and qi > 5.0 * G.qi_k() and state == "move":
 		ride = true; ride_y = global_position.y + 1.0
 		cloud = false   # always the flying sword
 		Sfx.play("cast", -6.0, 1.3); Fx.ring(global_position, Color("e8f4ff") if cloud else Color("7fe0ff"), 2.2, 0.3)
@@ -273,14 +273,14 @@ func _tech(k: String) -> void:
 	var d := Main.I.director
 	match k:
 		"heavy":
-			if qi < tc.qi: Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
-			qi -= tc.qi
+			if qi < tc.qi * G.qi_k(): Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
+			qi -= tc.qi * G.qi_k()
 			state = "tech"; t = 0.0; did = false; buf = ""
 			var e := lock if lock else d.nearest_foe(global_position, 6.0, fwd(), 0.2)
 			if e: yaw = atan2(dir_to(e).x, dir_to(e).z)
 			rig.play("Punch_Cross", 0.06, 0.8, true); Sfx.play("dash", -4.0, 0.6)
 		"burst":
-			if qi < tc.qi: Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
+			if qi < tc.qi * G.qi_k(): Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
 			var spent := qi; qi = 0.0
 			var radius := minf(12.0, 4.0 + spent / 40.0)
 			state = "cast"; t = 0.0; did = true
@@ -296,7 +296,7 @@ func _tech(k: String) -> void:
 			Fx.burst(chest(), Color("ff5a4a"), 40, 6.0, 0.14, 0.6, -2.0)
 			Fx.say(chest(2.4), "Blood boils ×%.1f" % G.refine_mult(), Color("ff7a6a"), 26)
 		"pressure":
-			if qi < 10.0: Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
+			if qi < 10.0 * G.qi_k(): Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
 			qi *= 0.5
 			d.start_pressure(self)
 			Sfx.play("thunder", -8.0, 0.6); Fx.ring(global_position, G.realm_data().aura, 6.0 + G.realm(), 0.7)
@@ -312,13 +312,18 @@ func start_gather(pk: Node) -> void:
 func gather_k() -> float:
 	return clampf(t / gather_node.gather_time(), 0.0, 1.0) if state == "gather" and is_instance_valid(gather_node) else 0.0
 
-## B: try a breakthrough at any time, on whichever ladder has the better odds (qi on a tie; Shift+B: the body).
-## The odds show on the HUD; failing scatters a quarter of what was gathered. Fatigue above 20 refuses.
+## B: break through once Max Qi (or Max Health, Shift+B or when only the body is ready) meets the stage's
+## requirement. Fatigue above 20 refuses.
 func _breach() -> void:
 	var d := Main.I.director
 	if d.trib or air or ride or swimming: return
 	if G.lvl >= G.LAST and G.blvl >= G.BLAST: return
-	var want_body := Input.is_key_pressed(KEY_SHIFT) or G.bt_chance(true) > G.bt_chance(false) or G.lvl >= G.LAST
+	var want_body := Input.is_key_pressed(KEY_SHIFT) or (G.bfull() and not G.full()) or G.lvl >= G.LAST
+	if not (G.bfull() if want_body else G.full()):
+		var cur := G.body_power() if want_body else G.qi_power()
+		var rq := G.body_req(G.blvl) if want_body else G.qi_req(G.lvl)
+		Fx.say(chest(2.2), "%s %s / %s needed" % ["Max health" if want_body else "Max qi", G.fmt(cur), G.fmt(rq)], Color("ff9080") if want_body else Color("9fe9ff"), 20)
+		Main.I.hud.toast(("Train (T) to raise your max health." if want_body else "Meditate (C) to raise your max qi.") + "  Pills that raise it count too.", Color("e8dcc0")); return
 	if G.fatigue > 20.0:
 		Fx.say(chest(2.2), "Too fatigued to break through (%d)" % int(G.fatigue), Color("ffb080"), 20)
 		Main.I.hud.toast("Rest, meditate or take a Calm Spirit Pill (4) to clear fatigue.", Color("ffb080")); return
@@ -337,9 +342,9 @@ func _breach() -> void:
 	rig.play("Sitting_Idle", 0.3)
 	Sfx.play("gong", -14.0, 1.6, 0.0)
 
-## Flight speed grows with your qi pool: +1× per 500 max qi above 60, up to ×4.
+## Flight speed grows with your qi pool: +2.4% a qi stage (more with Max Qi pills), up to ×4.
 func flight_mult() -> float:
-	return clampf(1.0 + (max_qi() - 60.0) / 500.0, 1.0, 4.0)
+	return clampf(1.0 + 0.024 * G.lvl * max_qi() / maxf(1.0, G.qi_raw()), 1.0, 4.0)
 
 func bt_cost(body: bool) -> float:
 	return G.bt_cost_frac(body) * (max_hp() if body else max_qi())
@@ -394,7 +399,7 @@ func _lunge() -> void:
 
 ## Shadow Step: vanish mid-roll and reappear a few metres on, leaving an afterimage.
 func _shadow_step() -> void:
-	qi -= 6.0
+	qi -= 6.0 * G.qi_k()
 	var from := global_position
 	var dir := dash_dir if dash_dir.length() > 0.1 else fwd()
 	var dist: float = 7.0 + 0.5 * G.manuals.step
@@ -439,9 +444,9 @@ func _art(k: String) -> void:
 	var a: Dictionary = G.ARTS[i]
 	if G.realm() < a.r: Fx.say(chest(2.2), "Needs " + G.realm_data(a.r).n, Color("f6eddb"), 20); return
 	if cd[k] > 0.0: return
-	if qi < a.qi: Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
+	if qi < a.qi * G.qi_k(): Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
 	if k == "e" and air: return
-	qi -= a.qi; cd[k] = a.cd
+	qi -= a.qi * G.qi_k(); cd[k] = a.cd
 	var d := Main.I.director
 	match k:
 		"q":
@@ -505,7 +510,7 @@ func hurt(dmg: float, src: Vector3, hard := false, foe: Node = null, shot := fal
 			Sfx.play("parry", -2.0); Fx.kick(0.2, 0.1)
 			Fx.burst(chest(1.3) + fwd() * 0.5, Color("ffd35a"), 30, 9.0, 0.14, 0.35, 4.0)
 			Fx.say(chest(2.2), "Parry", Color("ffd35a"), 34)
-			qi = minf(max_qi(), qi + 14.0); inv = 0.25
+			qi = minf(max_qi(), qi + 14.0 * G.qi_k()); inv = 0.25
 			if foe and foe.has_method("parried"): foe.parried()
 			rig.play("Sword_Block", 0.02, 2.0, true)
 			return "reflect" if shot else false
@@ -643,7 +648,7 @@ func _physics_process(dt: float) -> void:
 			if block and near: face(dir_to(near), 18.0, dt)
 			elif wish.length() > 0.1: face(wish, 12.0, dt)
 			if ride:
-				qi -= (3.0 if cloud else 5.0) * dt; grip = 4.0
+				qi -= (3.0 if cloud else 5.0) * G.qi_k() * dt; grip = 4.0
 				rig.play("Spell_Simple_Idle", 0.3)
 			elif swimming:
 				grip = 4.5
@@ -669,7 +674,7 @@ func _physics_process(dt: float) -> void:
 				var foes_near := Main.I.director.nearest_foe(global_position, 13.0, Vector3.ZERO, -1.0, true) != null
 				rig.play("Sword_Idle" if (foes_near or lock) and not G.sheathed else "Idle", 0.3)
 				if rig.cur == "Sword_Idle" and rig.done(): rig.play("Sword_Idle", 0.2, 1.0, true)
-			qi = minf(Q, qi + 2.2 * dt)
+			qi = minf(Q, qi + 2.2 * G.qi_k() * dt)
 		"atk":
 			var c: Dictionary = combo_list()[atk]
 			var at := t * aspd()
