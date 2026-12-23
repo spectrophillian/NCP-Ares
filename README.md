@@ -89,6 +89,8 @@ The title screen has Continue (the most recently played), New Cultivator (name +
 - Add `nomh` after `--` to any run to fall back to the old mannequins (handy for A/B checks).
 
 ## Characters (MakeHuman)
+
+The player heroes are idol-pretty: a `FACE` table of MakeHuman targets (bigger eyes, slim nose, V-line jaw, fuller lips) and younger, slimmer bodies; every hero wears a fringe (curtain bangs for him, see-through bangs for her) and face-framing locks (`hair.py` `bangs()` / `side_locks()`). Outer robes sit clear of the inner robe (`Robe(base=...)`) and the hero robes and skirts are cut looser, so neither the under-layer nor the legs poke through.
 The cast lives in `assets/chars/mh/` (one `.gltf` per character, shared textures in `tex/`). To change or add one:
 1. Edit the `CAST` table in `tools/makehuman/build_chars.py` (body macros, skin, brows, eye colour), the
    `HAIR` table (style and beard) and `OUTFIT` (clothes).

@@ -27,7 +27,7 @@ func _init():
 	var rigs := []
 	var n := ids.size()
 	for i in n:
-		var r := Rig.new(); root.add_child(r); r.setup(looks[ids[i]]); r.position = Vector3((i - (n - 1) * 0.5) * 1.1, 0, 0); r.rotation.y = PI * 0.88 if not OS.get_cmdline_user_args().has("front") else 0.0
+		var r := Rig.new(); root.add_child(r); r.setup(looks[ids[i]]); r.position = Vector3((i - (n - 1) * 0.5) * 1.1, 0, 0); r.rotation.y = PI * 0.88 if not OS.get_cmdline_user_args().has("front") else PI
 		rigs.append(r)
 	for p in [["Sword_Idle", 0.3], ["Jog_Fwd", 0.3], ["Sword_Regular_A", 0.23], ["Idle", 0.3]]:
 		for r in rigs: r.play(p[0], 0.0); r.anim.seek(p[1], true); r.anim.speed_scale = 0.0   # frozen but still applied, so the cloth sim runs

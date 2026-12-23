@@ -238,7 +238,7 @@ class Robe:
 	"""A wrap-collar garment (right side closure, left lapel over right) from the collar down to `hem`.
 	The radius follows the body with ease, cinches at the sash and flares into an A-line below it."""
 	def __init__(self, body, top_z, apex_z, apex_th, hem, ease=0.02, flare=0.14, sash_z=None, folds=0.085, open_w=0.85,
-	             flat=False, hang=False, pleats=0):
+	             flat=False, hang=False, pleats=0, base=0.008):
 		self.b = body; self.hem = hem; self.apex_z = apex_z; self.apex_th = apex_th; self.top_z = top_z
 		self.sash_z = sash_z; self.folds = folds; self.open_w = open_w; self.flat = flat; self.pleats = pleats
 		b = body
@@ -249,12 +249,12 @@ class Robe:
 			prev = None
 			for i in range(len(Z) - 1, -1, -1):
 				z = Z[i]
-				base = b.r(z, th)
-				e = ease * smooth(top_z, top_z - 0.12, z) + 0.008   # snug at the collar, loose below
-				r = base + e
+				br = b.r(z, th)
+				e = ease * smooth(top_z, top_z - 0.12, z) + base   # snug at the collar, loose below
+				r = br + e
 				if sash_z is not None and z < sash_z + 0.1:
 					cin = 1.0 - smooth(0.02, 0.06, abs(z - sash_z))
-					r = max(base + 0.008, r - (e - 0.008) * cin)   # cinched under the sash
+					r = max(br + base, r - (e - base) * cin)   # cinched under the sash
 					if z < sash_z and prev is not None:
 						r = max(r, prev + flare * 0.005 * smooth(sash_z, sash_z - 0.15, z))
 				elif prev is not None and (hang or z < b.z_hip):
@@ -575,7 +575,7 @@ class Under:
 		zc = max(z, jh)
 		lim = min(self.sk.R(zc, th), self.jk.R(zc, th) - self.gap)
 		r = lim if z >= jh else self.sk.R(z, th) - (self.sk.R(jh, th) - lim) * smooth(jh - 0.3, jh, z)
-		return max(r, b.r(z, th) + 0.03)   # clear of the trousers (they grow to +0.024 at the ankle)
+		return max(r, b.r(z, th) + 0.045)   # clear of the trousers (they grow to +0.024 at the ankle) and a stride
 
 	def at(self, th, z, out=0.0):
 		r = self.R(z, th) + out
@@ -788,7 +788,7 @@ def dress(body_obj, arm, spec):
 		apex_z = z_chest + 0.03
 		outer = Robe(b, top_z, apex_z, -0.3, hem, ease=spec.get("ease", 0.022 if kind == "robe" else 0.05), flare=spec.get("flare", 0.14 if kind == "robe" else 0.22),
 		             sash_z=sash_z, folds=spec.get("folds", 0.035),
-		             pleats=spec.get("pleats", 0))
+		             pleats=spec.get("pleats", 0), base=0.017)
 		cut = sash_z - 0.03
 		lay = LAYOUTS[spec.get("layout", "slit4")]
 		front_edge = [t for c, t, _, _ in lay if c == "FL"]
@@ -809,7 +809,7 @@ def dress(body_obj, arm, spec):
 		pieces.append(inner.piece("inner", "g_inner", rows=4, cols=20, weigh=trunk_w))
 		pieces.append(inner.band_top("inner_collar", "g_inner", 0.03, out=0.007, weigh=trunk_w))
 		if kind == "aoqun":   # the skirt below the jacket
-			sk = Robe(b, sash_z, 0, 0, spec.get("skirt_hem", 0.03), ease=0.012, flare=spec.get("skirt_flare", 0.1), sash_z=sash_z, folds=0.02,
+			sk = Robe(b, sash_z, 0, 0, spec.get("skirt_hem", 0.03), ease=0.03, flare=spec.get("skirt_flare", 0.16), sash_z=sash_z, folds=0.02,
 			          flat=True, pleats=spec.get("skirt_pleats", 13))
 			pieces += flaps(Under(sk, outer, gap=0.014), "b", "mamian", sash_z - 0.01, sk.hem, chains, trunk_skin,
 			                [dict(mat="g_skirt", hem_w=0.05, edge=0.025)], attach=sash_z - 0.06)
@@ -819,7 +819,7 @@ def dress(body_obj, arm, spec):
 	else:   # ruqun: short wrap top under a chest-high mamian skirt (two overlapping aprons, pleated at the sides)
 		sash_z = z_chest - 0.01
 		apex_z = z_chest + 0.06
-		top = Robe(b, top_z, apex_z, -0.26, sash_z - 0.06, ease=0.018, flare=0.0, folds=0.0)
+		top = Robe(b, top_z, apex_z, -0.26, sash_z - 0.06, ease=0.018, flare=0.0, folds=0.0, base=0.017)
 		pieces.append(top.piece("top", "g_outer", rows=6, weigh=trunk_w))
 		pieces.append(top.band_top("collar", "g_trim", 0.045, weigh=trunk_w))
 		inner = Robe(b, top_z - 0.004, apex_z + 0.07, -0.12, sash_z - 0.06, ease=0.007, flare=0.0, folds=0.0, open_w=0.75)

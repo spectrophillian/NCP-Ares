@@ -255,11 +255,87 @@ def beard(b, h, chains, length):
 	out.append(pc)
 	return out
 
+def bangs(b, h, kind="straight", length=1.0):
+	"""A fringe over the forehead, from under the cap's front edge.
+	straight: see-through bangs to the brows, tips staggered and longer at the sides (framing the face);
+	curtain: parted in the middle, sweeping out to the temples (the idol cut)."""
+	n = h.nose.z
+	cols = 16; rows = 6
+	z_top = n + (0.135 if kind == "curtain" else 0.11)   # tucked under the cap's hairline: no bald strip
+	P = []; UV = []
+	r_front = max(h.r(n + 0.08, 0.0), 0.06)
+	prev_r = None
+	for j in range(rows + 1):
+		v = j / rows
+		row = []; uvr = []
+		# skull radius along this row, gaps (no vertices found) filled from neighbours, then smoothed: no shards
+		zs = []; ths = []
+		for i in range(cols + 1):
+			u = i / cols * 2 - 1
+			if kind == "curtain":   # parted in the middle: high at the part, long strands sweeping to the cheekbones
+				zb = n + 0.105 - (0.062 * abs(u) ** 0.7) * length - (0.007 if i % 2 else 0.0) * abs(u)
+				xs = u * 0.07 + math.copysign(0.014, u) * abs(u) * v ** 1.4
+			else:
+				zb = n + 0.056 - (0.006 if i % 2 else 0.0) - 0.016 * abs(u) ** 3 * length
+				xs = u * (0.07 + 0.006 * v)
+			zs.append(z_top + (zb - z_top) * (v ** 0.9)); ths.append(xs / r_front)
+		rr = [h.r(zs[i], ths[i]) for i in range(cols + 1)]
+		good = [x for x in rr if abs(x - 0.07) > 1e-6]
+		med = sorted(good)[len(good) // 2] if good else 0.085
+		rr = [x if abs(x - 0.07) > 1e-6 and abs(x - med) < 0.02 else med for x in rr]
+		rr = [(rr[max(i - 1, 0)] + 2 * rr[i] + rr[min(i + 1, cols)]) / 4 for i in range(cols + 1)]
+		if prev_r: rr = [max(a, b - 0.004) for a, b in zip(rr, prev_r)]
+		prev_r = rr
+		for i in range(cols + 1):
+			u = i / cols * 2 - 1
+			if kind == "curtain":
+				zb = n + 0.092 - (0.05 * abs(u) ** 0.8) * length
+				xs = u * 0.066 + math.copysign(0.016, u) * abs(u) * v ** 1.4
+			else:
+				tip = 0.006 if i % 2 else 0.0
+				zb = n + 0.056 - tip - 0.016 * abs(u) ** 3 * length
+				xs = u * (0.07 + 0.006 * v)
+			z = zs[i]; th = ths[i]
+			out = 0.01 + 0.006 * (1 - v) + (0.004 * (1 - v) if kind == "curtain" else 0.0) + 0.003 * abs(u)
+			r = rr[i] + out
+			row.append(Vector((h.cx + math.sin(th) * r, h.cy - math.cos(th) * r, z)))
+			uvr.append((i / cols * 2.0, (z_top - z) * 6.0))
+		P.append(row); UV.append(uvr)
+	pc = Piece("hair_bangs", "g_hair"); pc.grid(P, UV, flip=True)
+	for k in range(len(pc.v)): pc.w[k] = {"Head": 1.0}
+	return [pc]
+
+
+def side_locks(b, h, length=0.1):
+	"""Two face-framing locks falling in front of the ears to the jaw (or past it)."""
+	n = h.nose.z
+	out = []
+	for s_ in (-1, 1):
+		ctrl = []
+		for k in range(5):
+			t = k / 4
+			z = n + 0.09 - (0.09 + length) * t
+			th = s_ * (1.2 - 0.25 * t)
+			off = 0.016 + 0.01 * t
+			p = h.at(min(z, n + 0.09), th, off) if z > n - 0.07 else h.at(n - 0.07, th, off) + Vector((0, 0, z - (n - 0.07)))
+			ctrl.append(p)
+		pts = catmull(ctrl, 3)
+		m = len(pts)
+		radii = [0.012 * (1.0 - 0.6 * (i / (m - 1)) ** 1.5) for i in range(m)]
+		pc, _ = tube("hair_lock", pts, radii, sides=5, flat=0.45)
+		for k in range(len(pc.v)): pc.w[k] = {"Head": 1.0}
+		out.append(pc)
+	return out
+
+
 def make(b, chains, style):
 	"""style: dict(kind=short|ponytail|braid|long|bob, length=m)."""
 	h = Head(b)
 	kind = style.get("kind", "short")
-	pieces = [cap(b, h, low=0.035 if kind in ("bob", "long") else 0.0, bulk=0.02 if kind == "bob" else 0.014)]
+	pieces = [cap(b, h, low=0.035 if kind in ("bob", "long") else style.get("low", 0.0) if isinstance(style.get("low", 0.0), float) else 0.0,
+		bulk=0.02 if kind == "bob" else style.get("bulk", 0.014))]
+	if style.get("bangs"): pieces += bangs(b, h, style["bangs"], style.get("bang_len", 1.0))
+	if style.get("locks"): pieces += side_locks(b, h, style["locks"])
 	ln = style.get("length", 0.4)
 	if kind == "ponytail": pieces += ponytail(b, h, chains, ln, style.get("r", 0.032), low=style.get("low", False))
 	elif kind == "braid": pieces += braid(b, h, chains, ln, style.get("r", 0.026))

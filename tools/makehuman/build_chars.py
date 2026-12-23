@@ -21,8 +21,9 @@ def pheno(gender, age, muscle=0.5, weight=0.5, height=0.5, cup=0.5, prop=0.6):
 
 # age: 0.5 = 25 years, 0.75 = ~50, 1.0 = 90
 CAST = {
-	"hero_m":     (pheno(1.0, 0.47, 0.62, 0.45, 0.62), "young_asian_male", "ponytail01", "eyebrow001", "brown"),
-	"hero_f":     (pheno(0.0, 0.45, 0.5, 0.42, 0.55, 0.45), "young_asian_female", "ponytail01", "eyebrow010", "brown"),
+	# the player: idol-pretty (young, slim, idealised proportions; the face is shaped by FACE below)
+	"hero_m":     (pheno(1.0, 0.43, 0.6, 0.4, 0.68, prop=0.95), "young_asian_male", "ponytail01", "eyebrow003", "brown"),
+	"hero_f":     (pheno(0.0, 0.41, 0.48, 0.36, 0.6, 0.5, prop=0.95), "young_asian_female", "ponytail01", "eyebrow010", "brown"),
 	"disciple_m": (pheno(1.0, 0.44, 0.55, 0.5, 0.5), "young_asian_male", "short02", "eyebrow003", "brown"),
 	"disciple_m2": (pheno(1.0, 0.5, 0.6, 0.55, 0.58), "young_asian_male", "short04", "eyebrow007", "brownlight"),
 	"disciple_f": (pheno(0.0, 0.44, 0.5, 0.45, 0.45, 0.4), "young_asian_female", "braid01", "eyebrow009", "brownlight"),
@@ -35,12 +36,28 @@ CAST = {
 	"boss":       (pheno(1.0, 0.86, 0.85, 0.55, 0.75), "old_asian_male", "long01", "eyebrow002", "brown"),
 }
 
+# face shaping (MakeHuman targets, 0..1): big clear eyes, a slim nose, a soft V-line jaw, closed full lips
+_IDOL = [("head-oval", 0.55), ("head-fat-decr", 0.35), ("chin-width-decr", 0.55), ("chin-triangle", 0.25), ("chin-prominent-incr", 0.15),
+	("chin-bones-decr", 0.3), ("l-cheek-volume-decr", 0.3), ("r-cheek-volume-decr", 0.3), ("l-cheek-bones-decr", 0.15), ("r-cheek-bones-decr", 0.15),
+	("nose-scale-horiz-decr", 0.45), ("nose-point-width-decr", 0.5), ("nose-flaring-decr", 0.45), ("nose-nostrils-width-decr", 0.4), ("nose-point-up", 0.15),
+	("nose-scale-vert-decr", 0.15), ("mouth-upperlip-height-decr", 0.25), ("mouth-lowerlip-height-decr", 0.2), ("mouth-cupidsbow-incr", 0.35),
+	("mouth-angles-up", 0.2), ("neck-scale-horiz-decr", 0.2)]
+FACE = {
+	"hero_f": _IDOL + [("l-eye-scale-incr", 0.8), ("r-eye-scale-incr", 0.8), ("l-eye-height2-incr", 0.5), ("r-eye-height2-incr", 0.5),
+		("l-eye-height1-incr", 0.3), ("r-eye-height1-incr", 0.3), ("l-eye-trans-in", 0.15), ("r-eye-trans-in", 0.15),
+		("mouth-scale-horiz-decr", 0.3), ("mouth-scale-vert-decr", 0.3), ("mouth-lowerlip-middle-up", 0.4), ("forehead-scale-vert-decr", 0.2),
+		("chin-height-decr", 0.3), ("nose-volume-decr", 0.4), ("head-scale-vert-decr", 0.1)],
+	"hero_m": _IDOL + [("l-eye-scale-incr", 0.6), ("r-eye-scale-incr", 0.6), ("l-eye-height2-incr", 0.35), ("r-eye-height2-incr", 0.35),
+		("l-eye-trans-in", 0.1), ("r-eye-trans-in", 0.1), ("mouth-scale-vert-decr", 0.35), ("mouth-lowerlip-middle-up", 0.4),
+		("forehead-scale-vert-decr", 0.15), ("chin-height-decr", 0.45), ("nose-volume-decr", 0.45), ("nose-scale-vert-decr", 0.25), ("head-scale-vert-decr", 0.15)],
+}
+
 # outfits (see hanfu.py): robe = long wrap robe; ruqun = wrap top under a chest-high pleated skirt
 OUTFIT = {
 	# the player: one outfit per path (hero_<m|f>[_<path>]); the game picks it by the chosen path
 	# no path yet: a travelling swordsman's mid-calf robe with arrow sleeves, wrist guards and trousers; a jacket over a mamian skirt
-	"hero_m":      dict(kind="robe", hem=0.27, sleeves="narrow", bracers=True, ribbons=0.45, jade=True, pants=True, ease=0.018, flare=0.1),
-	"hero_f":      dict(kind="aoqun", sleeves="mid", ribbons=0.6, jade=True, skirt_hem=0.04),
+	"hero_m":      dict(kind="robe", hem=0.27, sleeves="narrow", bracers=True, ribbons=0.45, jade=True, pants=True, ease=0.03, flare=0.17),
+	"hero_f":      dict(kind="aoqun", sleeves="mid", ribbons=0.6, jade=True, skirt_hem=0.04, skirt_flare=0.28),
 	# Righteous: an immortal's floor-length robe, great sleeves, a sheer over-robe, long streamers
 	"hero_m_righteous": dict(kind="robe", hem=0.05, sleeves="wide", vest=True, ribbons=0.85, jade=True, ease=0.026, trim_w=0.08),
 	"hero_f_righteous": dict(kind="ruqun", hem=0.02, sleeves="wide", vest=True, pibo=True, ribbons=0.95, jade=True, trim_w=0.075),
@@ -68,14 +85,15 @@ OUTFIT = {
 
 # PS2 hair (hair.py): short = cap only (the game adds the topknot and crown); ponytail/braid/long hang on a cl_hair chain
 HAIR = {
-	"hero_m":      dict(kind="ponytail", length=0.36, r=0.03),
-	"hero_f":      dict(kind="ponytail", length=0.55, r=0.034),
-	"hero_m_righteous": dict(kind="long", length=0.48, width=0.2),
-	"hero_f_righteous": dict(kind="ponytail", length=0.7, r=0.036),
-	"hero_m_demonic":   dict(kind="long", length=0.52, width=0.24),
-	"hero_f_demonic":   dict(kind="long", length=0.6, width=0.22),
-	"hero_m_beast":     dict(kind="braid", length=0.4, r=0.03),
-	"hero_f_beast":     dict(kind="braid", length=0.55, r=0.03),
+	# the heroes all wear a fringe and face-framing locks: curtain bangs for him, see-through bangs for her
+	"hero_m":      dict(kind="ponytail", length=0.36, r=0.03, bangs="curtain", locks=0.0, bulk=0.018),
+	"hero_f":      dict(kind="ponytail", length=0.6, r=0.036, bangs="straight", locks=0.08, bulk=0.018),
+	"hero_m_righteous": dict(kind="long", length=0.48, width=0.2, bangs="curtain", locks=0.07),
+	"hero_f_righteous": dict(kind="ponytail", length=0.7, r=0.036, bangs="straight", locks=0.16),
+	"hero_m_demonic":   dict(kind="long", length=0.52, width=0.24, bangs="curtain", bang_len=1.3, locks=0.09),
+	"hero_f_demonic":   dict(kind="long", length=0.6, width=0.22, bangs="straight", locks=0.16),
+	"hero_m_beast":     dict(kind="braid", length=0.4, r=0.03, bangs="curtain", locks=0.05),
+	"hero_f_beast":     dict(kind="braid", length=0.55, r=0.03, bangs="straight", locks=0.12),
 	"disciple_m":  dict(kind="short"),
 	"disciple_m2": dict(kind="short"),
 	"disciple_f":  dict(kind="braid", length=0.48, r=0.026),
@@ -103,7 +121,8 @@ def build(cid):
 	info.update({"name": cid, "phenotype": ph, "rig": "game_engine", "proxy": proxy,
 		"eyes": "low-poly/low-poly.mhclo", "eyebrows": "%s/%s.mhclo" % (brow, brow),
 		"skin_mhmat": "%s/%s.mhmat" % (skin, skin), "skin_material_type": "GAMEENGINE",
-		"eyes_material_type": "MAKESKIN", "eyes_material_settings": {}, "alternative_materials": {}})
+		"eyes_material_type": "MAKESKIN", "eyes_material_settings": {}, "alternative_materials": {},
+		"targets": [{"target": t, "value": v} for t, v in FACE.get(body_of(cid), [])]})
 	settings = HumanService.get_default_deserialization_settings()
 	settings.update({"subdiv_levels": 0})   # keep the joint helpers: the rig is fitted to them
 	body = HumanService.deserialize_from_dict(info, settings)

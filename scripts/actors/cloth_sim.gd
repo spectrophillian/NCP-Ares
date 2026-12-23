@@ -120,14 +120,14 @@ func _ready() -> void:
 			# only the cloth below the hip joint swings with the thigh (a high-waisted skirt's top stays put)
 			for k in pts.size():
 				var below := clampf((hl.y - pts[k].y) / maxf(hl.y - tip.y, 0.05), 0.0, 1.0)
-				c.leg_w.append(follow * fb * pow(below, 0.8))
+				c.leg_w.append(follow * fb * pow(below, 0.35 if panel else 0.8))   # panels hug their thigh from just below the hip
 		for k in pts.size():
 			var rs := PackedFloat32Array()
 			for cp in caps:
 				var a := _skel.get_bone_global_rest(cp[0]).origin; var b := _skel.get_bone_global_rest(cp[1]).origin
 				var ab := b - a
 				var t := clampf((pts[k] - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
-				rs.append(minf(cp[2] + MARGIN, (pts[k] - (a + ab * t)).length() - 0.005))
+				rs.append(minf(cp[2] + MARGIN, maxf((pts[k] - (a + ab * t)).length() - 0.005, cp[2] * 0.7)))   # never so thin a leg pokes through
 			c.crad.append(rs)
 
 func _targets(c: Chain, xf: Transform3D) -> PackedVector3Array:
@@ -149,7 +149,7 @@ func _targets(c: Chain, xf: Transform3D) -> PackedVector3Array:
 				var by_body := body * c.rest_pts[k]
 				var d := (lx * c.rest_pts[k] - by_body) * (1.0 - c.leg2_share) + (lx2 * c.rest_pts[k] - by_body) * c.leg2_share
 				# cloth swings with a leg's stride, but a wide stance shouldn't spread the panels apart
-				d -= side * d.dot(side) * 0.8
+				d -= side * d.dot(side) * (0.25 if c.kind.begins_with("cl_fp") else 0.65)   # a panel goes with its own leg
 				out[k] = out[k] + xf.basis * d * c.leg_w[k]
 		return out
 	for i in c.bones.size():
