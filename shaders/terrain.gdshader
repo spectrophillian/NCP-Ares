@@ -19,6 +19,7 @@ uniform float map_size = 1024.0;
 uniform vec3 grass_tint : source_color = vec3(0.78, 0.84, 0.66);
 uniform vec3 dry_tint : source_color = vec3(0.84, 0.76, 0.56);
 uniform float wet = 0.0;
+uniform vec3 snow_zone = vec3(54.0, 295.0, 85.0);   // x, z, radius of the Frost Pass snowfield
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -56,6 +57,12 @@ void fragment() {
 	float g1 = texture(ps2_grime, wpos.xz * 0.013).r;
 	float g2 = texture(ps2_grime, wpos.xz * 0.09 + 0.3).r;
 	alb *= 0.62 + 0.5 * g1 * (0.7 + 0.3 * g2);
+	// snow: the Frost Pass snowfield, and caps on the highest peaks; thinner on steep rock
+	float sd = length(wpos.xz - snow_zone.xy);
+	float snow = 1.0 - smoothstep(snow_zone.z * 0.55, snow_zone.z, sd + (brk - 0.5) * 30.0);
+	snow = max(snow, smoothstep(150.0, 185.0, wpos.y + (brk - 0.5) * 20.0));
+	snow *= 1.0 - smoothstep(0.35, 0.7, slope) * 0.7;
+	alb = mix(alb, vec3(0.82, 0.86, 0.92) * (0.85 + 0.25 * g2), clamp(snow, 0.0, 1.0));
 	float damp = clamp(smoothstep(1.6, 0.1, wpos.y) + wet, 0.0, 1.0);
 	alb *= mix(1.0, 0.5, damp);
 	ALBEDO = alb;

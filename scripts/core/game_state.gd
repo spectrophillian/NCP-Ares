@@ -283,7 +283,7 @@ func on_kill(foe: String) -> void:
 	if foe == "guard": rep -= 60.0 * (1 + realm())
 	# technique-users count toward tasks as their kin
 	if hq_on and assistants < 3 and HERB_QUESTS[assistants].kind == "fox" and foe == "fox": hq_progress()
-	foe = {blood = "demon", master = "demon", ember = "demon", rogue = "bandit", tiger = "bandit", assassin = "bandit", frost = "fox"}.get(foe, foe)
+	foe = {blood = "demon", master = "demon", ember = "demon", rogue = "bandit", tiger = "bandit", assassin = "bandit", frost = "fox", frostfox = "fox", icewraith = "fox"}.get(foe, foe)
 	if dark != "" and DARK[dark].foe == foe and dark_n < DARK[dark].count:
 		dark_n += 1
 		if dark_n >= DARK[dark].count: toast.emit("Contract fulfilled. Return to the Veiled Man at the shrine.", Color("e0465a"))

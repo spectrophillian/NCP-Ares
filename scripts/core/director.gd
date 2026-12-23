@@ -96,7 +96,7 @@ func _step_spawns(dt: float) -> void:
 		if alive >= z.max: zone_t[z.id] = 0.0; continue
 		zone_t[z.id] = zone_t.get(z.id, 0.0) + dt
 		var far: bool = Vector2(p.global_position.x - z.pos.x, p.global_position.z - z.pos.y).length() > z.r + 30.0
-		if zone_t[z.id] > (4.0 if far else 12.0):
+		if zone_t[z.id] > (4.0 if far else float(z.get("respawn", 12.0))):
 			zone_t[z.id] = 0.0; _spawn_in(z)
 	if G.lvl >= G.BOSS_LVL and not G.won and (boss == null or not is_instance_valid(boss)):
 		boss_t += dt

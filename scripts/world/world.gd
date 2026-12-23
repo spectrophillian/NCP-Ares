@@ -53,6 +53,7 @@ func build(progress: Callable) -> void:
 	folk = Outlands.folk_of(self)
 	print("outlands in %d ms" % (Time.get_ticks_msec() - to))
 	_mist()
+	_snowfall()
 	progress.call(0.6, "Growing the forests")
 	await get_tree().process_frame
 	flora = Flora.new(); flora.name = "Flora"; flora.macro_tex = macro_tex; add_child(flora)
@@ -508,6 +509,70 @@ func _summit() -> void:
 	_smoke(dp + Vector3(0, 1.7, 0))
 	b.commit()
 	_array(c + Vector3(0, 0.05, -4), 5.0, 25.0, Color("ffd35a"), "Summit Golden Array", 3)
+	_summit_arena(c, st)
+
+## The Crimson Elder's arena: an outer ring wall, colossal guardian statues at the gate, blood banners,
+## a rune circle burning in the floor and four blood-fire beacons.
+func _summit_arena(c: Vector3, st: Material) -> void:
+	var b := Builder.new(self, "Arena")
+	var dark := Mats.plain(Color("2a1a18"), 0.8); var blood := Mats.glow(Color("c01830"), 2.5, 1.0, false)
+	var gate_a := atan2(-27.0, -2.0)   # the paifang side
+	for i in 32:   # broken ring wall around the summit floor
+		var a0 := i * TAU / 32.0; var a1 := (i + 1) * TAU / 32.0
+		var mid := (a0 + a1) * 0.5
+		if absf(angle_difference(mid, gate_a)) < 0.3 or i % 5 == 3: continue
+		var pa := c + Vector3(cos(a0), 0, sin(a0)) * 31.5; var pb := c + Vector3(cos(a1), 0, sin(a1)) * 31.5
+		var hh := 3.0 + 1.5 * float((i * 7) % 3)
+		b.box(Vector3(pa.distance_to(pb) + 0.3, hh, 1.4), (pa + pb) * 0.5 + Vector3(0, hh * 0.5 - 0.6, 0), Mats.wall_stone(), -mid + PI * 0.5, true)
+		b.box(Vector3(pa.distance_to(pb) + 0.5, 0.35, 1.8), (pa + pb) * 0.5 + Vector3(0, hh - 0.4, 0), dark, -mid + PI * 0.5, false)
+	b.cyl(32.5, 32.5, 1.0, c + Vector3(0, -0.4, 0), st, 40, true)   # the floor reaches out to the wall
+	# two colossal seated guardians flank the gate
+	var gdir := Vector3(cos(gate_a), 0, sin(gate_a))
+	var side := Vector3(-gdir.z, 0, gdir.x)
+	for s: float in [-1.0, 1.0]:
+		var gp := c + gdir * 28.0 + side * s * 8.0
+		var yaw := -gate_a + PI * 0.5
+		b.box(Vector3(5.0, 2.0, 5.0), gp + Vector3(0, 0.5, 0), st, yaw, true)
+		b.box(Vector3(3.6, 4.6, 2.6), gp + Vector3(0, 3.8, 0), Mats.wall_stone(), yaw, true)         # robed body
+		b.box(Vector3(4.4, 1.4, 3.2), gp + Vector3(0, 2.2, 0.4) , Mats.wall_stone(), yaw, false)      # knees
+		b.box(Vector3(1.8, 2.0, 1.8), gp + Vector3(0, 7.1, 0), Mats.wall_stone(), yaw, false)          # head
+		b.box(Vector3(2.4, 0.5, 2.4), gp + Vector3(0, 8.3, 0), dark, yaw, false)                       # crown
+		b.cyl(0.12, 0.12, 9.0, gp + side * s * 2.6 + Vector3(0, 6.5, 0), dark, 6, false)               # spear
+		b.cyl(0.0, 0.35, 1.2, gp + side * s * 2.6 + Vector3(0, 11.6, 0), Mats.bronze(), 6, false)
+		b.sphere(0.25, gp + Vector3(0, 7.3, 0) - gdir * 0.95 + side * 0.4, blood); b.sphere(0.25, gp + Vector3(0, 7.3, 0) - gdir * 0.95 - side * 0.4, blood)
+	# blood banners on tall poles
+	for k in 8:
+		var a := k * TAU / 8.0 + 0.2
+		if absf(angle_difference(a, gate_a)) < 0.35: continue
+		var bp := c + Vector3(cos(a), 0, sin(a)) * 29.0
+		b.cyl(0.14, 0.18, 12.0, bp + Vector3(0, 6.0, 0), dark, 6, true)
+		b.box(Vector3(1.6, 6.0, 0.06), bp + Vector3(0, 8.0, 0) - Vector3(cos(a), 0, sin(a)) * 0.9, Mats.cloth(Color("7a0c10"), "blood_banner"), -a + PI * 0.5, false)
+	# the rune circle burning in the floor around the duelling ground
+	for k in 48:
+		var a := k * TAU / 48.0
+		b.box(Vector3(1.6 if k % 3 else 0.5, 0.04, 0.25), c + Vector3(cos(a), 0, sin(a)) * 19.0 + Vector3(0, 0.12, 0), blood, -a, false)
+		if k % 4 == 0: b.box(Vector3(0.5, 0.04, 0.5), c + Vector3(cos(a), 0, sin(a)) * 21.0 + Vector3(0, 0.12, 0), blood, -a + 0.785, false)
+	for k in 4:   # blood-fire beacons at the corners
+		var a := k * TAU / 4.0 + 0.785
+		b.beacon(c + Vector3(cos(a), 0, sin(a)) * 28.5, Color("ff3020"))
+	b.commit()
+
+## Snow drifting down over the Frost Pass and the summit.
+func _snowfall() -> void:
+	var ps := GPUParticles3D.new(); ps.name = "Snowfall"
+	ps.amount = 2500; ps.lifetime = 9.0; ps.preprocess = 9.0
+	ps.position = Vector3(48, Terrain.h(48, 300) + 28.0, 300)
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(70, 2, 70)
+	pm.direction = Vector3(0.2, -1, 0.1); pm.spread = 15.0; pm.initial_velocity_min = 2.0; pm.initial_velocity_max = 3.5
+	pm.gravity = Vector3(0, -0.4, 0); pm.turbulence_enabled = true; pm.turbulence_noise_strength = 0.6
+	ps.process_material = pm
+	var q := QuadMesh.new(); q.size = Vector2(0.09, 0.09)
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color(0.95, 0.97, 1.0, 0.85)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	q.material = m; ps.draw_pass_1 = q
+	ps.visibility_aabb = AABB(Vector3(-75, -60, -75), Vector3(150, 70, 150))
+	add_child(ps)
 
 func _mist() -> void:
 	# low valley mist along the river and in the forest; drifting cloud around the sect cliffs
@@ -648,7 +713,9 @@ func _zones() -> void:
 		{id = "south", pos = Vector2(15, 190), r = 30.0, kinds = ["demon", "bandit", "fox"], max = 3, lv = 3, min = 9, elite = ["master", "assassin"], elite_p = 0.2},
 		{id = "post", pos = Vector2(18, 36), r = 10.0, kinds = ["guard"], max = 3, lv = 4, min = 4},
 		{id = "ridge", pos = Vector2(-223, 279), r = 26.0, kinds = ["blood", "bandit", "demon"], max = 3, lv = 3, min = 27, elite = ["ember"], elite_p = 0.35},
-		{id = "pass", pos = Vector2(54, 295), r = 22.0, kinds = ["fox", "demon"], max = 3, lv = 4, min = 45, elite = ["frost"], elite_p = 0.35},
+		{id = "pass", pos = Vector2(54, 295), r = 26.0, kinds = ["frostfox", "frostfox", "icewraith"], max = 8, lv = 4, min = 45, elite = ["frost"], elite_p = 0.3, respawn = 4.0},
+		{id = "pass_low", pos = Vector2(40, 262), r = 22.0, kinds = ["frostfox", "icewraith"], max = 5, lv = 3, min = 45, respawn = 5.0},
+		{id = "pass_high", pos = Vector2(72, 318), r = 18.0, kinds = ["frostfox", "icewraith", "icewraith"], max = 4, lv = 5, min = 45, respawn = 5.0},
 	] + Outlands.zones()
 
 ## The richest qi zone you can draw on, and the harshest training ground you can bear (Qi Sense).

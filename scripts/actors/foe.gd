@@ -6,6 +6,10 @@ extends Actor
 const TYPES := {
 	bandit = {n = "Black Ridge Bandit", hp = 34.0, dmg = 12.0, spd = 4.6, mv = "chop", xp = 10.0, reach = 2.2, stones = 2},
 	fox = {n = "Maddened Fox Spirit", hp = 26.0, dmg = 10.0, spd = 7.5, mv = "lunge", xp = 10.0, reach = 6.0, stones = 1},
+	# the Frost Pass: ice-born beasts and wraiths
+	frostfox = {n = "Rime Fox", hp = 36.0, dmg = 12.0, spd = 8.2, mv = "lunge", xp = 13.0, reach = 6.5, stones = 2, element = "ice"},
+	icewraith = {n = "Frozen Wraith", hp = 42.0, dmg = 14.0, spd = 4.2, mv = "bolt", xp = 16.0, reach = 15.0, stones = 4, element = "ice",
+		tech = [["nova", 0.0, 5.0, 0.4]]},
 	demon = {n = "Demonic Cultivator", hp = 40.0, dmg = 13.0, spd = 4.0, mv = "bolt", xp = 15.0, reach = 15.0, stones = 4},
 	guard = {n = "Valley Guard", hp = 52.0, dmg = 13.0, spd = 4.8, mv = "chop", xp = 12.0, reach = 2.3, stones = 3, calm = true, drops = {heavy = 0.08}},
 	# foes with techniques. tech: [move, min dist, max dist, chance per decision]; drops: manual chances, gear chance, tier bonus
@@ -123,9 +127,15 @@ func setup(kind: String, level: int, at: Vector3, zone_id := "") -> void:
 		"boss":
 			make_rig({mh = "boss", robe = Color("8e1a12"), trim = Color("1d1414"), pants = Color("1d1414"), hair = Color("e8e4da"), beard = true, saber = true, blade_scale = 1.45, scale = 1.4, long_hair = true, crown = true})
 			rig.set_param("aura_col", Color("ff3a1a")); rig.set_param("aura", 0.6)
-		"fox":
+		"fox", "frostfox":
 			_make_fox()
-	make_shape(0.45 if kind == "fox" else 0.35, 1.0 if kind == "fox" else 1.75)
+			if kind == "frostfox":
+				fox.scale *= 1.25
+				fox_mat.albedo_color = Color("eef6ff"); fox_mat.emission = Color("8fd8ff"); fox_mat.emission_energy_multiplier = 0.6
+		"icewraith":
+			make_rig({mh = "demon", robe = Color("bcd4e6"), trim = Color("3a5a7a"), pants = Color("6a8aa0"), hat = "demon", mask = true, flare = 0.5, robe_len = 1.0, hair = Color("eef4ff")})
+			rig.set_param("aura_col", Color("8fd8ff")); rig.set_param("aura", 0.55)
+	make_shape(0.45 if fox else 0.35, 1.0 if fox else 1.75)
 	global_position = at
 
 func _ready() -> void:
@@ -251,7 +261,7 @@ func _physics_process(dt: float) -> void:
 		if fd > 1.6: queue_free(); return
 	elif dead:
 		if t > 2.6:
-			Fx.burst(chest(0.4), Color("bfe6ff") if type == "fox" else Color("6a5a6a"), 20, 2.0, 0.3, 0.8, -1.0)
+			Fx.burst(chest(0.4), Color("bfe6ff") if fox or stats.get("element", "") == "ice" else Color("6a5a6a"), 20, 2.0, 0.3, 0.8, -1.0)
 			queue_free(); return
 		if fox: fox.rotation.z = move_toward(fox.rotation.z, PI * 0.5, dt * 5.0)
 	elif stun > 0.0:
@@ -339,7 +349,9 @@ func _physics_process(dt: float) -> void:
 					backstab = false
 			"lunge":
 				want = lunge_dir * 17.0; hop = sin(minf(1.0, t / a) * PI) * 0.8
-				if not hit and d < 1.5 and level: hit = true; p.hurt(dmg, global_position, false, self)
+				if not hit and d < 1.5 and level:
+					hit = true
+					if p.hurt(dmg, global_position, false, self) and stats.get("element", "") == "ice": p.slow_t = maxf(p.slow_t, 1.5)   # frostbite
 			"bolt":
 				if not hit: hit = true; Main.I.director.fire_bolt(self, atan2(u.x, u.z)); Sfx.play("cast", -6.0, 0.8)
 			"fan":

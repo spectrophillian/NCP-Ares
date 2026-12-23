@@ -449,6 +449,23 @@ func _ready() -> void:
 	m.director.foes = m.director.foes.filter(func(f): return is_instance_valid(f) and f.zone != "summit")
 	m.director.boss_engaged = false; p.god = false
 	await wait(0.2)
+	# batch F: the Frost Pass (ice foes, snow) and the summit arena
+	var fz: Dictionary = {}
+	for spz2 in m.world.spawn_zones: if spz2.id == "pass": fz = spz2
+	var lv_was := G.lvl
+	G.lvl = maxi(G.lvl, 45)
+	for i in 6: m.director._spawn_in(fz)
+	G.lvl = lv_was
+	var kinds := {}
+	for f in m.director.foes: if is_instance_valid(f) and f.zone == "pass": kinds[f.type] = int(kinds.get(f.type, 0)) + 1
+	print("frost pass foes: ", kinds)
+	p.god = true; p.hp = p.max_hp()
+	tp(p, 50, 270, 0.0); m.cam.pitch = -0.2
+	await wait(1.5); await shot("frost_pass")
+	for f in m.director.foes: if is_instance_valid(f) and f.zone == "pass": f.queue_free()
+	m.director.foes = m.director.foes.filter(func(f): return is_instance_valid(f) and f.zone != "pass")
+	tp(p, Terrain.SUMMIT.x - 4.0, Terrain.SUMMIT.y - 48.0, 0.0); p.global_position.y = Terrain.SUMMIT_H + 26.0; p.ride = true; p.ride_y = p.global_position.y; m.cam.pitch = -0.42
+	await wait(1.2); await shot("summit_arena"); p.ride = false; p.god = false
 	# batch C: permanent stat pills, timed soft elixirs, harvesting assistants
 	var hp0: float = G.max_hp(); var q0: float = G.max_qi(); var s0: float = G.power()
 	for rid in ["vital", "qisea", "tiger"]:
