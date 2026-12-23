@@ -65,6 +65,20 @@ var stats: Dictionary
 var slow_t := 0.0       # slowed by the player's Qi Pressure
 var backstab := false
 var tech_wait := 0.0    # after a failed technique roll, fight plainly for a moment
+var stun_res := 0.0     # builds with each stun and fades over a few seconds: no stunlocking
+
+## Bosses and elites shrug off stuns.
+func stun_immune() -> bool:
+	return type == "boss" or stats.get("elite", false)
+
+## Stun for `base` seconds, shortened by recent stuns. Returns whether it took.
+func try_stun(base: float) -> bool:
+	if stun_immune(): return false
+	var d := base * clampf(1.0 - stun_res, 0.0, 1.0)
+	stun_res = minf(1.2, stun_res + 0.34)
+	if d < 0.08: return false
+	stun = maxf(stun, d)
+	return true
 
 func setup(kind: String, level: int, at: Vector3, zone_id := "") -> void:
 	type = kind; lv = level; zone = zone_id; stats = TYPES[kind]
@@ -143,9 +157,8 @@ func alive() -> bool:
 	return not dead and not fade
 
 func parried() -> void:
-	stun = 0.9 if type == "boss" else 1.7
 	s = "chase"
-	play("Hit_Chest", 0.05, 1.0, true)
+	if try_stun(1.7): play("Hit_Chest", 0.05, 1.0, true)
 
 func hurt(amount: float, from: Vector3, knock: float, heavy: bool, crit: bool) -> void:
 	if not alive(): return
@@ -153,8 +166,7 @@ func hurt(amount: float, from: Vector3, knock: float, heavy: bool, crit: bool) -
 	if s == "idle": s = "chase"
 	var dirv := global_position - from; dirv.y = 0; dirv = dirv.normalized() if dirv.length() > 0.01 else -fwd()
 	kb = dirv * knock * (0.15 if type == "boss" else 1.0) * 1.5
-	if type != "boss" and (heavy or s != "act"):
-		stun = maxf(stun, 0.7 if heavy else 0.32)
+	if (heavy or s != "act") and try_stun(0.7 if heavy else 0.32):
 		if s == "wind": s = "chase"
 		play("Hit_Knockback" if heavy else "Hit_Chest", 0.04, 1.3, true)
 	if hp <= 0.0:
@@ -207,6 +219,7 @@ func _physics_process(dt: float) -> void:
 	var f: Dictionary = stats
 	var isb := type == "boss"
 	t += dt; cdn -= dt; tech_wait -= dt; slow_t -= dt
+	stun_res = maxf(0.0, stun_res - 0.22 * dt)
 	var want := Vector3.ZERO; var face_to := Vector3.ZERO; var speed := 0.0
 	var to_p := p.global_position - global_position; to_p.y = 0
 	var d := maxf(to_p.length(), 0.001); var u := to_p / d
@@ -238,6 +251,11 @@ func _physics_process(dt: float) -> void:
 		if not up: s = "idle"; awake = false
 		var busy := Main.I.director.attackers() < 2 or isb
 		if d > 48.0 and not isb and p.state != "sit": s = "idle"; awake = false
+		# bosses give up when you flee far or drag them from their ground, and recover
+		if isb and (d > 55.0 or global_position.distance_to(home) > 60.0):
+			s = "idle"; awake = false; goal = home; hp = max_hp
+			Main.I.director.boss_engaged = false
+			Fx.say(chest(2.4), "The Crimson Elder returns to the summit", Color("ffb0a0"), 20)
 		if isb:
 			if cdn < 0.0:
 				var c := randf()

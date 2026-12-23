@@ -255,7 +255,8 @@ func _ready() -> void:
 	G.lvl = 21; G.cult = G.need(); G.full_t = 2000.0; G.fatigue = 0.0
 	var lv0 := G.lvl
 	d.level_up()
-	print("leap chance was 50%%: level %d -> %d" % [lv0, G.lvl])
+	print("leap chance was 50%%: level %d -> %d (skipped %d)" % [lv0, G.lvl, G.lvl - lv0 - 1])
+	await shot("leap")
 	# breakthroughs, low and high
 	for rl in [1, 5, 10]:
 		G.lvl = rl * G.MINORS - 1; G.cult = G.need(); p.dress()
@@ -307,6 +308,34 @@ func _ready() -> void:
 	print("lunge hit ", p._lunge_hit.size(), " foe hp ", snappedf(lf.hp, 0.1), "/", snappedf(lf.max_hp, 0.1))
 	if is_instance_valid(lf): lf.queue_free()
 	await wait(1.0)
+	# batch A: stun resistance, elites immune, breakthrough costs and resuming
+	var sf := d.spawn("bandit", lp, 3, "test")
+	await wait(0.3)
+	var stuns := []
+	for i in 5:
+		sf.hp = sf.max_hp; sf.stun = 0.0
+		var took: bool = sf.try_stun(0.7)
+		stuns.append(snappedf(sf.stun, 0.01) if took else 0.0)
+	print("stun resist, 5 heavy blows in a row: ", stuns)
+	var ef := d.spawn("tiger", lp + Vector3(3, 0, 0), 3, "test")
+	await wait(0.2)
+	print("elite stun immune: ", not ef.try_stun(1.7))
+	sf.queue_free(); ef.queue_free()
+	G.blvl = 2 * G.MINORS + 3; G.bpts = G.bneed(); G.fatigue = 0.0; p.dress(); p.hp = p.max_hp()
+	p.state = "move"; p.press("t"); await wait(0.5)
+	var hp_before: float = p.hp
+	p.press("b"); await wait(0.2)
+	print("body breakthrough from training: state ", p.state, " cost ", G.fmt(p.bt_cost(true)), " of ", G.fmt(p.max_hp()))
+	await wait(G.bt_time(true) + 0.8)
+	print("after body breakthrough: state %s (want train), blvl %d, hp %.0f%% (was %.0f%%)" % [p.state, G.blvl, p.hp / p.max_hp() * 100.0, hp_before / p.max_hp() * 100.0])
+	p.press("t"); await wait(0.3)
+	G.cult = G.need(); G.fatigue = 0.0; p.qi = p.max_qi()
+	if not G.major_next():
+		p.state = "move"; p.press("c"); await wait(0.5)
+		p.press("b"); await wait(G.bt_time(false) + 0.8)
+		print("qi breakthrough from meditating: state %s (want sit), qi %.0f%%" % [p.state, p.qi / p.max_qi() * 100.0])
+		p.press("c"); await wait(0.3)
+	print("flight speed ×%.2f at max qi %s" % [p.flight_mult(), G.fmt(p.max_qi())])
 	# shadow step: Shift twice
 	var ss0 := p.global_position; p.qi = p.max_qi()
 	p.press("dash"); await wait(0.12); p.press("dash"); await wait(0.15)

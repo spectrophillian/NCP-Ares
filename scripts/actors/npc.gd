@@ -21,10 +21,35 @@ func setup(npc_id: String, xf: Transform3D, look: Dictionary, name_text: String,
 	var body := StaticBody3D.new(); var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.35; cap.height = 1.8
 	cs.shape = cap; cs.position.y = 0.9; body.add_child(cs); add_child(body)
 	spar_t = randf() * 3.0
+	if ROLES.has(id): _add_marker(ROLES[id])
+
+## NPCs with a purpose wear a floating marker: [glyph, role, colour].
+const ROLES := {
+	elder = ["!", "Missions", Color("ffd35a")], veiled = ["!", "Dark path", Color("e05070")],
+	alchemist = ["丹", "Alchemy", Color("8ff0d2")], archivist = ["书", "Methods · Manuals", Color("9fc8ff")],
+	smith = ["铁", "Smith", Color("ffb070")], merchant = ["市", "Shop", Color("ffd35a")],
+	keeper = ["茶", "Tea", Color("d8c8a8")], gate = ["?", "Advice", Color("e8e0d0")],
+	herbmaster = ["!", "Hire assistants", Color("a8f0a0")], courier = ["行", "Fast travel", Color("c8b0ff")],
+	righteous_master = ["!", "Righteous Hall", Color("f0f0ff")], beast_master = ["!", "Beast Hall", Color("ffb040")], demonic_master = ["!", "Demonic Hall", Color("e05070")],
+}
+var marker: Node3D
+func _add_marker(r: Array) -> void:
+	marker = Node3D.new(); marker.position.y = 2.45; add_child(marker)
+	var font: Font = load("res://assets/fonts/FusionPixel12-zh_hans.woff2")
+	for i in 2:
+		var l := Label3D.new()
+		l.text = r[0] if i == 0 else r[1]
+		l.font = font; l.font_size = 72 if i == 0 else 36; l.pixel_size = 0.0075
+		l.modulate = r[2]; l.outline_modulate = Color(0, 0, 0, 0.85); l.outline_size = 14
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		l.position.y = 0.32 if i == 0 else 0.0
+		l.visibility_range_end = 70.0
+		marker.add_child(l)
 
 func _process(dt: float) -> void:
 	var m := Main.I
 	if m == null or m.player == null: return
+	if marker: marker.position.y = 2.45 + sin(Time.get_ticks_msec() * 0.003) * 0.06
 	if not talk:
 		# sparring disciples run sword forms
 		spar_t += dt

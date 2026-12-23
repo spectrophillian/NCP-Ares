@@ -14,6 +14,9 @@ var zone_t := {}
 var boss: Foe = null
 var boss_engaged := false
 var boss_t := 0.0
+var elite_dead := {}     # elite type -> G.time it died: they return only after ELITE_RESPAWN
+const ELITE_RESPAWN := 300.0
+const BOSS_RESPAWN := 240.0
 var orb_mesh: Mesh
 var stone_mesh: Mesh
 var bolt_mesh: Mesh
@@ -68,7 +71,8 @@ func _spawn_in(z: Dictionary) -> void:
 		if z.has("elite") and randf() < z.get("elite_p", 0.15):
 			var ek: String = z.elite[randi() % z.elite.size()]
 			var alive := foes.filter(func(f): return is_instance_valid(f) and f.alive() and f.type == ek).size()
-			if alive == 0: kind = ek; lv = clampi(lv + 1, 0, G.LAST)
+			var rested: bool = G.time - float(elite_dead.get(ek, -9999.0)) > ELITE_RESPAWN
+			if alive == 0 and rested: kind = ek; lv = clampi(lv + 1, 0, G.LAST)
 		spawn(kind, Vector3(x, Terrain.h(x, zz) + 0.3, zz), lv, z.id)
 		return
 
@@ -82,11 +86,11 @@ func _step_spawns(dt: float) -> void:
 		if alive >= z.max: zone_t[z.id] = 0.0; continue
 		zone_t[z.id] = zone_t.get(z.id, 0.0) + dt
 		var far: bool = Vector2(p.global_position.x - z.pos.x, p.global_position.z - z.pos.y).length() > z.r + 30.0
-		if zone_t[z.id] > (20.0 if far else 60.0):
+		if zone_t[z.id] > (4.0 if far else 12.0):
 			zone_t[z.id] = 0.0; _spawn_in(z)
 	if G.lvl >= G.BOSS_LVL and not G.won and (boss == null or not is_instance_valid(boss)):
 		boss_t += dt
-		if boss_t > 2.0:
+		if boss_t > (2.0 if not elite_dead.has("boss") else BOSS_RESPAWN):
 			var c := Terrain.SUMMIT
 			boss = spawn("boss", Vector3(c.x, Terrain.SUMMIT_H + 0.5, c.y + 8.0), G.BOSS_LVL + 2, "summit")
 			boss_engaged = false
@@ -113,7 +117,8 @@ func calm_foes() -> void:
 
 func on_foe_killed(e: Foe) -> void:
 	if lock_is(e): player().lock = null
-	if e.type == "boss": win(); return
+	if e.stats.get("elite", false) or e.type == "boss": elite_dead[e.type] = G.time
+	if e.type == "boss": boss_t = 0.0; win(); return
 	G.on_kill(e.type)
 	G.add_mast(G.WEAPONS[G.cur_weapon()].mast, 3.0)
 	# essence: a share of a stage at the foe's own rank, so weaker foes give less and less
@@ -385,13 +390,15 @@ func end_trib(success: bool) -> void:
 
 func level_up() -> void:
 	var p := player()
+	var from_lvl := G.lvl
 	G.cult = 0.0; G.ess = 0.0; G.lvl += 1
-	# long gathering on a full bar may leap a stage (never past a tribulation)
-	var leapt := false
-	if G.leap_chance() > 0.0 and G.lvl % G.MINORS != 0 and not G.major_next() and G.lvl < G.LAST and randf() < G.leap_chance():
-		G.lvl += 1; leapt = true
+	# long gathering on a full bar may leap stages (never past a tribulation): each further leap at half the odds
+	var leapt := 0
+	var ch := G.leap_chance()
+	while ch > 0.01 and G.lvl % G.MINORS != 0 and not G.major_next() and G.lvl < G.LAST and randf() < ch:
+		G.lvl += 1; leapt += 1; ch *= 0.5
 	G.full_t = 0.0
-	p.hp = p.max_hp(); p.qi = p.max_qi()
+	p.hp = p.max_hp()   # qi stays spent: the breakthrough cost it
 	var r: Dictionary = G.realm_data()
 	var big := G.lvl % G.MINORS == 0
 	Sfx.play("gong", 0.0, 1.0, 0.0)
@@ -403,9 +410,12 @@ func level_up() -> void:
 	if big:
 		p.dress()
 		Main.I.hud.banner(r.n, r.art, 5.0)
-	elif leapt:
-		Main.I.hud.banner("Stage Leap!", "Your long gathering surges past a stage: %s %s" % [r.n, G.stage_name()], 3.2)
-		Fx.ascend(p.global_position, r.aura.lerp(Color.WHITE, 0.3), G.realm() + 2, false)
+	elif leapt > 0:
+		var fr: Dictionary = G.realm_data(from_lvl / G.MINORS)
+		Main.I.hud.banner("STAGE LEAP  ×%d" % leapt, "%d stage%s skipped!   %s %s  →  %s %s" % [leapt, "" if leapt == 1 else "s", fr.n, G.NUMERALS[from_lvl % G.MINORS], r.n, G.stage_name()], 5.0)
+		Main.I.hud.toast("Stage Leap: skipped %d stage%s (%s → %s)" % [leapt, "" if leapt == 1 else "s", G.NUMERALS[from_lvl % G.MINORS], G.stage_name()], Color("ffe08a"))
+		Sfx.play("gong", 0.0, 1.3, 0.0); Sfx.play("thunder", -8.0, 1.4, 0.0)
+		for k in leapt: Fx.ascend(p.global_position, r.aura.lerp(Color("ffe08a"), 0.5), G.realm() + 2 + k, false)
 	else:
 		Main.I.hud.banner("Breakthrough", "%s %s" % [r.n, G.stage_name()], 2.6)
 	G.changed.emit(); G.save()
@@ -414,8 +424,7 @@ func level_up() -> void:
 func body_up() -> void:
 	var p := player()
 	if not G.bfull(): return
-	G.bpts = 0.0; G.blvl += 1
-	p.hp = p.max_hp()
+	G.bpts = 0.0; G.blvl += 1   # health stays spent: the breakthrough cost it
 	var big := G.blvl % G.MINORS == 0
 	var col := Color("ffb070")
 	Sfx.play("gong", -2.0, 0.8, 0.0); Sfx.play("hit_heavy", -4.0)

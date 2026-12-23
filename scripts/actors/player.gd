@@ -53,6 +53,7 @@ var interact_target: Node3D = null
 var swimming := false
 var punch := 0        # alternates jab and cross while training
 var breach_body := false
+var breach_from := "move"   # what you were doing before: a breakthrough returns you to it
 var zone_note := ""   # what the place you stand in offers, for the HUD
 var gather_node: Node = null
 var slow_t := 0.0      # slowed by a foe's qi pressure or frost
@@ -286,17 +287,39 @@ func _breach() -> void:
 		Fx.say(chest(2.2), "Too fatigued to break through (%d)" % int(G.fatigue), Color("ffb080"), 20)
 		Main.I.hud.toast("Rest, meditate or take a Calm Spirit Pill (4) to clear fatigue.", Color("ffb080")); return
 	breach_body = not G.full()
+	# the breakthrough is paid for: qi for the qi ladder, health for the body
+	var cost := bt_cost(breach_body)
+	if breach_body and hp <= cost + 1.0:
+		Fx.say(chest(2.2), "Not enough health to temper the body (needs %s)" % G.fmt(cost), Color("ff9080"), 20); return
+	if not breach_body and qi < cost:
+		Fx.say(chest(2.2), "Not enough qi to break through (needs %s)" % G.fmt(cost), Color("9fe9ff"), 20); return
+	breach_from = state if state in ["sit", "train"] else "move"
 	if not breach_body and G.major_next():
+		qi -= cost
 		d.break_through(); return          # a major realm: straight into the tribulation
 	state = "breach"; t = 0.0; velocity = Vector3.ZERO
 	rig.play("Sitting_Idle", 0.3)
 	Sfx.play("gong", -14.0, 1.6, 0.0)
+
+## Flight speed grows with your qi pool: ×1 at 100 qi, +25% per tenfold, up to ×4.
+func flight_mult() -> float:
+	return clampf(1.0 + 0.25 * (log(maxf(100.0, max_qi())) / log(10.0) - 2.0), 1.0, 4.0)
+
+func bt_cost(body: bool) -> float:
+	return G.bt_cost_frac(body) * (max_hp() if body else max_qi())
 
 func breach_k() -> float:
 	return clampf(t / G.bt_time(breach_body), 0.0, 1.0) if state == "breach" else 0.0
 
 func _stand() -> void:
 	state = "move"; t = 0.0
+
+## After a breakthrough: back to meditating or training, whichever you were doing.
+func _resume() -> void:
+	match breach_from:
+		"train": state = "train"; t = 0.0; punch = 0; draw_t = 0.0; rig.play("Punch_Jab", 0.25, 1.1, true)
+		"sit": state = "sit"; t = 0.0; draw_t = 0.0; rig.play("Sitting_Idle", 0.3)
+		_: _stand(); rig.play("Idle", 0.3)
 
 func _start_dash() -> void:
 	state = "dash"; t = 0.0
@@ -547,7 +570,7 @@ func _physics_process(dt: float) -> void:
 	_step_cultivation(dt)
 	match state:
 		"move":
-			var sp := (24.0 if ride_fast else 13.0) * (0.85 if cloud else 1.0) if ride else ((SWIM_SPRINT if sprint else SWIM_SPEED) if swimming else (2.2 if block else (11.0 if sprint else 7.0) * G.move_mult()))
+			var sp := (24.0 if ride_fast else 13.0) * (0.85 if cloud else 1.0) * flight_mult() if ride else ((SWIM_SPRINT if sprint else SWIM_SPEED) if swimming else (2.2 if block else (11.0 if sprint else 7.0) * G.move_mult()))
 			sp *= (0.5 if slow_t > 0.0 else 1.0) * (1.25 if G.refine_t > 0.0 else 1.0)
 			want = wish * sp
 			var near: Node3D = lock if lock else (Main.I.director.nearest_foe(global_position, 9.0) if block else null)
@@ -666,8 +689,10 @@ func _physics_process(dt: float) -> void:
 			# a full bar keeps gathering: the longer, the likelier a stage is leapt; now and then it breaks through unbidden
 			if G.full() and G.fatigue <= 20.0 and not Main.I.director.trib:
 				G.full_t += dt
-				if randf() < G.AUTO_BREAK_PER_SEC * dt:
+				if randf() < G.AUTO_BREAK_PER_SEC * dt and qi >= bt_cost(false):
 					Main.I.hud.banner("Spontaneous Breakthrough", "The gathered qi bursts its banks of its own accord.", 2.4)
+					qi -= bt_cost(false)
+					breach_from = "sit"
 					Main.I.director.break_through()
 			if randf() < dt * (34.0 if mult > 1.0 else 16.0):
 				var a := randf() * TAU; var r := randf_range(1.6, 3.6)
@@ -715,15 +740,18 @@ func _physics_process(dt: float) -> void:
 				Sfx.play("hit_heavy", -2.0, 0.7)
 			if t > 0.75: state = "move"
 		"breach":
-			hp = minf(H, hp + H * 0.05 * dt)
 			var k := breach_k()
+			# the cost drains away over the channel
+			var drain := bt_cost(breach_body) / maxf(0.2, G.bt_time(breach_body)) * dt
+			if breach_body: hp = maxf(1.0, hp - drain)
+			else: qi = maxf(0.0, qi - drain)
 			if randf() < dt * (20.0 + 60.0 * k):
 				var a := randf() * TAU; var r := lerpf(3.4, 0.6, k)
 				Fx.motes(global_position + Vector3(sin(a) * r, randf_range(0.2, 2.2), cos(a) * r), Color("ffb070") if breach_body else G.realm_data().aura, 1, 0.14, 0.6, -0.4)
 			if wish.length() > 0.3 or guard_held:
 				_stand(); Main.I.hud.banner("Breakthrough abandoned", "", 1.3)
 			elif k >= 1.0:
-				state = "sit"; t = 0.0
+				_resume()
 				if breach_body: Main.I.director.body_up()
 				else: Main.I.director.break_through()
 		"pill":

@@ -1499,25 +1499,26 @@ func _paint_hints(c: Control, S: Vector2, m: Main) -> void:
 	elif (G.full() or G.bfull()) and not p.state in ["sit", "train"]:
 		var a := 0.7 + 0.3 * sin(t * 4.0)
 		var what := "Your cultivation is full" if G.full() else "Your body is full"
-		var how := "  ·  rest first: fatigue %d" % int(G.fatigue) if G.fatigue > 20.0 else ". Press B to break through" + (" (tribulation)" if G.full() and G.major_next() else "")
+		var how := "  ·  rest first: fatigue %d" % int(G.fatigue) if G.fatigue > 20.0 else ". Press B to break through" + (" (tribulation)" if G.full() and G.major_next() else "") + ("  ·  costs %s %s" % [G.fmt(p.bt_cost(not G.full())), "health" if not G.full() else "qi"])
 		_txt(c, serif, Vector2(cx, y), what + how, 22, Color(GOLD.r, GOLD.g, GOLD.b, a), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
 	elif p.state == "sit":
 		var mult := m.world.meditation_mult(p.global_position)
 		var s := "Meditating" + ("  ·  qi ×%s" % G.fmt(mult) if mult > 1.0 else "") + ("  ·  refining essence" if G.ess > 0.5 else "")
 		if G.full():
-			s += "  ·  qi full: press B"
+			s += "  ·  qi full: press B (costs %s qi)" % G.fmt(p.bt_cost(false))
 			if G.leap_chance() > 0.0 and not G.major_next(): s += "  ·  stage-leap chance %d%%" % roundi(G.leap_chance() * 100.0)
 			elif G.fatigue <= 20.0: s += "  ·  keep gathering to build a stage-leap chance"
-		elif G.bfull(): s += "  ·  body full: press B"
+		elif G.bfull(): s += "  ·  body full: press B (costs %s health)" % G.fmt(p.bt_cost(true))
 		_txt(c, serif, Vector2(cx, y), s, 21, JADE, HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
 		if p.zone_note != "": _txt(c, sans, Vector2(cx, y + 26), p.zone_note, 16, DIM, HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
 	elif p.state == "train":
 		var z: Dictionary = m.world.training_at(p.global_position)
 		var s := ("Enduring %s  ·  too harsh for your body" % z.name) if z.harm > 0.0 else "Training the body" + ("  ·  %s ×%s" % [z.name, G.fmt(z.mult)] if z.name != "" else "")
 		if G.fatigue >= 100.0: s += "  ·  exhausted: half gains"
+		if G.bfull(): s += "  ·  body full: press B (costs %s health)" % G.fmt(p.bt_cost(true))
 		_txt(c, serif, Vector2(cx, y), s, 21, Color("ff9070") if z.harm > 0.0 else Color("ffc090"), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
 	elif p.ride:
-		_txt(c, serif, Vector2(cx, y), ("Soaring on a cloud" if p.cloud else "Riding the sword") + "   Space rise · Ctrl sink · double-tap W for speed · sink to the ground to step off", 20, Color("9fe9ff"), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
+		_txt(c, serif, Vector2(cx, y), ("Soaring on a cloud" if p.cloud else "Riding the sword") + "  ×%.1f speed (max qi)" % p.flight_mult() + "   Space rise · Ctrl sink · double-tap W for speed · sink to the ground to step off", 20, Color("9fe9ff"), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
 	elif p.zone_note != "":
 		_txt(c, sans, Vector2(cx, y + 10), p.zone_note, 17, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
 

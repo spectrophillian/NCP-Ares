@@ -228,8 +228,15 @@ func stage_name() -> String:
 	return "Peak" if lvl >= LAST else NUMERALS[lvl % MINORS]
 func body_name() -> String:
 	return "%s %s" % [BODY[brealm()].n, NUMERALS[blvl % MINORS]]
-func realm_data() -> Dictionary:
-	return REALMS[realm()]
+func realm_data(r := -1) -> Dictionary:
+	return REALMS[realm() if r < 0 else r]
+
+## What a breakthrough costs, as a share of max qi (qi) or max health (body): it climbs with every stage and realm.
+func bt_cost_frac(body: bool) -> float:
+	var l := blvl if body else lvl
+	var f := 0.25 + 0.05 * (l % MINORS) + 0.015 * (l / MINORS)
+	if not body and major_next(): f += 0.15   # a tribulation asks for more
+	return clampf(f, 0.25, 0.92)
 func rank_name(l: int, b: int) -> String:
 	return "%s %s · %s %s" % [REALMS[mini(11, l / 9)].n, NUMERALS[l % 9], BODY[mini(11, b / 9)].n, NUMERALS[b % 9]]
 
