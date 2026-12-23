@@ -374,7 +374,7 @@ func break_through() -> void:
 	if not G.major_next(): level_up(); return
 	var ward := int(G.pills.ward) > 0
 	if ward: G.pills.ward -= 1
-	trib = {t = 0.0, next = 2.6, left = mini(9 + G.realm() * 2, 25), n = 0, ward = ward, wrath = false, fly_t = 0.0}
+	trib = {t = 0.0, next = 2.6, left = mini(8 + G.realm() * 3 / 2, 20), n = 0, ward = ward, wrath = false, fly_t = 0.0}
 	for e in foes:
 		if is_instance_valid(e) and e.type != "boss": e.fade = true
 	for s in shots: s.life = 0.0
@@ -464,7 +464,7 @@ func _step_trib(dt: float) -> void:
 			Sfx.play("thunder", 3.0 if s.get("big", false) else 0.0); Fx.kick(0.6 if s.get("big", false) else 0.45)
 			world().atmo.flash(1.0)
 			if Vector2(p.global_position.x - s.at.x, p.global_position.z - s.at.z).length() < s.r:
-				p.hurt(p.max_hp() * 0.24 * (0.6 if trib and trib.ward else 1.0), s.at, true)
+				p.hurt(p.max_hp() * (0.24 if s.get("big", false) else 0.19) * (0.6 if trib and trib.ward else 1.0), s.at, true)
 			strikes.remove_at(i); continue
 		i += 1
 	if trib == null: return
@@ -478,13 +478,14 @@ func _step_trib(dt: float) -> void:
 	if trib.next < 0.0 and trib.left > 0:
 		trib.left -= 1; trib.n += 1
 		# wrath: strikes come twice as fast and ramp up twice as quickly
-		trib.next = maxf(0.62, 1.15 - trib.n * 0.08) * 0.5 if w else maxf(0.62, 1.15 - trib.n * 0.04)
-		var n := 1 + (G.realm() if trib.n > (2 if w else 4) else 0)
-		if w: n *= 3                                  # three times the bolts per strike
-		var r := 5.4 if w else 2.7                    # twice the size
-		var warn := 0.475 if w else 0.95              # twice the speed
+		# a regular tribulation is a real test you can pass by moving well: readable strikes, at most five bolts at once.
+		# Heaven's Wrath keeps its own, much harsher numbers.
+		trib.next = maxf(0.62, 1.15 - trib.n * 0.08) * 0.5 if w else maxf(0.8, 1.35 - trib.n * 0.035)
+		var n := (1 + (G.realm() if trib.n > 2 else 0)) * 3 if w else 1 + (mini(4, G.realm() / 2) if trib.n > 4 else 0)
+		var r := 5.4 if w else 2.6
+		var warn := 0.475 if w else 1.05
 		for k in n:
-			var lead := 0.0 if k else 0.5; var o := (5.5 * (1.6 if w else 1.0)) if k else 0.6
+			var lead := 0.0 if k else (0.5 if w else 0.4); var o := (8.8 if w else 6.2) if k else 0.6
 			var at := p.global_position + Vector3(p.velocity.x * lead + randf_range(-o, o), 0, p.velocity.z * lead + randf_range(-o, o))
 			at.y = _floor_at(at)
 			Fx.warn(at, r, warn, Color("c04ae8") if w else Color("4aa8e8"))

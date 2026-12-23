@@ -51,7 +51,7 @@ func build(progress: Callable) -> void:
 	_summit()
 	var to := Time.get_ticks_msec()
 	Outlands.build(self)
-	folk = Outlands.folk_of(self)
+	folk = Outlands.folk_of(self) + Outlands.path_folk(self)
 	print("outlands in %d ms" % (Time.get_ticks_msec() - to))
 	_mist()
 	_snowfall()
@@ -625,6 +625,10 @@ func _pickups() -> void:
 	# waystones at the major places: the sect, the valley crossroads and every settlement
 	var ways := [["sect", "Azure Cloud Sect", at(8.5, Terrain.STAIR_BOT.y + 12.0)], ["valley", "Valley Crossroads", at(12.0, 61.0)]]
 	for t in Terrain.settlements(): ways.append([t.id, t.n, at(t.pos.x + 2.0, t.pos.y - 9.0)])
+	for k in Terrain.PATH_HALLS:
+		var hp: Vector2 = Terrain.PATH_HALLS[k].pos
+		var hb := Basis(Vector3.UP, atan2(-hp.x, -hp.y))
+		ways.append(["hall_" + k, Terrain.PATH_HALLS[k].n, at(hp.x, hp.y) + hb * Vector3(4.0, 0, 18.0)])
 	for wy in ways:
 		var ws := Pickup.new(); add_child(ws); ws.setup_waystone(wy[0], wy[2], wy[1]); pickups.append(ws)
 	for c in chests:
@@ -704,6 +708,8 @@ func training_at(p: Vector3) -> Dictionary:
 	for z in train_zones:
 		if Vector2(p.x - z.pos.x, p.z - z.pos.z).length() < z.r and absf(p.y - z.pos.y) < 3.0:
 			var under: bool = G.brealm() < z.req
+			if z.has("path") and z.path != G.path:
+				return {name = z.name + " (%s only)" % G.PATHS[z.path].n, mult = 1.0, tire = 1.0, req = 0, harm = 0.0}
 			return {name = z.name, mult = z.mult, tire = z.tire, req = z.req, harm = 0.05 if under else 0.0}
 	return {name = "", mult = 1.0, tire = 1.0, req = 0, harm = 0.0}
 
@@ -728,12 +734,12 @@ func _zones() -> void:
 func best_qi_zone() -> Dictionary:
 	var best := {}
 	for a in arrays:
-		if G.realm() >= a.req and (best.is_empty() or a.mult > best.mult): best = a
+		if G.realm() >= a.req and (not a.has("path") or a.path == G.path) and (best.is_empty() or a.mult > best.mult): best = a
 	return best
 func best_train_zone() -> Dictionary:
 	var best := {}
 	for z in train_zones:
-		if G.brealm() >= z.req and (best.is_empty() or z.mult > best.mult): best = z
+		if G.brealm() >= z.req and (not z.has("path") or z.path == G.path) and (best.is_empty() or z.mult > best.mult): best = z
 	return best
 
 var _beacons := []
@@ -756,7 +762,7 @@ func update_beacons() -> void:
 
 func meditation_mult(p: Vector3) -> float:
 	var a := qi_zone_at(p)
-	if a.name == "" or G.realm() < a.req: return 1.0
+	if a.name == "" or G.realm() < a.req or (a.has("path") and a.path != G.path): return 1.0
 	return a.mult
 
 func set_array_active(p: Vector3, on: bool) -> void:

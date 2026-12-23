@@ -721,6 +721,35 @@ func open_npc(n: Node) -> void:
 	Sfx.play("page", -8.0)
 	_npc_page(n.id, n.title)
 
+## The masters of the three path halls: they take in the pathless, bless their own for merit, and turn others away.
+func _path_master_page(id: String, who: String, note := "") -> void:
+	var k := id.get_slice("_", 0)
+	var hall: String = Terrain.PATH_HALLS[k].n
+	var pd: Dictionary = G.PATHS[k]
+	var v: VBoxContainer
+	var greet: Dictionary = {righteous = "Welcome to the %s. We guard the weak and keep the heavens' balance." % hall,
+		demonic = "The %s receives you. Speak softly. The lotus is listening." % hall,
+		beast = "Ha! The %s. Sit, eat, fight someone. In that order or any." % hall}
+	if G.path == k:
+		var cost := 5 * (1 + G.realm())
+		v = _page(who, (note + "\n\n" if note != "" else "") + greet[k] + "\n\nOur terrace and proving ring are yours to use, and only yours. For %d sect merit I can lay the hall's blessing on you: %s ×1.5 for 15 minutes." % [cost, G.RECIPES["bless_" + k].d])
+		_btn(v, "%s Receive the blessing    %d merit" % [pd.g, cost], func():
+			G.merit -= cost
+			for bf in G.buffs:
+				if bf.k == "bless_" + k: G.buffs.erase(bf); break
+			G.buffs.append({k = "bless_" + k, stat = G.RECIPES["bless_" + k].stat, mult = 1.5, t = 900.0})
+			G.changed.emit(); G.save(); Sfx.play("gong", -10.0, 1.3, 0.0)
+			_path_master_page(id, who, "Go, and walk it well."), G.merit >= cost)
+	elif G.path == "" and G.realm() >= 1:
+		v = _page(who, greet[k] + "\n\nYou walk no path yet. I can set your feet on ours.")
+		_btn(v, "Ask to walk the %s" % pd.n, func(): _choose_path_page(id, who, [k], pd.desc))
+	elif G.path == "":
+		v = _page(who, greet[k] + "\n\nCome back when qi stirs in you (Qi Condensation), and we will talk of paths.")
+	else:
+		v = _page(who, "You walk the %s. Our grounds will not answer you, but you may rest here in peace." % G.PATHS[G.path].n)
+	_btn(v, "Farewell", close_dialog)
+	_focus_first(v)
+
 ## Waystones: attune on first touch; travel to any attuned stone (not mid-fight or under the tribulation).
 func open_waystone(pk: Pickup) -> void:
 	if not G.ways.has(pk.id):
@@ -905,8 +934,11 @@ func _npc_page(id: String, who: String, note := "") -> void:
 			_market_page(id, who, note); return
 		"herbmaster":
 			_herbmaster_page(id, who, note); return
+		"righteous_master", "demonic_master", "beast_master":
+			_path_master_page(id, who, note); return
 		_:
 			if id.begins_with("folk_"): v = _page(who, Outlands.folk_talk(id))
+			elif id.begins_with("pathdisc_"): v = _page(who, Outlands.path_talk(id))
 			else: v = _page(who, "...")
 	_btn(v, "Farewell", close_dialog)
 	_focus_first(v)
@@ -959,7 +991,7 @@ func _methods_page(id: String, who: String, note := "") -> void:
 func _concoct_page(id: String, who: String, note := "") -> void:
 	var v := _page(who, (note + "\n\n" if note != "" else "") + "My cauldron, then. Four herbs of the right natures. Older herbs make a higher grade; a careless hand makes a failed pill. Your alchemy mastery: %d (success %d%%)." % [G.alch_lvl(), int(minf(0.97, 0.6 + 0.03 * G.alch_lvl()) * 100)])
 	for rid in G.RECIPES:
-		if rid == "failed": continue
+		if rid == "failed" or G.RECIPES[rid].need.is_empty(): continue
 		var r: Dictionary = G.RECIPES[rid]
 		var need := {}
 		for a in r.need: need[a] = int(need.get(a, 0)) + 1

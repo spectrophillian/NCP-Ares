@@ -161,6 +161,9 @@ func _marks() -> Array:
 			("Market  ·  pills and gear from Peddler Gao" if t.kind == "market" else "Settlement") + "  ·  in the shadow of the %s" % near, 26])
 	out.append(["血", "Blood River Sect", Terrain.SECT_HOMES.blood.pos, Color("e05050"), "Rival sect  ·  demonic cultivators  ·  dangerous", 30])
 	out.append(["牙", "Iron Fang Hall", Terrain.SECT_HOMES.fang.pos, Color("e0b050"), "Rival sect  ·  beast-path brothers  ·  dangerous", 30])
+	for k in Terrain.PATH_HALLS:
+		var ph: Dictionary = Terrain.PATH_HALLS[k]
+		out.append([G.PATHS[k].g, ph.n, ph.pos, ph.fire, "Hall of the %s  ·  friendly to its walkers  ·  path-only terrace and ring, blessings" % G.PATHS[k].n, 30])
 	for i in 4: out.append(["关", "Mountain Pass", Terrain.PASSES[i] * 470.0, Color("c8c0b0"), "A way through the wall to the outer lands", 22])
 	for z in w.spawn_zones:   # hunting grounds with their fixed foe levels
 		if not z.has("lvr"): continue

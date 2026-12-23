@@ -33,6 +33,12 @@ const SECT_HOMES := {
 	fang = {n = "Iron Fang Hall", pos = Vector2(735, -90), path = "beast"},
 }
 const RIVAL_R := 46.0    # flattened ground of a rival sect's compound
+# halls of the three paths in the outer lands: friendly to those who walk that path
+const PATH_HALLS := {
+	righteous = {n = "Hall of Radiant Virtue", pos = Vector2(0, 665), robe = Color("e8e4d8"), trim = Color("3a6a9a"), fire = Color("fff0b0")},
+	demonic = {n = "Abyssal Lotus Pavilion", pos = Vector2(-115, -655), robe = Color("2a0c1a"), trim = Color("9a1a3a"), fire = Color("c040ff")},
+	beast = {n = "Wildroar Den", pos = Vector2(645, 210), robe = Color("6a4a22"), trim = Color("c07a2a"), fire = Color("ff9a30")},
+}
 const TOWN_R := 30.0     # flattened ground of a settlement
 ## Settlements: four at the passes' mouths, two more scattered by a fixed seed. Filled by settlements().
 static var towns: Array = []
@@ -54,6 +60,7 @@ static func settlements() -> Array:
 		var ok := true
 		for t in towns: if p.distance_to(t.pos) < 260.0: ok = false
 		for k in SECT_HOMES: if p.distance_to(SECT_HOMES[k].pos) < 200.0: ok = false
+		for k in PATH_HALLS: if p.distance_to(PATH_HALLS[k].pos) < 220.0: ok = false
 		if absf(p.y - river_z(p.x)) < 50.0: ok = false
 		if not ok: continue
 		towns.append({id = "town%d" % (4 + placed), n = extra[placed][0], kind = extra[placed][1], pos = p})
@@ -132,6 +139,10 @@ static func _raw(x: float, z: float, n1: FastNoiseLite, n2: FastNoiseLite, n3: F
 			var c: Vector2 = SECT_HOMES[k].pos
 			var e3 := p.distance_to(c) / RIVAL_R
 			if e3 < 1.6: h = lerpf(_site_h(c, n1, n2) + 2.0, h, _ss(0.8, 1.5, e3))
+		for k in PATH_HALLS:
+			var c: Vector2 = PATH_HALLS[k].pos
+			var e4 := p.distance_to(c) / RIVAL_R
+			if e4 < 1.6: h = lerpf(_site_h(c, n1, n2) + 2.0, h, _ss(0.8, 1.5, e4))
 	return h
 
 static func build_paths() -> void:
@@ -156,6 +167,7 @@ static func build_paths() -> void:
 	var stops := []
 	for t in tw: stops.append(t.pos)
 	stops.append(SECT_HOMES.blood.pos); stops.append(SECT_HOMES.fang.pos)
+	for k in PATH_HALLS: stops.append(PATH_HALLS[k].pos)
 	stops.sort_custom(func(a, b): return a.angle() < b.angle())
 	for i in stops.size():
 		var a: Vector2 = stops[i]; var b: Vector2 = stops[(i + 1) % stops.size()]
@@ -283,6 +295,7 @@ static func _splat_row(iz: int, n2: FastNoiseLite) -> void:
 			if p.length() > 560.0:   # beaten earth in the settlements, paving in the rival compounds
 				for t in settlements(): road = maxf(road, 0.8 * (1.0 - _ss(TOWN_R * 0.55, TOWN_R * 0.95, p.distance_to(t.pos))))
 				for k in ["blood", "fang"]: paved = maxf(paved, 1.0 - _ss(RIVAL_R * 0.7, RIVAL_R * 0.82, p.distance_to(SECT_HOMES[k].pos)))
+				for k in PATH_HALLS: paved = maxf(paved, 1.0 - _ss(RIVAL_R * 0.7, RIVAL_R * 0.82, p.distance_to(PATH_HALLS[k].pos)))
 			var col := Color(maxf(road * 0.95, shrine * 0.5 * fn), forest * (1.0 - road), paved, river)
 			row[ix * 4] = col.r8; row[ix * 4 + 1] = col.g8; row[ix * 4 + 2] = col.b8; row[ix * 4 + 3] = col.a8
 	_rows[iz] = row

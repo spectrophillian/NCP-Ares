@@ -415,6 +415,10 @@ const RECIPES := {
 	qisea = {n = "Qi Sea Expansion Pill", g = "海", need = ["heaven", "heaven", "heaven", "yin"], stat = "qi", perm = true, dur = 0.0, d = "max qi, permanently"},
 	tiger = {n = "Tiger Fang Pill", g = "虎", need = ["yang", "yang", "yin", "earth"], stat = "str", perm = true, dur = 0.0, d = "strike damage, permanently"},
 	failed = {n = "Failed Pill", g = "渣", need = [], stat = "qi", dur = 300.0, d = "a little qi gathering"},
+	# blessings of the path halls (not brewed: bought with merit from the hall masters)
+	bless_righteous = {n = "Radiant Virtue Blessing", g = "正", need = [], stat = "bt", dur = 900.0, d = "breakthrough speed"},
+	bless_demonic = {n = "Abyssal Lotus Blessing", g = "魔", need = [], stat = "str", dur = 900.0, d = "strike damage"},
+	bless_beast = {n = "Wildroar Blessing", g = "妖", need = [], stat = "hp", dur = 900.0, d = "max health"},
 }
 var perm := {hp = 1.0, qi = 1.0, str = 1.0}     # permanent multipliers from stat pills
 # harvesting assistants, hired through Herb-mistress Yun's three tasks

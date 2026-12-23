@@ -171,6 +171,7 @@ static func build(world: World) -> void:
 	world.fire_spots.append(world.at(Terrain.settlements()[0].pos.x, Terrain.settlements()[0].pos.y, 0.3))
 	_rival(world, "blood", Color("6a1018"), Color("1a0a0c"))
 	_rival(world, "fang", Color("5a5a3a"), Color("c08a2a"))
+	for k in Terrain.PATH_HALLS: _path_hall(world, k)
 
 static var thatch_mat: Material
 
@@ -203,6 +204,92 @@ static func _house(b: Builder, p: Vector3, yaw: float, hw: float, hd: float, hh:
 			b.box(Vector3(0.22, hh, 0.22), p + B * Vector3(sx * hw, hh * 0.5 + 0.2, sz * hd), wood, yaw, false)
 	b.box(Vector3(1.0, 1.9, 0.08), p + B * Vector3(0, 1.15, hd + 0.02), wood, yaw, false)   # door
 	_gable(b, p + Vector3(0, hh + 0.2, 0), yaw, hw + 0.7, hd + 0.8, 1.4 if tiled else 1.7, Mats.roof() if tiled else thatch_mat)
+
+## A path's own hall: walled like the rival compounds, but its gates are open to those who walk that path.
+## Inside: a hall, a pagoda, a meditation terrace and a proving ring only that path can use, and its disciples.
+static func _path_hall(world: World, k: String) -> void:
+	var ph: Dictionary = Terrain.PATH_HALLS[k]
+	var b := Builder.new(world, "PathHall_" + k)
+	var c: Vector2 = ph.pos
+	var cp := world.at(c.x, c.y)
+	var face := atan2(-c.x, -c.y)
+	var B := Basis(Vector3.UP, face)
+	var R := Terrain.RIVAL_R * 0.72
+	for i in 24:
+		var a0 := i * TAU / 24.0; var a1 := (i + 1) * TAU / 24.0
+		if absf(angle_difference((a0 + a1) * 0.5, PI * 0.5 - face)) < 0.2: continue
+		_wall(b, world.at(c.x + cos(a0) * R, c.y + sin(a0) * R), world.at(c.x + cos(a1) * R, c.y + sin(a1) * R), 3.6)
+	var gp := Vector2(cos(PI * 0.5 - face), sin(PI * 0.5 - face)) * (R + 4.0) + c
+	b.paifang(world.at(gp.x, gp.y), face, 10.0, 7.5)
+	b.hall(cp + B * Vector3(0, 0, -14.0), face, 10.0, 6.5, 6.0, 2)
+	b.pagoda(cp + B * Vector3(19.0, 0, -6.0), 7 if k == "righteous" else 5, 5.0)
+	var fire: Color = ph.fire
+	for s: float in [-1.0, 1.0]:
+		b.beacon(cp + B * Vector3(s * 14.0, 0, 8.0), fire)
+		var gq := gp + Vector2(cos(face), -sin(face)) * s * 7.0
+		b.brazier(world.at(gq.x, gq.y) + B * Vector3(0, 0, 2.5), fire)
+	for z in [-4.0, 6.0]:
+		for s: float in [-1.0, 1.0]: b.lantern_post(cp + B * Vector3(s * 5.5, 0, z))
+	b.commit()
+	for s: float in [-1.0, 1.0]:   # banners in the path's colours
+		var bp := world.at(gp.x, gp.y) + B * Vector3(s * 7.0, 0, 0)
+		var pole := Builder.new(world, "Banner")
+		pole.cyl(0.07, 0.09, 7.0, bp + Vector3(0, 3.5, 0), Mats.dark_wood(), 6, false)
+		pole.box(Vector3(1.3, 3.4, 0.05), bp + Vector3(0.7, 5.0, 0), Mats.cloth(ph.robe, "pbanner_" + k), face, false)
+		pole.box(Vector3(1.32, 0.25, 0.06), bp + Vector3(0.7, 6.6, 0), Mats.cloth(ph.trim, "pbannertrim_" + k), face, false)
+		pole.commit(false)
+	# the path's own grounds: rich, but only for its walkers
+	var pname: String = G.PATHS[k].n
+	world._array(cp + B * Vector3(-14.0, 0.0, -2.0), 5.0, 30.0, fire, "%s Meditation Terrace" % pname.replace(" Path", ""), 1)
+	world.arrays[-1].path = k
+	world._train_ring(cp + B * Vector3(-13.0, 0.0, 14.0), 5.5, fire, "%s Proving Ring" % pname.replace(" Path", ""), 6.0, 1, 1.0, false)
+	world.train_zones[-1].path = k
+
+const PATH_TALK := {
+	righteous = ["The Hall of Radiant Virtue keeps no secrets. Only discipline.", "Every demon we put down is a village that sleeps tonight.",
+		"Patience is a sword too. It simply cuts slower.", "Master Qinghe says the heavens weigh deeds, not words. I try to remember that.",
+		"We light the beacons so the lost can find us, whoever they are."],
+	demonic = ["Power is a debt. We simply choose who pays it.", "The lotus grows from the abyss. So do we.",
+		"Do not stare at the terrace. It stares back.", "Madam Yexue tastes the qi of every visitor. Try not to taste afraid.",
+		"The righteous call us monsters. They also come to us when their sects fail them."],
+	beast = ["Smell that? Rain, iron and wolf. Home.", "We eat what we kill. You should try it. Raw.",
+		"The Den has no walls inside. Only a pecking order.", "Old Hu once wrestled a tiger for its core. He says it was a fair fight. The tiger disagreed.",
+		"Spirit stones taste like nothing. Our cores love them anyway."],
+}
+const PATH_MASTERS := {righteous = "Master Qinghe", demonic = "Madam Yexue", beast = "Old Hu"}
+
+## The masters and disciples of the three path halls.
+static func path_folk(world: World) -> Array:
+	var out := []
+	for k in Terrain.PATH_HALLS:
+		var ph: Dictionary = Terrain.PATH_HALLS[k]
+		var c: Vector2 = ph.pos
+		var face := atan2(-c.x, -c.y)
+		var B := Basis(Vector3.UP, face)
+		var cp := world.at(c.x, c.y)
+		var robe: Color = ph.robe; var trim: Color = ph.trim
+		var mlook := {mh = {righteous = "archivist", demonic = "disciple_f", beast = "bandit"}[k], female = k == "demonic", robe = robe, trim = trim, pants = robe.darkened(0.4),
+			sword = k != "beast", beard = k != "demonic", hair = Color("d8d4cc") if k == "righteous" else Color("17130f"), crown = true, robe_len = 0.9}
+		out.append({id = "%s_master" % k, xf = Transform3D(Basis(Vector3.UP, face + PI), cp + B * Vector3(0, 0.6, -8.5)), look = mlook, name = PATH_MASTERS[k], anim = "Idle_FoldArms"})
+		var rng := RandomNumberGenerator.new(); rng.seed = hash(k)
+		for j in 5:
+			var p := cp + B * Vector3(rng.randf_range(-10.0, 10.0), 0.05, rng.randf_range(-4.0, 12.0))
+			p.y = Terrain.h(p.x, p.z) + 0.05
+			var fem := rng.randf() < 0.5
+			var look := {mh = "disciple_f" if fem else ["disciple_m", "disciple_m2"][j % 2], female = fem, robe = robe, trim = trim, pants = robe.darkened(0.35),
+				sword = k == "righteous", saber = k == "demonic", robe_len = 0.75, mask = k == "demonic" and j % 2 == 0, hat = "band" if k == "beast" else ""}
+			out.append({id = "pathdisc_%s_%d" % [k, j], xf = Transform3D(Basis(Vector3.UP, rng.randf() * TAU), p), look = look,
+				name = "%s Disciple %s" % [G.PATHS[k].n.replace(" Path", ""), SURNAMES[rng.randi() % SURNAMES.size()]], anim = ["Idle", "Idle_FoldArms", "Idle_Talking"][j % 3]})
+	return out
+
+static func path_talk(id: String) -> String:
+	var k := id.get_slice("_", 1)
+	var rng := RandomNumberGenerator.new(); rng.seed = hash(id) + int(G.time / 30.0)
+	var lines: Array = PATH_TALK[k]
+	var s: String = lines[rng.randi() % lines.size()]
+	if G.path == k: return s + "\n\n(They nod to you as one of their own.)"
+	if G.path == "": return s + "\n\nYou walk no path yet. The master inside might change that."
+	return s + "\n\n(They watch your %s qi warily.)" % G.PATHS[G.path].n.to_lower()
 
 static func _rival(world: World, k: String, robe: Color, trim: Color) -> void:
 	var b := Builder.new(world, "Rival_" + k)

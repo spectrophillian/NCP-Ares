@@ -486,6 +486,26 @@ func _ready() -> void:
 	Isles.update(m.world); await wait(0.2)
 	print("isles after returning to own realm: ", Isles.live.keys())
 	p.god = false
+	# batch D3: the path halls
+	var path_keep := G.path
+	for hk in Terrain.PATH_HALLS:
+		var phd: Dictionary = Terrain.PATH_HALLS[hk]
+		var terr: Dictionary = {}
+		for ar in m.world.arrays: if ar.get("path", "") == hk: terr = ar
+		G.path = hk; var own: float = m.world.meditation_mult(terr.pos)
+		G.path = "righteous" if hk != "righteous" else "beast"; var other: float = m.world.meditation_mult(terr.pos)
+		var mst: Node = null
+		for n in m.npcs: if n.id == hk + "_master": mst = n
+		print("%s: terrace ×%s for its path, ×%s for others; master %s" % [phd.n, G.fmt(own), G.fmt(other), mst.title if mst else "MISSING"])
+	G.path = "demonic"
+	var dm: Node = null
+	for n in m.npcs: if n.id == "demonic_master": dm = n
+	var dmp: Vector2 = Terrain.PATH_HALLS.demonic.pos
+	tp(p, dm.global_position.x + (-dmp.normalized().x) * 6.0, dm.global_position.z + (-dmp.normalized().y) * 6.0, atan2(dmp.x, dmp.y))
+	p.global_position.y += 6.0; m.cam.pitch = -0.2
+	await wait(1.2); await shot("path_hall")
+	m.hud.open_npc(dm); await wait(0.3); await shot("path_master"); m.hud.close_dialog()
+	G.path = path_keep
 	# batch F: the Frost Pass (ice foes, snow) and the summit arena
 	var fz: Dictionary = {}
 	for spz2 in m.world.spawn_zones: if spz2.id == "pass": fz = spz2
@@ -580,11 +600,13 @@ func _ready() -> void:
 	Input.action_press("move_l")
 	G.lvl = 17; G.cult = G.need(); p.dress()
 	if not ("x" in only): d.break_through()
+	var trib_hp0: float = p.max_hp()
 	await wait(4.5)
 	await shot("trib_warn")
 	await wait(0.62)
 	await shot("trib_bolt")
 	await wait(6.0)
+	if d.trib: print("regular tribulation, walking steadily for 11 s: %d strikes fallen, %d left, health %d%%" % [d.trib.n, d.trib.left, roundi(p.hp / trib_hp0 * 100.0)])
 	Input.action_release("move_l")
 	# Heaven's Wrath: take to the sky mid-tribulation
 	if d.trib:

@@ -556,7 +556,8 @@ func _step_cultivation(dt: float) -> void:
 	var qz: Dictionary = w.qi_zone_at(global_position)
 	if qz.name != "":
 		var m := w.meditation_mult(global_position)
-		zone_note = qz.name + ("  ·  meditation ×%s (C)" % G.fmt(m) if m > 1.0 else "  ·  needs %s to draw on it" % G.realm_data(qz.req).n)
+		if qz.has("path") and qz.path != G.path: zone_note = qz.name + "  ·  only the %s can draw on it" % G.PATHS[qz.path].n
+		else: zone_note = qz.name + ("  ·  meditation ×%s (C)" % G.fmt(m) if m > 1.0 else "  ·  needs %s to draw on it" % G.realm_data(qz.req).n)
 
 func respawn() -> void:
 	var a: Dictionary = Main.I.world.arrays[0]
