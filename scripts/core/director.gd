@@ -170,8 +170,9 @@ func on_foe_killed(e: Foe) -> void:
 	var worth := maxf(1.0, roundf(G.stone_scale(e.lv) * G.stone_mult()))
 	_drops(e)
 	for i in st: _orb(e.chest(), worth, true)
-	if G.path == "demonic" and randf() < 0.35:
-		G.blood += 1; Fx.say(e.chest(2.4), "+1 blood stone", Color("e0465a"), 18)
+	if G.path == "demonic":
+		var bg := G.gain_blood(0.35)
+		if bg > 0: Fx.say(e.chest(2.4), "+%d blood stone%s" % [bg, "" if bg == 1 else "s"], Color("e0465a"), 18)
 
 func lock_is(e: Foe) -> bool:
 	return player().lock == e
@@ -251,6 +252,12 @@ func melee(p: Player, reach: float, mul: float, knock: float, heavy: bool, cone:
 		var d := p.flat_dist(e)
 		if d < reach + (0.7 if e.size > 1.0 else 0.0) and absf(e.global_position.y - p.global_position.y) < 2.2 and (p.fwd().dot(p.dir_to(e)) > cone or d < 1.0):
 			hurt_foe(e, mul, knock, p.global_position, heavy); n += 1
+	if G.path == "demonic":   # the demonic path cuts down whoever stands in reach: villagers, disciples, the righteous
+		for v in Main.I.npcs:
+			if not is_instance_valid(v) or v.victim_kind() == "" or v.slain_t > 0.0: continue
+			var dv := Vector2(v.global_position.x - p.global_position.x, v.global_position.z - p.global_position.z)
+			if dv.length() < reach + 0.3 and absf(v.global_position.y - p.global_position.y) < 2.2 and (p.fwd().dot(Vector3(dv.x, 0, dv.y).normalized()) > cone or dv.length() < 1.0):
+				v.slay(); G.on_innocent(v.victim_kind()); n += 1
 	return n
 
 func slam(p: Player, radius: float, mul: float, big: bool) -> void:

@@ -212,3 +212,7 @@ F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_us
 - Herb-specific recipes (e.g. Barrier-Breaking: 2 Mountain Ginseng + 2 Stoneroot Tuber); the cauldron lists each pill's herbs in green (enough) or red (missing).
 - Swimming mastery (泳): +1% swim speed per level, raised by swimming (faster while sprinting).
 - Gambling: Gambler Qian at Red Lantern Market. Three-dice Big/Small (1:1, triples lose) or a Triple (30:1), and stone gambling: buy a rough spirit stone and cut it (mostly duds; chips, veins, cores, ancient herbs, a rare Stone Heart ×20 or Immortal's Marrow ×80). Stakes grow with your realm.
+
+## Eepy batch 4: renown by path
+- Demonic: your strikes cut down villagers, sect disciples and Righteous disciples too (infamy +40/80/120 × (realm+1), and blood stones); they come back after ten minutes. Infamy's gift climbs exponentially to its peak at 50K infamy (blood stones ×3, health ×4.5 with the path), then fades slowly (×0.74 of it at 500K, ×0.59 at 5M).
+- Beast: renown from missions and from killing demonic-sect foes (Blood River disciples, blood and demonic cultivators, masters, Ember Wardens; +25 × (realm+1)). Renown speeds movement and herb gathering: +10% per tenfold, up to +80%.

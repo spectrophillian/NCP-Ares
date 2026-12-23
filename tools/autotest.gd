@@ -661,6 +661,30 @@ func _ready() -> void:
 	await shot("boss")
 	await wait(2.0)
 	await shot("boss2")
+	# eepy batch 4: demonic infamy (innocents, a curve that peaks and fades), beast renown
+	var path_was: String = G.path; var rep_was: float = G.rep; var blood_was: int = G.blood
+	G.path = "demonic"
+	for inf in [0.0, 100.0, 1000.0, 10000.0, 100000.0, 1000000.0, 10000000.0, 1e10]:
+		G.rep = -inf; print("  infamy %s: gift %.2f, health ×%.2f, blood ×%.2f" % [G.fmt(inf), G.infamy_k(), G.path_hp(), G.blood_gain_mult()])
+	G.rep = 0.0
+	var vic: Node3D = null
+	for n in m.npcs:
+		if is_instance_valid(n) and n.victim_kind() == "innocent" and n.slain_t <= 0.0: vic = n; break
+	if vic:
+		tp(p, vic.global_position.x, vic.global_position.z + 1.4, 0.0); p.global_position.y = vic.global_position.y + 0.1
+		await wait(0.3)
+		var hits: int = d.melee(p, 3.0, 1.0, 1.0, false, -1.01)
+		print("demonic strike near a villager: %d hit, villager gone %s, infamy %s, blood %d" % [hits, vic.slain_t > 0.0, G.fmt(-G.rep), G.blood - blood_was])
+		vic.slain_t = 0.01; await wait(0.2)
+	G.path = "righteous"; G.rep = 0.0
+	print("righteous path cannot harm villagers: %d hit" % d.melee(p, 30.0, 1.0, 1.0, false, -1.0))
+	G.path = "beast"; G.rep = 0.0
+	var mv0: float = G.move_mult()
+	G.on_kill("riverblade"); G.on_kill("blood")
+	print("beast renown from two demonic-sect kills: %s" % G.fmt(G.rep))
+	G.rep = 10000.0
+	print("beast renown 10K: speed ×%.2f (was ×%.2f), gathering +%d%%" % [G.move_mult(), mv0, roundi(G.beast_k() * 100.0)])
+	G.path = path_was; G.rep = rep_was; G.blood = blood_was
 	# eepy batch 3: herb-specific pills, swimming mastery, gambling
 	var herbs_was: Dictionary = G.herbs.duplicate(); var stones_was: int = G.stones
 	G.herbs = {"ginseng:3": 2, "stoneroot:2": 1, "moonpetal:4": 2}

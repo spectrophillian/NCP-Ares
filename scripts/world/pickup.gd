@@ -98,7 +98,7 @@ func _process(dt: float) -> void:
 
 ## Seconds of gathering this herb takes (beasts are quicker).
 func gather_time() -> float:
-	return float(G.HERBS[herb].time) * (0.5 if G.path == "beast" else 1.0) / G.mast_mult("gather")
+	return float(G.HERBS[herb].time) * (0.5 if G.path == "beast" else 1.0) / G.mast_mult("gather") / (1.0 + G.beast_k())
 
 func open_chest() -> void:
 	if not available(): return

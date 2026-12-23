@@ -688,8 +688,8 @@ func _sheet_body(v: Control) -> void:
 		ps = "%s %s%s\n" % [pd.g, pd.n, (" · " + pd.subs[G.sub].n) if G.sub != "" else ""]
 		match G.path:
 			"righteous": ps += "Unbroken cultivation ×%.2f · renown ×%.2f" % [G.serene_mult(), G.rep_mult()]
-			"demonic": ps += "Health from infamy ×%.2f · blood stones %d%s" % [G.path_hp(), G.blood, ("  ·  surge ×%.1f for %ds" % [G.blood_mult(), int(G.blood_t)]) if G.blood_t > 0.0 else ""]
-			"beast": ps += "Beast core refined %d× · qi ×%s" % [G.core, G.fmt(G.core_mult()) if G.core_mult() >= 10.0 else "%.2f" % G.core_mult()]
+			"demonic": ps += "Infamy's gift %d%% · health ×%.2f · blood stones ×%.2f (%d)%s" % [roundi(G.infamy_k() * 100.0), G.path_hp(), G.blood_gain_mult(), G.blood, ("  ·  surge ×%.1f for %ds" % [G.blood_mult(), int(G.blood_t)]) if G.blood_t > 0.0 else ""]
+			"beast": ps += "Beast core refined %d× · qi ×%s · renown: speed and gathering +%d%%" % [G.core, G.fmt(G.core_mult()) if G.core_mult() >= 10.0 else "%.2f" % G.core_mult(), roundi(G.beast_k() * 100.0)]
 	ps += "\n%s %s" % ["Renown" if G.rep >= 0.0 else "Infamy", G.fmt(absf(G.rep))]
 	var mt := G.method_tier()
 	ps += "   ·   Method: %s (%s)" % [G.METHODS[G.method].n, G.METHOD_TIERS[maxi(mt, 0)]]

@@ -264,7 +264,7 @@ func path_hp() -> float:
 	var k := 1.0
 	match path:
 		"demonic":
-			k = 1.5 * minf(3.0, 1.0 + 0.5 * log(1.0 + maxf(0.0, -rep)) / log(100.0))
+			k = 1.5 * (1.0 + 2.0 * infamy_k())   # up to ×4.5 at the peak of infamy
 			if sub == "ruthless": k *= 1.4
 		"beast": k = 0.7 * (1.15 if sub == "feral" else 0.8 if sub == "primal" else 1.0)
 		"righteous": k = 1.25 if sub == "steadfast" else 0.8 if sub == "radiant" else 1.0
@@ -370,6 +370,9 @@ const DARK := {
 func on_kill(foe: String) -> void:
 	kills += 1
 	if foe == "guard": rep -= 60.0 * (1 + realm())
+	# the beast path earns renown hunting the demonic sects
+	if path == "beast" and foe in ["blood", "riverblade", "demon", "master", "ember"]:
+		rep += 25.0 * (1 + realm())
 	# technique-users count toward tasks as their kin
 	if hq_on and assistants < 3 and HERB_QUESTS[assistants].kind == "fox" and foe == "fox": hq_progress()
 	foe = {blood = "demon", master = "demon", ember = "demon", rogue = "bandit", tiger = "bandit", assassin = "bandit", frost = "fox", frostfox = "fox", icewraith = "fox"}.get(foe, foe)
@@ -403,7 +406,7 @@ func dark_rep(m: Dictionary) -> float:
 	return m.rep * (1.0 + realm())
 func dark_turn_in() -> Dictionary:
 	var m: Dictionary = DARK[dark]
-	blood += dark_blood(m); rep -= dark_rep(m); stones += mission_stones({stones = m.blood})
+	gain_blood(dark_blood(m)); rep -= dark_rep(m); stones += mission_stones({stones = m.blood})
 	dark = ""; dark_n = 0
 	changed.emit(); save()
 	return m
@@ -621,7 +624,36 @@ func weapon_name() -> String:
 ## Land speed: every body realm adds 4% (Undying Body runs ×1.44).
 ## Running speed from the body: +0.6% per body stage (×1.64 at the top of the ladder).
 func move_mult() -> float:
-	return 1.0 + 0.006 * blvl
+	return (1.0 + 0.006 * blvl) * (1.0 + beast_k())
+
+## Demonic infamy's gift (0..1): climbs exponentially with infamy up to its peak at INFAMY_PEAK, then fades
+## slowly (×0.74 at ten times the peak, ×0.59 at a hundred). Raises blood stones gained (up to ×3) and health
+## (up to ×4.5 with the path).
+const INFAMY_PEAK := 50000.0
+func infamy_k() -> float:
+	if path != "demonic" or rep >= 0.0: return 0.0
+	var x := -rep / INFAMY_PEAK
+	if x <= 1.0: return (exp(3.0 * x) - 1.0) / (exp(3.0) - 1.0)
+	return 1.0 / (1.0 + 0.35 * log(x) / log(10.0))
+func blood_gain_mult() -> float:
+	return 1.0 + 2.0 * infamy_k()
+## Blood stones, magnified by infamy (fractions round by chance).
+func gain_blood(n: float) -> int:
+	var x := n * blood_gain_mult()
+	var got := int(x) + (1 if randf() < x - int(x) else 0)
+	blood += got
+	return got
+## Beast renown (0..0.8): +10% movement and gathering speed per tenfold renown.
+func beast_k() -> float:
+	if path != "beast" or rep <= 0.0: return 0.0
+	return minf(0.8, 0.1 * log(1.0 + rep) / log(10.0))
+## Strike down an innocent (demonic path only): villagers, sect disciples and righteous disciples.
+func on_innocent(kind: String) -> void:
+	var w: float = {innocent = 40.0, sect = 80.0, righteous = 120.0}.get(kind, 40.0)
+	rep -= w * (1.0 + realm())
+	var got := gain_blood(1.0 if kind == "innocent" else 2.0)
+	toast.emit("%s falls. Infamy +%s%s" % [{innocent = "An innocent", sect = "A sect disciple", righteous = "A righteous disciple"}.get(kind, "Someone"), fmt(w * (1.0 + realm())), "  ·  +%d blood stone%s" % [got, "" if got == 1 else "s"] if got > 0 else ""], Color("e0465a"))
+	changed.emit()
 var pace := 1.0        # the share of your gained speed you choose to use (- and = keys), 0.2 to 1
 var sense_on := true   # Qi Sense switched on (K)
 var ways := {}         # waystones attuned: id -> true
