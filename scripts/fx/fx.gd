@@ -69,25 +69,51 @@ static func kick(s: float, stop := 0.0) -> void:
 	I.hitstop = maxf(I.hitstop, stop)
 
 # ───────────── particles ─────────────
-static func burst(pos: Vector3, col: Color, n := 16, speed := 6.0, size := 0.12, life := 0.45, grav := 6.0, up := 0.0, dust := false) -> void:
-	if not I: return
-	var p := GPUParticles3D.new()
-	p.one_shot = true; p.amount = n; p.lifetime = life; p.explosiveness = 1.0; p.position = pos
+## Materials are cached by their settings: a burst used to build two materials, a curve and a mesh every
+## call, and the motes trailing every flying blade and qi bolt called it dozens of times a second.
+static var _pm_cache := {}
+static var _dm_cache := {}
+static func _proc_mat(speed: float, grav: float, up: float) -> ParticleProcessMaterial:
+	var key := Vector3(speed, grav, up)
+	if _pm_cache.has(key): return _pm_cache[key]
 	var m := ParticleProcessMaterial.new()
 	m.direction = Vector3.UP; m.spread = 180.0; m.initial_velocity_min = speed * 0.4; m.initial_velocity_max = speed
 	m.gravity = Vector3(0, -grav, 0); m.damping_min = 2.0; m.damping_max = 4.0; m.scale_min = 0.6; m.scale_max = 1.3
 	if up > 0.0: m.direction = Vector3.UP; m.spread = 70.0; m.initial_velocity_min += up
 	var curve := Curve.new(); curve.add_point(Vector2(0, 1)); curve.add_point(Vector2(1, 0)); var ct := CurveTexture.new(); ct.curve = curve; m.scale_curve = ct
-	p.process_material = m
+	if _pm_cache.size() > 256: _pm_cache.clear()
+	_pm_cache[key] = m
+	return m
+static func _draw_mesh(col: Color, size: float, dust: bool) -> QuadMesh:
+	var key := "%s|%.3f|%s" % [col.to_html(), size, dust]
+	if _dm_cache.has(key): return _dm_cache[key]
 	var q := QuadMesh.new(); q.size = Vector2(size, size)
 	var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; sm.albedo_texture = I._soft; sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST; sm.albedo_color = col * 1.4; sm.albedo_color.a = 1.0
 	sm.proximity_fade_enabled = true; sm.proximity_fade_distance = 0.4
 	if dust:
 		sm.blend_mode = BaseMaterial3D.BLEND_MODE_MIX; sm.albedo_color = Color(col.r, col.g, col.b, 0.45); sm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	q.material = sm; p.draw_pass_1 = q
+	q.material = sm
+	if _dm_cache.size() > 512: _dm_cache.clear()
+	_dm_cache[key] = q
+	return q
+
+static func burst(pos: Vector3, col: Color, n := 16, speed := 6.0, size := 0.12, life := 0.45, grav := 6.0, up := 0.0, dust := false) -> void:
+	if not I: return
+	var p := GPUParticles3D.new()
+	p.one_shot = true; p.amount = n; p.lifetime = life; p.explosiveness = 1.0; p.position = pos
+	p.process_material = _proc_mat(speed, grav, up); p.draw_pass_1 = _draw_mesh(col, size, dust)
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.emitting = true
 	I._track(p, life + 0.2, func(_n, _k): pass)
+
+## A steady trail of motes left behind a moving node (add it as a child; it emits in world space).
+static func trail(col: Color, size := 0.15, life := 0.4, rate := 40) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = maxi(4, int(rate * life)); p.lifetime = life; p.local_coords = false
+	p.process_material = _proc_mat(0.4, 0.0, 0.0); p.draw_pass_1 = _draw_mesh(col, size, false)
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
 
 static func motes(pos: Vector3, col: Color, n := 1, size := 0.09, life := 1.0, rise := 1.2) -> void:
 	burst(pos, col, n, 0.4, size, life, -rise)

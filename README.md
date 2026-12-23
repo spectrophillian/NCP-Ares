@@ -249,7 +249,7 @@ F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_us
 - Every regular foe returns 4 s after one dies. Each hunting ground now has its own overworld boss, back 30 s after it falls: Bandit King Zhao, the Nine-Tailed Matriarch, the Shrine Demon Lord, the Blood River Patriarch and the Iron Fang Elder join Iron Tiger Wu, the Renegade Sect Master and the Wardens.
 - Bigger populations everywhere (valley, outer lands, isles), and nothing spawns within 32 m of a qi or training ground.
 - Spirit stones from foes scale with their level (×3.2 a realm).
-- The Crimson Elder is far stronger: he fights at Golden Immortal VI with half again his old health and more damage. Only a cultivator near the peak of both ladders can win.
+- The Crimson Elder is far stronger: he fights at Golden Immortal VI with half again his old health and more damage (since batch 12: Qi Rank 100).
 - Tribulations pick a random shape for each volley (a bolt where you'll be, a ring with one gap, a line across your path, a cross, a scatter) on an uneven rhythm.
 - The Frost Pass is now a broad snowy shelf on the summit's flank (flat, so foes stay put), with stone stairways up from the valley and on to the summit gate; snow covers the whole mountain.
 
@@ -275,3 +275,10 @@ F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_us
 - The Cliff of the Carved Sage: a craggy, broken cliff with an arched niche, and a seated sage made of rounded forms (lotus pedestal, crossed legs, folded hands, long ears, topknot, a halo).
 - Performance: at most one foe is built per frame (zones used to respawn together and stutter); hunting grounds far from you lie dormant and refill as you approach; live foes are counted in one pass; curved roofs are built once per size and reused, and an isle now builds in ~70 ms instead of ~360 ms, one per second, nearest first. On a test flight, frames over 25 ms fell from 120 to 50.
 - Tools: `run=hitch` (frame-time hunt along a route), `run=isle_cost` (what an isle costs to build).
+
+## Eepy batch 12: hotkeys, the tempering, the Elder, the swords
+- Pill hotkeys 1-5: select a pill in the inventory and click a number under it (or press 1-5 there) to put it on that key; click again to take it off. In play, 1-5 take it at once, even mid-fight or mid-meditation. When the exact pill runs out the key takes your strongest of the same kind. The five slots sit beside the arts bar with the pill's sprite and count. New characters (and older saves) start with their pills filled in.
+- A body breakthrough short of its requirement no longer kills: at 1 health the tempering fails, you are knocked down and your fatigue is set to 100.
+- The Crimson Elder now fights at Qi Rank 100 (Dao Ancestor I), deep in the endless ladder: only a cultivator who has climbed that far can win.
+- Homing Swords run lighter: the swords are copied from one prebuilt blade, each trails one particle emitter (instead of a new particle system per blade per frame), targets are found once per volley, and their hits no longer each freeze time (17 hitstops a volley read as stutter). Every effect's particle materials are now cached. Frames over 25 ms during volleys fell from about 340 to 85 on the test.
+- Tool: `run=swords_cost` (frame times while casting volleys).

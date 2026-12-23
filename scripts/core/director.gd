@@ -22,6 +22,7 @@ var orb_mesh: Mesh
 var stone_mesh: Mesh
 var bolt_mesh: Mesh
 var sword_mesh: Node3D
+var _volley := []
 
 func _ready() -> void:
 	var om := SphereMesh.new(); om.radius = 0.1; om.height = 0.2; om.radial_segments = 8; om.rings = 4
@@ -256,16 +257,18 @@ func _drops(e: Foe) -> void:
 		G.add_herb(hid, age); Main.I.hud.toast("Found: %s %s" % [G.AGES[age], G.HERBS[hid].n], G.AFF[G.HERBS[hid].aff].col)
 
 # ───────────── player attacks ─────────────
-func hurt_foe(e: Foe, mul: float, knock: float, from: Vector3, heavy: bool) -> void:
+## `swarm`: one of many quick hits (the flying swords): no hitstop of its own, a lighter shake and burst.
+func hurt_foe(e: Foe, mul: float, knock: float, from: Vector3, heavy: bool, swarm := false) -> void:
 	if not e.alive(): return
 	var crit := randf() < 0.12
 	var amount := maxf(1.0, roundf(G.power() * mul * randf_range(0.9, 1.1) * (1.8 if crit else 1.0) * (1.35 if e.stun > 0.3 else 1.0)))
 	e.hurt(amount, from, knock, heavy, crit)
 	G.add_body(G.bneed() * 0.0025 * mul)
 	Fx.say(e.chest(2.0 * e.size), G.fmt(amount), Color("ffd35a") if crit else Color.WHITE, 36.0 if crit else (30.0 if heavy else 26.0))
-	Fx.burst(e.chest(), Color("ffd35a") if crit else Color("fff1d0"), 22 if heavy else 12, 9.0 if heavy else 6.0, 0.11, 0.3, 6.0)
-	Sfx.play("hit_heavy" if heavy else "hit", -2.0)
-	Fx.kick(0.28 if heavy else 0.1, 0.085 if heavy else 0.045)
+	Fx.burst(e.chest(), Color("ffd35a") if crit else Color("fff1d0"), 6 if swarm else (22 if heavy else 12), 9.0 if heavy else 6.0, 0.11, 0.3, 6.0)
+	Sfx.play("hit_heavy" if heavy else "hit", -8.0 if swarm else -2.0)
+	if swarm: Fx.kick(0.06)
+	else: Fx.kick(0.28 if heavy else 0.1, 0.085 if heavy else 0.045)
 	var p := player(); p.qi = minf(p.max_qi(), p.qi + 2.0)
 
 ## Returns how many foes were hit (masteries grow with hits).
@@ -320,14 +323,19 @@ func fire_bolt(e: Foe, ang: float, spd := 14.0) -> void:
 	var vy := clampf((p.global_position.y + 1.1 - start.y) / dd, -0.7, 0.7)
 	shots.append({node = m, pos = start, vel = Vector3(sin(ang), vy, cos(ang)) * spd, mine = false, dmg = e.dmg, r = 0.75, life = 2.4, hit = [], foe = e, hand = false, mul = 0.0, elem = elem})
 
+## One glowing sword is built once; each volley copies it (the copies share its meshes and materials) and gives
+## every blade one trail emitter, instead of building swords and a fresh particle system per blade per frame.
 func flying_swords(p: Player, n: int) -> void:
-	if sword_mesh == null: sword_mesh = Rig.jian()
-	for i in n:
-		var s := Rig.jian(); s.scale = Vector3.ONE * 1.5; add_child(s)
-		var blade := s.get_node("Blade") as MeshInstance3D
+	if sword_mesh == null:
+		sword_mesh = Rig.jian()
+		var blade := sword_mesh.get_node("Blade") as MeshInstance3D
 		var m := (blade.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
 		m.emission_enabled = true; m.emission = Color("7fe0ff"); m.emission_energy_multiplier = 2.5; blade.material_override = m
-		blades.append({node = s, i = i, n = n, t = 0.0, v = Vector3.ZERO, tgt = null, hit = false, yaw = p.yaw})
+		for mi in sword_mesh.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in n:
+		var s := sword_mesh.duplicate() as Node3D; s.scale = Vector3.ONE * 1.5; add_child(s)
+		var trail := Fx.trail(Color("9fe9ff"), 0.18, 0.3); trail.emitting = false; s.add_child(trail)
+		blades.append({node = s, i = i, n = n, t = 0.0, v = Vector3.ZERO, tgt = null, hit = false, yaw = p.yaw, trail = trail})
 
 func _step_shots(dt: float) -> void:
 	var p := player()
@@ -378,8 +386,10 @@ func _step_blades(dt: float) -> void:
 		else:
 			if b.v == Vector3.ZERO:
 				b.v = p.fwd() * 30.0 + Vector3(0, 0.5, 0)
-				var c := foes.filter(func(e): return is_instance_valid(e) and e.alive() and p.flat_dist(e) < 32.0)
-				c.sort_custom(func(x, y): return p.flat_dist(x) < p.flat_dist(y))
+				if b.i == 0:   # the nearest foes are found once per volley, not once per blade
+					_volley = foes.filter(func(e): return is_instance_valid(e) and e.alive() and p.flat_dist(e) < 32.0)
+					_volley.sort_custom(func(x, y): return p.flat_dist(x) < p.flat_dist(y))
+				var c := _volley.filter(func(e): return is_instance_valid(e) and e.alive())
 				b.tgt = p.lock if p.lock else (c[b.i % mini(3, c.size())] if c.size() else null)
 				Sfx.play("swing", -8.0, 1.4)
 			if b.tgt and (not is_instance_valid(b.tgt) or not b.tgt.alive()): b.tgt = nearest_foe(node.global_position, 26.0)
@@ -388,11 +398,11 @@ func _step_blades(dt: float) -> void:
 				b.v = (b.v as Vector3).lerp(want, 1.0 - exp(-11.0 * dt))
 			node.global_position += b.v * dt
 			if (b.v as Vector3).length() > 0.1: node.look_at(node.global_position + b.v, Vector3.UP); node.rotate_object_local(Vector3.RIGHT, -PI * 0.5)
-			Fx.motes(node.global_position, Color("9fe9ff"), 1, 0.18, 0.3, 0.0)
+			(b.trail as GPUParticles3D).emitting = true
 			if not b.hit:
 				for e in foes:
 					if is_instance_valid(e) and e.alive() and node.global_position.distance_to(e.chest(e.size)) < 1.1 * e.size:
-						b.hit = true; hurt_foe(e, 1.4 * (1.0 + 0.2 * G.manuals.swords), 3.0, p.global_position, false); b.t = maxf(b.t, 2.2); break
+						b.hit = true; hurt_foe(e, 1.4 * (1.0 + 0.2 * G.manuals.swords), 3.0, p.global_position, false, true); b.t = maxf(b.t, 2.2); break
 		if b.t > 2.45:
 			node.queue_free(); blades.remove_at(i); continue
 		i += 1

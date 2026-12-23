@@ -77,7 +77,7 @@ static func _ex(x: int, base: float, tail: float) -> float:
 	return pow(base, mini(x, K_TAIL - 1)) * pow(tail, maxi(0, x - K_TAIL + 1))
 const NUMERALS := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"]
 const BOSS_LVL := 27        # Golden Core I: the Crimson Elder comes down to meet you
-const BOSS_FIGHT_LVL := 104 # ...but he fights at Golden Immortal VI: only a cultivator near the peak of both ladders can win
+const BOSS_FIGHT_LVL := 99 * 9 # ...but he fights at Qi Rank 100, deep in the endless ladder: only a cultivator who has climbed that far can win
 
 # Body realms: a separate ladder (health and damage), raised by training, fighting and taking blows.
 const BODY := [
@@ -619,6 +619,26 @@ func best_pill(rid: String) -> String:
 	for k: String in elixirs:
 		if k.get_slice(":", 0) == rid and (best == "" or pill_q(k) > pill_q(best)): best = k
 	return best
+## The pill a hotkey (0-4) would take: the one assigned, or once those run out the strongest of the same kind.
+func hot_pill(i: int) -> String:
+	var k: String = hotbar[i]
+	if k == "": return ""
+	if int(elixirs.get(k, 0)) > 0: return k
+	return best_pill(k.get_slice(":", 0))
+## Put a pill on hotkey `i` (0-4), or take it off if it is already there. It leaves any other key it was on.
+func set_hot(i: int, key: String) -> void:
+	var was: String = hotbar[i]
+	for j in 5: if hotbar[j] == key: hotbar[j] = ""
+	if was != key: hotbar[i] = key
+	changed.emit()
+## Fill empty hotkeys with the pills you carry, the everyday kinds first (new characters and older saves).
+func auto_hotbar() -> void:
+	for rid in ["heal", "spirit", "calm", "essence", "focus"]:
+		var k := best_pill(rid)
+		if k == "" or hotbar.has(k): continue
+		var free := hotbar.find("")
+		if free < 0: return
+		hotbar[free] = k
 func pill_count(rid: String) -> int:
 	var n := 0
 	for k: String in elixirs: if k.get_slice(":", 0) == rid: n += int(elixirs[k])
@@ -697,6 +717,7 @@ var elixirs := {}      # "breach:3" -> count  (recipe:grade)
 var buffs := []        # [{k, stat, mult, t}]
 var techs := {}        # id -> true
 var seen := {}         # one-time tutorials already shown (id -> true)
+var hotbar := ["", "", "", "", ""]   # pill keys on the 1-5 keys (assigned in the inventory)
 var harvest_xp := 0
 var alch_xp := 0
 var chest_t := {}      # chest id -> G.time when it refills
@@ -1052,7 +1073,7 @@ func to_dict() -> Dictionary:
 		kills = kills, time = time, won = won, sat = sat, stones = stones, merit = merit,
 		manuals = manuals, mission = mission, mission_n = mission_n, missions_done = missions_done, female = female, met_elder = met_elder,
 		gear = gear, herbs = herbs, elixirs = elixirs, buffs = buffs, techs = techs, harvest_xp = harvest_xp, alch_xp = alch_xp, chest_t = chest_t, seen = seen,
-		weapon = weapon, weapons = weapons, sheathed = sheathed, mast = mast, perm = perm, perm_n = perm_n, pace = pace, sense_on = sense_on, ways = ways, assistants = assistants, hq_on = hq_on, hq_n = hq_n}
+		weapon = weapon, weapons = weapons, sheathed = sheathed, mast = mast, perm = perm, perm_n = perm_n, pace = pace, sense_on = sense_on, ways = ways, assistants = assistants, hq_on = hq_on, hq_n = hq_n, hotbar = hotbar}
 
 func save() -> void:
 	if slot == "": return
@@ -1079,6 +1100,8 @@ func load_game() -> bool:
 			for kk in d[k]: dst[kk] = int(d[k][kk])
 		elif k in ["lvl", "blvl", "kills", "stones", "merit", "mission_n", "core", "blood", "dark_n", "harvest_xp", "alch_xp"]:
 			set(k, int(d[k]))
+		elif k == "hotbar":
+			for i in mini(5, (d[k] as Array).size()): hotbar[i] = str(d[k][i])
 		elif k in ["missions_done", "techs", "chest_t", "seen", "weapons", "ways"]:
 			set(k, d[k])
 		elif k == "mast":
@@ -1115,6 +1138,7 @@ func load_game() -> bool:
 	for bi in range(buffs.size() - 1, -1, -1):
 		if buffs[bi].k != "meal" and not RECIPES.has(buffs[bi].k): buffs.remove_at(bi)
 	if not METHODS.has(method): method = "still"
+	if not d.has("hotbar"): auto_hotbar()
 	if not d.has("mast"): mast.alchemy = alch_xp * 6.0   # alchemy xp from before masteries
 	if not d.has("mast") or not d.mast.has("gather"): mast.gather = harvest_xp * 10.0   # harvesting from before it was a mastery
 	if not WEAPONS.has(weapon) or weapon == "fist" or not weapons.has(weapon): weapon = "jian"
@@ -1131,6 +1155,7 @@ func reset() -> void:
 	gear = {sword = -1, robe = -1, pendant = -1, ring = -1, weights = -1}; herbs = {}; elixirs = {}; buffs = []; techs = {}
 	harvest_xp = 0; alch_xp = 0; chest_t = {}; refine_t = 0.0; seen = {}
 	elixirs = {pill_key("heal", 0, SHOP_Q): 1, pill_key("spirit", 0, SHOP_Q): 1, pill_key("calm", 0, SHOP_Q): 1}   # a starting kit
+	hotbar = ["", "", "", "", ""]; auto_hotbar()
 	weapon = "jian"; weapons = {jian = true}; sheathed = false
 	mast = {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0, gather = 0.0, swim = 0.0}
 	perm = {hp = 1.0, qi = 1.0, str = 1.0}; perm_n = {hp = 0, qi = 0, str = 0}

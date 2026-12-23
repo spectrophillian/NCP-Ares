@@ -254,6 +254,32 @@ func _show_detail() -> void:
 	if it.get("use_n", "") != "":
 		var b: Button = hud._btn(detail, "▸ %s  (click, Enter or A)" % it.use_n, func(): _use(sel))
 		b.focus_mode = Control.FOCUS_NONE
+	if sel.begins_with("pill:"): _hot_row(sel.substr(5))
+
+## Hotkeys for the selected pill: click a number (or press 1-5 here) to put it on that key, again to take it off.
+func _hot_row(pk: String) -> void:
+	detail.add_child(hud._label("Hotkey  (press 1-5 in play to take it)", hud.sans, 16, hud.DIM))
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); detail.add_child(row)
+	for i in 5:
+		var on: bool = G.hotbar[i] == pk
+		var other: String = G.hotbar[i]
+		var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(64, 44)
+		b.text = str(i + 1); b.toggle_mode = true; b.button_pressed = on
+		b.add_theme_font_override("font", hud.sans_b); b.add_theme_font_size_override("font_size", 20)
+		if on: b.add_theme_color_override("font_color", hud.GOLD); b.add_theme_color_override("font_pressed_color", hud.GOLD)
+		b.tooltip_text = "On key %d now: %s" % [i + 1, _hot_name(other)] if other != "" and not on else ""
+		b.pressed.connect(func(): _assign(i, pk))
+		row.add_child(b)
+
+func _hot_name(k: String) -> String:
+	var rid := k.get_slice(":", 0)
+	return G.GRADES[int(k.get_slice(":", 1))] + "-grade " + str(G.RECIPES[rid].n) if G.RECIPES.has(rid) else k
+
+func _assign(i: int, pk: String) -> void:
+	G.set_hot(i, pk)
+	Sfx.play("click", -8.0, 1.2)
+	hud.toast(("%s on key %d" % [_hot_name(pk), i + 1]) if G.hotbar[i] == pk else "Key %d cleared" % (i + 1), Color("e8dcc0"))
+	_show_detail()
 
 func _use(key: String) -> void:
 	if not items.has(key): return
@@ -264,6 +290,8 @@ func _use(key: String) -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if tut != null: return
 	var dir := 0
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode >= KEY_1 and ev.physical_keycode <= KEY_5 and sel.begins_with("pill:"):
+		_assign(ev.physical_keycode - KEY_1, sel.substr(5)); get_viewport().set_input_as_handled(); return
 	if ev is InputEventKey and ev.pressed and not ev.echo:
 		if ev.keycode == KEY_Q: dir = -1
 		elif ev.keycode == KEY_E: dir = 1
@@ -290,6 +318,7 @@ func _tutorial() -> void:
 		"Middle: everything you carry. Q and E (or the shoulder buttons) switch between Pills, Herbs and Materials. Sort them A–Z with the button beside the tabs.",
 		"Hover an item or move to it with the arrows to see what it does on the right.",
 		"Click it, or press Enter / A, to use it: take a pill (as many as you like, one after another).",
+		"Put a pill on a hotkey with the 1-5 buttons under it (or press 1-5 while it is selected); in play, 1-5 take it.",
 		"Open it any time with I. Tab still shows your cultivation and techniques."]:
 		v.add_child(hud._label("·  " + line, hud.sans, 19, hud.PAPER))
 	var b: Button = hud._btn(v, "Got it", func():

@@ -1567,6 +1567,25 @@ func _paint_arts(c: Control, S: Vector2, m: Main) -> void:
 		if locked: _txt(c, sans, Vector2(r.get_center().x, r.end.y + 18), "Locked", 13, Color(1, 1, 1, 0.4), HORIZONTAL_ALIGNMENT_CENTER)
 		else: _txt(c, sans, Vector2(r.get_center().x, r.end.y + 19), {q = "Palm", e = "Mountain", r = "Swords", c = "Meditate", t = "Train", b = "Break"}[a.k], 14, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
 		x += size + gap
+	_paint_hotbar(c, x + 4.0, y + 8.0)
+
+## The five pill hotkeys beside the arts: the pill's sprite, how many you carry, its key.
+func _paint_hotbar(c: Control, x: float, y: float) -> void:
+	var size := 56.0; var gap := 12.0
+	for i in 5:
+		var r := Rect2(x + i * (size + gap), y, size, size)
+		c.draw_style_box(slot_sb, r)
+		var k := G.hot_pill(i)
+		if k != "":
+			var rid := k.get_slice(":", 0); var rec: Dictionary = G.RECIPES[rid]
+			var tex := Icons.pill(rec.get("col", Color("c8a8ff")), int(k.get_slice(":", 1)), rid == "failed", G.RECIPES.keys().find(rid))
+			c.draw_texture_rect(tex, r.grow(-6), false)
+			var n := 0
+			for ek: String in G.elixirs: if ek == k: n = int(G.elixirs[ek])
+			_txt(c, sans_b, Vector2(r.end.x - 4, r.end.y - 4), G.fmt(n), 15, PAPER, HORIZONTAL_ALIGNMENT_RIGHT, -1, 4)
+		elif G.hotbar[i] != "":
+			_txt(c, sans, Vector2(r.get_center().x, r.get_center().y + 5), "none", 13, Color(1, 1, 1, 0.35), HORIZONTAL_ALIGNMENT_CENTER)
+		_key(c, r.position + Vector2(-6, -10), str(i + 1))
 
 func _paint_techs(c: Control, S: Vector2, m: Main) -> void:
 	var p := m.player

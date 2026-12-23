@@ -312,8 +312,8 @@ func _breach() -> void:
 	breach_body = want_body
 	# the breakthrough is paid for: qi for the qi ladder, health for the body
 	var cost := bt_cost(breach_body)
-	if breach_body and not G.bfull():   # you may always try the body: short of the requirement the tempering kills
-		Main.I.hud.toast("Max health %s of %s: the tempering will tear the body apart." % [G.fmt(G.body_power()), G.fmt(G.body_req(G.blvl))], Color("ff9080"))
+	if breach_body and not G.bfull():   # you may always try the body: short of the requirement it fails at 1 health
+		Main.I.hud.toast("Max health %s of %s: the tempering will fail, leaving you at 1 health and exhausted." % [G.fmt(G.body_power()), G.fmt(G.body_req(G.blvl))], Color("ff9080"))
 	if not breach_body and qi < cost:
 		Fx.say(chest(2.2), "Not enough qi to break through (needs %s)" % G.fmt(cost), Color("9fe9ff"), 20); return
 	breach_from = state if state in ["sit", "train"] else "move"
@@ -450,6 +450,18 @@ func _art(k: String) -> void:
 
 ## Swallow a pill from the inventory (key recipe:grade:quality). Returns "" or why it could not be taken.
 ## Any number may be taken one after another; meditating or training goes on while you swallow it.
+## 1-5: take the pill on that hotkey (any time you are alive, even mid-fight or mid-meditation).
+func hot_pill(i: int) -> void:
+	if state == "dead": return
+	var k := G.hot_pill(i)
+	if k == "":
+		Fx.say(chest(2.2), "No pill on key %d: assign one in the inventory (I)" % (i + 1) if G.hotbar[i] == "" else "None left", Color("f6eddb"), 18)
+		return
+	var nm: String = G.RECIPES[k.get_slice(":", 0)].n
+	var msg := take_pill(k)
+	if msg != "": Main.I.hud.toast(msg, Color("ff9070"))
+	else: Fx.say(chest(2.2), nm, G.RECIPES[k.get_slice(":", 0)].get("col", Color("8ff0d2")), 16)
+
 func take_pill(key: String) -> String:
 	if int(G.elixirs.get(key, 0)) <= 0: return "None left."
 	var rid := key.get_slice(":", 0); var q := G.pill_q(key)
@@ -810,8 +822,12 @@ func _physics_process(dt: float) -> void:
 			var drain := cost / maxf(0.2, G.bt_time(breach_body)) * dt
 			if breach_body:
 				hp -= drain
-				if hp <= 0.0:
-					hp = 0.0; die(); return
+				if hp <= 1.0:   # the body gives out at the last breath: the tempering fails and leaves you spent
+					hp = 1.0; G.fatigue = 100.0; _stand()
+					rig.play("Hit_Knockback", 0.05, 1.0, true); state = "hurt"; t = 0.0
+					Main.I.hud.banner("The tempering fails", "Your body gave out at its last breath. Exhausted: rest before trying again.", 3.2)
+					Sfx.play("hit_heavy", -2.0, 0.6); Fx.burst(chest(), Color("c01830"), 24, 3.0, 0.12, 0.6, 4.0)
+					G.changed.emit(); return
 			else: qi = maxf(0.0, qi - drain)
 			# qi: you rise off the ground in a tightening spiral of qi under a growing pillar of light;
 			# body: you crouch and shake while blood-red sparks burst from the skin

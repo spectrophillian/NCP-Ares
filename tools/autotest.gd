@@ -328,12 +328,30 @@ func _ready() -> void:
 	# eepy batch 7: always attempt the body, pills keep you sitting, no training fatigue, foes heal when you leave
 	G.lvl = 19; G.blvl = 10; G.bpts = 0.0; G.fatigue = 0.0; G.buffs = []; p.hp = p.max_hp(); p.state = "move"
 	p.breach_body = true; p.state = "breach"; p.t = 0.0
-	var died := false
+	var died := false; var hp_min12 := 1e30
 	for i in 120:
 		await wait(0.05)
+		hp_min12 = minf(hp_min12, p.hp)
 		if p.state == "dead": died = true; break
-	print("body breakthrough short of the requirement: died %s (want true), body level %d (want 10)" % [died, G.blvl])
-	await wait(0.5); p.respawn(); G.fatigue = 0.0
+		if p.state != "breach": break
+	print("body breakthrough short of the requirement: died %s (want false), hp %.1f (want 1), fatigue %d (want 100), state %s, body level %d (want 10)" % [died, hp_min12, int(G.fatigue), p.state, G.blvl])
+	await wait(0.5); if p.state == "dead": p.respawn()
+	G.fatigue = 0.0; p.hp = p.max_hp(); p.state = "move"
+	# eepy batch 12: pill hotkeys 1-5
+	G.elixirs.clear(); G.hotbar = ["", "", "", "", ""]
+	G.add_pill("heal", 0, G.SHOP_Q, 2); G.add_pill("heal", 2, 120, 1); G.add_pill("calm", 0, G.SHOP_Q, 1)
+	var hk12 := G.best_pill("heal")
+	G.set_hot(0, hk12); G.set_hot(2, G.best_pill("calm")); G.set_hot(4, hk12)
+	print("hotbar after assigning: %s (heal leaves key 1 for key 5)" % [G.hotbar])
+	G.set_hot(0, G.pill_key("heal", 0, G.SHOP_Q)); p.hp = p.max_hp() * 0.3
+	for i12 in 4: p.hot_pill(0); await wait(0.05)
+	print("key 1 four times: heal pills left %d (want 0, the plain ones then the strong one), hp %.0f%% (rising)" % [G.pill_count("heal"), 100.0 * p.hp / p.max_hp()])
+	G.add_pill("heal", 0, G.SHOP_Q, 3); p.hp = p.max_hp() * 0.5; G.set_hot(1, G.best_pill("heal"))
+	G.seen["inventory"] = true; m.hud.toggle_inv(); await wait(0.3)
+	var inv12: Inventory = m.hud.ui.get_child(m.hud.ui.get_child_count() - 1)
+	inv12._set_cat("pills"); inv12._select("pill:" + G.best_pill("calm")); await wait(0.2)
+	await shot("inventory_hotkeys"); m.hud.close_dialog(); await wait(0.3)
+	await shot("hotbar")
 	p.state = "sit"; G.elixirs.clear(); G.add_pill("spirit", 0, G.SHOP_Q, 3)
 	p.take_pill(G.best_pill("spirit")); await wait(0.05); var st_a: String = p.state
 	p.take_pill(G.best_pill("spirit")); await wait(0.05)
