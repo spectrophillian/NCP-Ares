@@ -23,6 +23,11 @@ const TYPES := {
 		tech = [["nova", 0.0, 7.0, 0.55], ["fan", 7.0, 22.0, 0.4], ["slam", 4.0, 14.0, 0.35]], drops = {gear = 1.0, tier = 1}},
 	frost = {n = "Frost Warden", hp = 900.0, dmg = 19.0, spd = 4.6, mv = "swing", xp = 300.0, reach = 3.3, stones = 80, elite = true, element = "ice",
 		tech = [["nova", 0.0, 7.0, 0.55], ["fan", 7.0, 22.0, 0.4], ["slam", 4.0, 14.0, 0.35]], drops = {gear = 1.0, tier = 2}},
+	# rival sects of the outer lands
+	riverblade = {n = "Blood River Disciple", hp = 46.0, dmg = 15.0, spd = 5.0, mv = "chop", xp = 18.0, reach = 2.4, stones = 5, drain = true,
+		tech = [["blink", 5.0, 14.0, 0.3]], drops = {gear = 0.05}},
+	fang = {n = "Iron Fang Brother", hp = 62.0, dmg = 15.0, spd = 4.8, mv = "chop", xp = 18.0, reach = 2.5, stones = 5,
+		tech = [["slam", 4.0, 11.0, 0.35]], drops = {heavy = 0.06, gear = 0.05}},
 	boss = {n = "The Crimson Elder", hp = 420.0, dmg = 11.0, spd = 5.4, mv = "swing", xp = 60.0, reach = 3.4, stones = 60},
 }
 const MOVES := {chop = [0.55, 0.3, 0.8], lunge = [0.5, 0.42, 1.0], bolt = [0.7, 0.25, 1.3], swing = [0.42, 0.28, 0.4], fan = [0.7, 0.3, 0.7], slam = [0.95, 0.3, 1.0],
@@ -89,6 +94,11 @@ func setup(kind: String, level: int, at: Vector3, zone_id := "") -> void:
 			make_rig({mh = "boss", robe = Color("b0401a") if fire else Color("c8dcec"), trim = Color("2a0a04") if fire else Color("1a3a5a"), pants = Color("2a1410") if fire else Color("2a3a4a"),
 				hair = Color("1a1410") if fire else Color("eef4ff"), saber = true, blade_scale = 1.5, scale = 1.45, long_hair = true, mask = true})
 			rig.set_param("aura_col", Color("ff6a1a") if fire else Color("8fd8ff")); rig.set_param("aura", 0.7)
+		"riverblade":
+			make_rig({mh = "disciple_m2", robe = Color("6a1018"), trim = Color("1a0608"), pants = Color("2a0c10"), saber = true, robe_len = 0.8, hair = Color("120c0c")})
+			rig.set_param("aura_col", Color("c01830")); rig.set_param("aura", 0.2)
+		"fang":
+			make_rig({mh = "bandit", robe = Color("5a5a3a"), trim = Color("c08a2a"), pants = Color("2a2a1e"), hat = "band", sword = true, robe_len = 0.5, sleeves = false, skin = Color("a8744c"), scale = 1.08})
 		"guard":
 			make_rig({mh = "disciple_m", robe = Color("38506e"), trim = Color("16202c"), pants = Color("2a3038"), hat = "douli", saber = true, robe_len = 0.6, skin = Color("c99a72")})
 		"bandit":

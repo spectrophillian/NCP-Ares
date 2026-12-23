@@ -15,6 +15,7 @@ const COMBO_FIST := [
 ]
 const ATK_SPEED := 1.25
 const SWIM_SPEED := 6.2
+const ATK_MOVE := 3.2
 const SWIM_SPRINT := 9.0
 
 var state := "sit"
@@ -29,7 +30,7 @@ var did := false
 var rush := 0.0
 var buf := ""
 var buf_t := 0.0
-var cd := {q = 0.0, e = 0.0, r = 0.0, dash = 0.0, heavy = 0.0, burst = 0.0, refine = 0.0, pressure = 0.0}
+var cd := {q = 0.0, e = 0.0, r = 0.0, dash = 0.0, lunge = 0.0, heavy = 0.0, burst = 0.0, refine = 0.0, pressure = 0.0}
 var jumps := 0
 var ride := false
 var ride_y := 0.0      # altitude the sword holds while no climb/sink key is held
@@ -61,6 +62,13 @@ var vis_pos := Vector3.ZERO   # where the body is drawn: smoothed between physic
 var _prev_pos := Vector3.ZERO
 var _board_base := Vector3.ZERO
 var was_swimming := false
+var air_dashed := false     # one air dash per jump
+var cloud := false          # flying on a cloud (no sword) instead of the blade
+var cloud_fx: Node3D
+var _dash_press := -9.0     # time of the last Shift press (Shadow Step: press again mid-roll)
+var _lunge_hit := {}
+var _lunge_k := 1.0
+var lunge_target: Node3D = null
 
 func _ready() -> void:
 	add_to_group("player")
@@ -72,6 +80,21 @@ func _ready() -> void:
 	var steel := (board.get_node("Blade") as MeshInstance3D).material_override.duplicate() as StandardMaterial3D
 	steel.emission_enabled = true; steel.emission = Color("7fe0ff"); steel.emission_energy_multiplier = 1.4
 	(board.get_node("Blade") as MeshInstance3D).material_override = steel
+	cloud_fx = _make_cloud(); cloud_fx.visible = false; add_child(cloud_fx)
+
+## A soft heap of cloud under the feet for Cloud Soaring.
+func _make_cloud() -> Node3D:
+	var root := Node3D.new()
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.95, 0.97, 1.0, 0.82); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.emission_enabled = true; m.emission = Color("cfe8ff"); m.emission_energy_multiplier = 0.6; m.roughness = 1.0
+	var rng := RandomNumberGenerator.new(); rng.seed = 9
+	for i in 9:
+		var s := SphereMesh.new(); var r := rng.randf_range(0.32, 0.6); s.radius = r; s.height = r * 1.3; s.radial_segments = 8; s.rings = 4
+		var mi := MeshInstance3D.new(); mi.mesh = s; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var a := i * TAU / 9.0
+		mi.position = Vector3(cos(a) * rng.randf_range(0.2, 0.75), -0.12 + rng.randf_range(-0.08, 0.05), sin(a) * rng.randf_range(0.2, 0.9))
+		root.add_child(mi)
+	return root
 
 func dress() -> void:
 	if rig: rig.queue_free(); remove_child(rig)
@@ -128,6 +151,18 @@ func _act() -> void:
 		return
 	if a == "dash":
 		if swimming: buf = ""; return     # no rolling in the water
+		var now := Time.get_ticks_msec() * 0.001
+		var again := now - _dash_press < 0.4
+		_dash_press = now
+		# Shadow Step: Shift again mid-roll (Golden Core)
+		if state == "dash" and again and G.realm() >= 3 and qi >= 6.0:
+			_shadow_step(); buf = ""; return
+		# Gale Lunge: Shift during a strike (Foundation)
+		if state == "atk" and G.realm() >= 2 and cd.lunge <= 0.0:
+			_lunge(); buf = ""; return
+		# Air Dash: Shift in mid-air, once per jump (Qi Condensation)
+		if air and not ride and G.realm() >= 1 and not air_dashed and state in ["move", "atk"] and global_position.y - ground_y() > 0.8:
+			_air_dash(); buf = ""; return
 		if (free_to_act() or state in ["atk", "cast", "hurt"]) and cd.dash <= 0.0:
 			_start_dash(); buf = ""
 		return
@@ -161,7 +196,10 @@ func _jump() -> void:
 		rig.play("NinjaJump_Start", 0.05, 1.6, true)
 	elif G.realm() > 1 and qi > 5.0 and state == "move":
 		ride = true; ride_y = global_position.y + 1.0
-		Sfx.play("cast", -6.0, 1.3); Fx.ring(global_position, Color("7fe0ff"), 2.2, 0.3)
+		# blade sheathed and a Nascent Soul: soar on a cloud instead of the sword
+		cloud = G.sheathed and G.realm() >= 4
+		if G.sheathed and not cloud: Fx.say(chest(2.2), "Cloud Soaring needs Nascent Soul: the blade carries you", Color("f6eddb"), 16)
+		Sfx.play("cast", -6.0, 1.3); Fx.ring(global_position, Color("e8f4ff") if cloud else Color("7fe0ff"), 2.2, 0.3)
 
 ## Y: sheathe the blade on the back (and fight bare-handed) or draw it again.
 func toggle_sheathe() -> void:
@@ -270,6 +308,53 @@ func _start_dash() -> void:
 	rig.play("Roll", 0.05, 1.7, true)
 	Sfx.play("dash", -4.0)
 	Fx.burst(global_position + Vector3(0, 0.3, 0), Color("cfc4a8"), 12, 2.5, 0.5, 0.5, 0.0, 0.0, true)
+
+## Air Dash: a burst sideways or forward through the air; you hang for a moment.
+func _air_dash() -> void:
+	air_dashed = true
+	state = "airdash"; t = 0.0; inv = 0.2
+	dash_dir = wish.normalized() if wish.length() > 0.1 else fwd()
+	yaw = atan2(dash_dir.x, dash_dir.z)
+	rig.play("NinjaJump_Start", 0.05, 2.0, true)
+	Sfx.play("dash", -4.0, 1.3)
+	Fx.ring(global_position, Color("d6fff0"), 1.4, 0.25)
+
+## Gale Lunge: break off a strike into a long blade-first dash that cuts everything on its way.
+func _lunge() -> void:
+	state = "lunge"; t = 0.0; inv = 0.3; cd.lunge = 2.2 - 0.2 * G.manuals.step
+	_lunge_hit.clear()
+	var e: Node3D = lock if lock and is_instance_valid(lock) and flat_dist(lock) < 12.0 else Main.I.director.nearest_foe(global_position, 9.0, fwd(), 0.2)
+	dash_dir = dir_to(e) if e else (wish.normalized() if wish.length() > 0.1 else fwd())
+	dash_dir.y = 0.0; dash_dir = dash_dir.normalized()
+	# reach the target: stop just past it (the base profile covers ~6.5 m)
+	_lunge_k = clampf((flat_dist(e) + 1.2) / 6.5, 0.5, 1.5) if e else 1.0
+	lunge_target = e
+	yaw = atan2(dash_dir.x, dash_dir.z)
+	rig.play("Sword_Dash_RM" if not G.sheathed else "Punch_Cross", 0.04, 1.6, true)
+	Sfx.play("swing", -2.0, 0.8); Sfx.play("dash", -4.0, 0.9)
+
+## Shadow Step: vanish mid-roll and reappear a few metres on, leaving an afterimage.
+func _shadow_step() -> void:
+	qi -= 6.0
+	var from := global_position
+	var dir := dash_dir if dash_dir.length() > 0.1 else fwd()
+	var dist: float = 7.0 + 0.5 * G.manuals.step
+	var q := PhysicsRayQueryParameters3D.create(chest(1.0), chest(1.0) + dir * dist, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit: dist = maxf(0.0, from.distance_to(Vector3(hit.position.x, from.y, hit.position.z)) - 0.8)
+	var to: Vector3 = from + dir * dist
+	to.y = maxf(to.y, ground_y_at(to) + 0.05)
+	global_position = to; _prev_pos = to
+	inv = maxf(inv, 0.35); cd.dash = 0.3
+	var col: Color = G.realm_data().aura
+	Fx.burst(from + Vector3(0, 1.0, 0), Color(0.1, 0.1, 0.12), 26, 3.0, 0.3, 0.5, -1.0, 0.0, true)
+	Fx.burst(to + Vector3(0, 1.0, 0), col, 20, 4.0, 0.14, 0.35, 0.0)
+	Fx.ring(to, col, 2.0, 0.3)
+	Sfx.play("cast", -6.0, 1.6)
+	state = "move"; t = 0.0
+
+func ground_y_at(p: Vector3) -> float:
+	return Terrain.h(p.x, p.z)
 
 func _art(k: String) -> void:
 	var i := ["q", "e", "r"].find(k)
@@ -462,14 +547,14 @@ func _physics_process(dt: float) -> void:
 	_step_cultivation(dt)
 	match state:
 		"move":
-			var sp := (24.0 if ride_fast else 13.0) if ride else ((SWIM_SPRINT if sprint else SWIM_SPEED) if swimming else (2.6 if block else (11.0 if sprint else 7.0)))
+			var sp := (24.0 if ride_fast else 13.0) * (0.85 if cloud else 1.0) if ride else ((SWIM_SPRINT if sprint else SWIM_SPEED) if swimming else (2.2 if block else (11.0 if sprint else 7.0) * G.move_mult()))
 			sp *= (0.5 if slow_t > 0.0 else 1.0) * (1.25 if G.refine_t > 0.0 else 1.0)
 			want = wish * sp
 			var near: Node3D = lock if lock else (Main.I.director.nearest_foe(global_position, 9.0) if block else null)
 			if block and near: face(dir_to(near), 18.0, dt)
 			elif wish.length() > 0.1: face(wish, 12.0, dt)
 			if ride:
-				qi -= 5.0 * dt; grip = 4.0
+				qi -= (3.0 if cloud else 5.0) * dt; grip = 4.0
 				rig.play("Spell_Simple_Idle", 0.3)
 			elif swimming:
 				grip = 4.5
@@ -479,7 +564,14 @@ func _physics_process(dt: float) -> void:
 				if rig.cur != "NinjaJump_Start" or rig.done(): rig.play("Jump", 0.2)
 			elif block:
 				grip = 20.0
-				if rig.cur != "Sword_Block": rig.play("Sword_Block", 0.08, 2.0, true)
+				if wish.length() > 0.15 and block_t > 0.12:
+					# footwork while guarding: forward steps, or the same steps reversed when backing off
+					var fw := wish.normalized().dot(fwd())
+					rig.play("Guard_Walk", 0.15, -0.85 if fw < -0.3 else 0.85)
+				elif rig.cur != "Sword_Block":
+					var from_walk := rig.cur == "Guard_Walk"
+					rig.play("Sword_Block", 0.15 if from_walk else 0.08, 2.0, true)
+					if from_walk: rig.anim.seek(rig.length(), true)   # straight back to the held guard
 				elif rig.pos() > 0.32: rig.anim.speed_scale = 0.0
 			elif wish.length() > 0.1:
 				rig.play("Sprint" if sprint else "Jog_Fwd", 0.18, clampf(want.length() / (9.0 if sprint else 5.6), 0.6, 1.5))
@@ -494,6 +586,7 @@ func _physics_process(dt: float) -> void:
 			var wp: Dictionary = G.WEAPONS[G.cur_weapon()]
 			grip = 40.0
 			if at < c.hit: want = fwd() * rush
+			want += wish * ATK_MOVE * G.move_mult()   # you can keep moving (slowly) while striking
 			if not did and at >= c.hit:
 				did = true
 				var col: Color = G.realm_data().aura
@@ -511,6 +604,24 @@ func _physics_process(dt: float) -> void:
 			if randf() < 0.6: Fx.motes(chest(0.9), G.realm_data().aura, 1, 0.2, 0.35, 0.0)
 			if t > 0.42:
 				state = "move"; velocity.x *= 0.45; velocity.z *= 0.45
+		"airdash":
+			want = dash_dir * 21.0; grip = 60.0
+			velocity.y = maxf(velocity.y, 0.0) * 0.5
+			if randf() < 0.7: Fx.motes(chest(0.9), Color("d6fff0"), 1, 0.16, 0.3, 0.0)
+			if t > 0.26: state = "move"; velocity.x *= 0.6; velocity.z *= 0.6
+		"lunge":
+			want = dash_dir * lerpf(26.0, 10.0, clampf(t / 0.34, 0.0, 1.0)) * _lunge_k; grip = 60.0
+			var col: Color = G.realm_data().aura
+			if randf() < 0.8: Fx.motes(chest(1.0), col, 1, 0.18, 0.3, 0.0)
+			for e in Main.I.director.foes:
+				if not is_instance_valid(e) or not e.alive() or _lunge_hit.has(e): continue
+				if flat_dist(e) < 2.6 + (0.6 if e.size > 1.0 else 0.0) and absf(e.global_position.y - global_position.y) < 2.4:
+					_lunge_hit[e] = true
+					Main.I.director.hurt_foe(e, 1.6 * G.strike_mult(), 7.0, global_position - dash_dir, true)
+					G.add_mast(G.WEAPONS[G.cur_weapon()].mast, 1.5)
+			if t > 0.36:
+				if _lunge_hit.size() > 0: Fx.slash(chest(1.1), rig.global_basis, col, 2.4, 2.8, 0.0, 0.2, 0.4)
+				state = "move"; velocity.x *= 0.4; velocity.z *= 0.4
 		"cast":
 			if not did and t > 0.15:
 				did = true
@@ -664,12 +775,17 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	air = not is_on_floor()
 	if was_air and not air:
-		jumps = 0
+		jumps = 0; air_dashed = false
 		Fx.burst(global_position + Vector3(0, 0.1, 0), Color("a89878"), 8, 2.0, 0.45, 0.5, 1.0, 0.0, true)
 		Sfx.play("step", -6.0)
 	if global_position.y < -20.0: global_position = Main.I.world.arrays[0].pos + Vector3(0, 1, 0)
-	board.visible = ride
-	if ride:
+	board.visible = ride and not cloud
+	cloud_fx.visible = ride and cloud
+	if ride and cloud:
+		cloud_fx.position = vis_pos - global_position
+		cloud_fx.rotation.y += 0.0
+		if randf() < 0.6: Fx.motes(global_position + Vector3(randf_range(-0.7, 0.7), -0.1, randf_range(-0.7, 0.7)), Color("e8f4ff"), 1, 0.22, 0.6, -0.4)
+	elif ride:
 		# blade forward and flat, its middle under the feet (the hilt is the model's origin)
 		board.rotation = Vector3(PI * 0.5, yaw, 0)
 		_board_base = Vector3(0, 0.05, 0) - Basis(Vector3.UP, yaw) * Vector3(0, 0, 1.75)

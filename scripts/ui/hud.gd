@@ -383,7 +383,7 @@ func show_pause() -> void:
 	_btn(v, "OPTIONS", func(): show_settings(show_pause))
 	_btn(v, "REPORT A BUG    F8", open_bug_report)
 	_btn(v, "SAVE", func(): G.save(); toast("Saved %s." % G.char_name, JADE); Main.I.pause(false))
-	_btn(v, "SAVE AND RETURN TO TITLE", func(): G.save(); get_tree().paused = false; get_tree().reload_current_scene())
+	_btn(v, "SAVE AND RETURN TO TITLE", func(): G.save(); get_tree().paused = false; get_tree().reload_current_scene.call_deferred())
 	_btn(v, "SAVE AND LEAVE THE MOUNTAIN", func(): G.save(); get_tree().quit())
 	_focus_first(v)
 
@@ -622,13 +622,48 @@ func _sheet_mast(v: Control) -> void:
 		v.add_child(_label("      %s  %s    %s" % [bar, "max" if l >= G.MAST_MAX else "%s / %s" % [G.fmt(x - lo), G.fmt(hi - lo)], md.how], sans, 16, JADE if l > 0 else DIM))
 
 func _sheet_techs(v: Control) -> void:
-	v.add_child(_label("Techniques  ·  manuals are carried by certain foes and hidden in chests", serif, 26, GOLD))
-	for k in G.TECHS:
+	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(0, minf(720.0, logical.y - 300.0)); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	var box := VBoxContainer.new(); box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; box.add_theme_constant_override("separation", 4); sc.add_child(box)
+	var head := func(t: String, sub: String):
+		var l := _label("%s   ·   %s" % [t, sub], serif, 26, GOLD); box.add_child(l)
+	var row := func(g: String, name: String, status: String, desc: String, have: bool):
+		box.add_child(_label("%s %s  ·  %s\n      %s" % [g, name, status, desc], sans, 18, PAPER if have else DIM))
+	head.call("Arts", "spend qi · Q E R")
+	for i in 3:
+		var a: Dictionary = G.ARTS[i]
+		var ok: bool = G.realm() >= a.r
+		var ml := int(G.manuals.get(["palm", "mountain", "swords"][i], 0))
+		row.call(a.g, a.n, ("key %s  ·  %d qi  ·  scripture %d/3" % [a.k.to_upper(), int(a.qi), ml]) if ok else "opens at %s" % G.REALMS[a.r].n,
+			[G.MANUALS.palm.desc, G.MANUALS.mountain.desc, G.MANUALS.swords.desc][i], ok)
+	head.call("Combat techniques", "manuals carried by certain foes · Z X V G")
+	for k in G.TECH_KEYS:
 		var tc: Dictionary = G.TECHS[k]
 		var have := G.techs.has(k)
 		var st := "not learnt  ·  carried by %s" % tc.from
-		if have: st = ("ready" + ("  ·  key %s" % tc.key if tc.key != "" else "  ·  passive")) if G.tech_ready(k) else "learnt  ·  needs %s" % tc.req
-		v.add_child(_label("%s %s  ·  %s\n      %s" % [tc.g, tc.n, st, tc.d], sans, 18, PAPER if have else DIM))
+		if have: st = ("ready  ·  key %s" % tc.key) if G.tech_ready(k) else "learnt  ·  needs %s" % tc.req
+		row.call(tc.g, tc.n, st, tc.d, have)
+	head.call("Passive techniques", "always working once learnt")
+	var sn: Dictionary = G.TECHS.sense
+	row.call(sn.g, sn.n, "learnt" if G.techs.has("sense") else "not learnt  ·  carried by %s" % sn.from, sn.d, G.techs.has("sense"))
+	var bm: Dictionary = G.MANUALS.body
+	row.call(bm.g, bm.n, "level %d/3" % int(G.manuals.body), bm.desc, int(G.manuals.body) > 0)
+	head.call("Movement", "unlocked by your qi realm")
+	for mv in [["滚", "Roll", 0, "Shift", "A quick dodging roll; you slip through blows."],
+			["跃", "Double Jump", 1, "Space in the air", "A second leap from thin air."],
+			["冲", "Air Dash", 1, "Shift in the air", "Burst through the air once per jump; you hang for a breath."],
+			["剑", "Sword Flight", 2, "Space three times", "Ride your flying sword: Space rises, Ctrl sinks, double-tap W for speed."],
+			["风", "Gale Lunge", 2, "Shift while striking", "Break off a strike into a long dash that cuts every foe on its way."],
+			["影", "Shadow Step", 3, "Shift again mid-roll", "Vanish and reappear several metres on (6 qi)."],
+			["云", "Cloud Soaring", 4, "Space three times, blade sheathed (Y)", "Fly without a sword on a summoned cloud: a little slower, gentler on your qi."]]:
+		var ok: bool = G.realm() >= mv[2]
+		row.call(mv[0], mv[1], (mv[3]) if ok else "opens at %s" % G.REALMS[mv[2]].n, mv[4], ok)
+	var st2: Dictionary = G.MANUALS.step
+	row.call(st2.g, st2.n, "level %d/3" % int(G.manuals.step), st2.desc + " Shadow Step reaches further.", int(G.manuals.step) > 0)
+	box.add_child(_label("Your Body realm adds 4%% running speed per realm (now ×%.2f)." % G.move_mult(), sans, 16, DIM))
+	head.call("Cultivation method", "bought with merit from Archivist Shen")
+	var md: Dictionary = G.METHODS[G.method]
+	box.add_child(_label("%s %s  ·  tier %d\n      %s" % [md.g, md.n, int(G.methods.get(G.method, 0)) + 1, md.desc], sans, 18, PAPER))
 
 func _sheet_body(v: Control) -> void:
 	var r: Dictionary = G.realm_data()
@@ -837,8 +872,33 @@ func _npc_page(id: String, who: String, note := "") -> void:
 			_btn(v, "Share a cup    %d stones" % price, func():
 				G.stones -= price; var p := Main.I.player; p.hp = p.max_hp(); p.qi = p.max_qi(); G.fatigue = maxf(0.0, G.fatigue - 40.0); G.changed.emit(); Sfx.play("coin", -6.0)
 				_page_simple(who, "Warmth spreads through your meridians. Health and qi restored, and your weariness eases."), G.stones >= price)
+		"merchant":
+			_market_page(id, who, note); return
 		_:
-			v = _page(who, "...")
+			if id.begins_with("folk_"): v = _page(who, Outlands.folk_talk(id))
+			else: v = _page(who, "...")
+	_btn(v, "Farewell", close_dialog)
+	_focus_first(v)
+
+## Peddler Gao at Red Lantern Market: everyday pills a little cheaper than the sect's, and low-tier gear a little dearer than the smith's.
+func _market_page(id: String, who: String, note := "") -> void:
+	var v := _page(who, (note + "\n\n" if note != "" else "") + "Pills, blades, robes! Cheaper than any sect, and nobody asks which sect you come from. You carry %s stones." % G.fmt(G.stones))
+	for k in ["heal", "qi", "calm", "essence"]:
+		var p: Dictionary = G.PILLS[k]
+		var price := maxi(1, int(roundf(G.pill_price(k) * (0.8 if k != "essence" else 1.25))))
+		_btn(v, "%s %s    %s stones    (own %d)" % [p.g, p.n, G.fmt(price), int(G.pills[k])], func():
+			G.stones -= price; G.pills[k] = int(G.pills[k]) + 1; G.changed.emit(); Sfx.play("coin", -4.0)
+			_market_page(id, who, "One %s. No refunds." % p.n), G.stones >= price)
+	for slot in ["sword", "robe"]:
+		for tier in [1, 2]:
+			if int(G.gear[slot]) >= tier: continue
+			var cost := int([0, 360, 3200][tier] * G.stone_scale())
+			_btn(v, "%s %s    %s stones    %s ×%s%s" % [G.GEAR[slot].g, G.gear_name(slot, tier), G.fmt(cost), G.GEAR[slot].stat, str(G.GEAR_MULT[tier]),
+				"" if G.gear_req(slot, tier) else "   (needs %s)" % G.REALMS[G.GEAR_REQ[tier]].n], func():
+				G.stones -= cost; G.give_gear(slot, tier); G.save(); Sfx.play("coin", -4.0); Sfx.play("clank", -6.0)
+				_market_page(id, who, "Fell off a caravan. Fits you well, though."), G.stones >= cost and G.gear_req(slot, tier))
+			break
+	_btn(v, "Ask about the sects", func(): _page_simple(who, Outlands.folk_talk("folk_1_0")))
 	_btn(v, "Farewell", close_dialog)
 	_focus_first(v)
 
@@ -1457,7 +1517,7 @@ func _paint_hints(c: Control, S: Vector2, m: Main) -> void:
 		if G.fatigue >= 100.0: s += "  ·  exhausted: half gains"
 		_txt(c, serif, Vector2(cx, y), s, 21, Color("ff9070") if z.harm > 0.0 else Color("ffc090"), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
 	elif p.ride:
-		_txt(c, serif, Vector2(cx, y), "Riding the sword   Space rise · Ctrl sink · double-tap W for speed · sink to the ground to step off", 20, Color("9fe9ff"), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
+		_txt(c, serif, Vector2(cx, y), ("Soaring on a cloud" if p.cloud else "Riding the sword") + "   Space rise · Ctrl sink · double-tap W for speed · sink to the ground to step off", 20, Color("9fe9ff"), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
 	elif p.zone_note != "":
 		_txt(c, sans, Vector2(cx, y + 10), p.zone_note, 17, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
 

@@ -19,9 +19,9 @@ Profiling: `godot --path . -- profile` prints frame times at several spots and w
 |---|---|---|
 | Move / look | WASD / mouse | sticks |
 | Strike (3-hit combo; in the air: dive) | LMB | X |
-| Guard (tap just before a hit to parry and reflect bolts) | RMB | LB / LT |
-| Dodge (tap) / sprint (hold) | Shift | B |
-| Jump / double jump (Qi Condensation) / third press mounts the flying sword (Foundation) | Space | A |
+| Guard (tap just before a hit to parry and reflect bolts; you can step slowly while guarding) | RMB | LB / LT |
+| Dodge (tap) / sprint (hold). In the air: Air Dash (QC). While striking: Gale Lunge (Foundation). Again mid-roll: Shadow Step (Golden Core) | Shift | B |
+| Jump / double jump (Qi Condensation) / third press mounts the flying sword (Foundation), or a cloud if the blade is sheathed (Nascent Soul) | Space | A |
 | On the sword: hold to rise / hold to sink (it holds altitude when you let go; sink to the ground to step off). Double-tap forward for full speed; Shift still rolls and you stay on the blade | Space / Ctrl | A / RB |
 | Qi Palm · Mountain Fall · Flying Swords | Q · E · R | D-pad ← ↑ → / RT for Q |
 | Meditate · Train body · Break through (channelled; move to abandon) | C · T · B | Back · L3 · D-pad ↓ |
@@ -48,7 +48,9 @@ A long, grindy climb (systems loosely inspired by Roblox cultivation games, all 
 - **Cultivation methods** (Archivist Shen, merit): Cloud-Drinking (more qi, slower barriers), Barrier-Piercing (the reverse), Still Water (even), each in 5 tiers gated by realm.
 
 - **Gear** (inventory, I): sword (strike), robe (health), pendant (qi), ring (breakthrough speed), weights (training). Six tiers (Bronze/Iron … Star-Jade/Starfall) at ×1.2–×8 (weights ×1.25–×18), dormant below their realm. A better find replaces the worse, duplicates are melted for stones. Forge-master Bo in the training yard sells weights and the first two tiers of sword and robe; the rest comes from chests, elites and the wardens.
-- **Chests:** 13 around the valley (Weathered, Bronze-Bound, Treasure), richer in harsher places (the summit, the ridge, the pass, the cloud terrace). They refill after 5, 12 or 30 minutes of play.
+- **The outer lands:** the map is 1792 m across. Four passes lead through the valley wall to a ring of six settlements (villagers talk about whichever sects weigh on them, by distance to each sect's home), Red Lantern Market (Peddler Gao: pills and low-tier gear), and two rival sects, the Blood River Sect (west) and the Iron Fang Hall (east), with their own disciples. Foes and villagers more than 170 m away sleep.
+- **Movement:** Body realm adds 4% run speed per realm. Air Dash, Gale Lunge, Shadow Step and Cloud Soaring open with the Qi realms; you can step while guarding and steer while striking.
+- **Chests:** 28 (13 in the valley, 15 out beyond the passes) (Weathered, Bronze-Bound, Treasure), richer in harsher places (the summit, the ridge, the pass, the cloud terrace). They refill after 5, 12 or 30 minutes of play.
 - **Herbs:** eight herbs in four natures (Earth, Heaven, Yin, Yang) glow in patches. F gathers (takes a few seconds; Beast path twice as fast). Age (1-year … 100,000-year) rolls from the place and your harvest mastery. The Beast path can eat herbs raw for a qi boost.
 - **Alchemy** (Alchemist Lu's cauldron): four herbs of the right natures make an elixir. Five recipes boost breakthrough speed, qi, training, strike and health, or clear fatigue. Grade (Low … Peak, ×1.3–×4.5) comes from herb age and alchemy mastery, and a careless hand makes a Failed Pill. You can have 1 + body realm ÷ 3 elixirs active at once.
 - **Techniques:** manuals dropped by particular foes or found in chests. Qi Sense (Rogue Disciples; shows foe ranks and health, and puts zones on the compass), Iron Mountain Fist (Valley Guards), Dantian Burst (Iron Tiger Wu), Blood-Boiling Art (Shadow Assassins), Qi Pressure (the Renegade Sect Master). Each has a requirement before you can use it.

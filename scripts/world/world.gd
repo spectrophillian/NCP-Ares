@@ -11,6 +11,7 @@ var train_zones := []   # body zones: [{pos, r, mult, req, tire, name}], req = B
 var dummies := []       # training dummies in the sect yard
 var pickups := []       # chests and herb patches
 var npc_spots := {}     # id -> Transform3D
+var folk: Array = []      # villagers of the outer lands: {id, xf, look, name, anim}
 var spawn_zones := []   # [{pos, r, kinds, max, lv_add, id}]
 var trib_mats := []
 var macro_tex: NoiseTexture2D
@@ -23,7 +24,9 @@ func build(progress: Callable) -> void:
 	progress.call(0.05, "Raising the mountains")
 	Taiji.prewarm()   # cultivation seal textures, on a worker thread
 	await get_tree().process_frame
+	var tg := Time.get_ticks_msec()
 	Terrain.generate()
+	print("terrain generated in %d ms" % (Time.get_ticks_msec() - tg))
 	Mats.setup_globals()
 	macro_tex = NoiseTexture2D.new(); macro_tex.width = 512; macro_tex.height = 512; macro_tex.seamless = true
 	var mn := FastNoiseLite.new(); mn.frequency = 0.008; mn.fractal_octaves = 4; macro_tex.noise = mn
@@ -42,6 +45,10 @@ func build(progress: Callable) -> void:
 	_camp()
 	_shrine()
 	_summit()
+	var to := Time.get_ticks_msec()
+	Outlands.build(self)
+	folk = Outlands.folk_of(self)
+	print("outlands in %d ms" % (Time.get_ticks_msec() - to))
 	_mist()
 	progress.call(0.6, "Growing the forests")
 	await get_tree().process_frame
@@ -84,7 +91,7 @@ func _far_mountains() -> void:
 		var d := rng.randf_range(650.0, 2600.0)
 		var r := rng.randf_range(160.0, 420.0) * (0.7 + d / 2600.0)
 		var hh := rng.randf_range(260.0, 720.0) * (0.6 + d / 2600.0)
-		d = maxf(d, r * 1.6 + 600.0)
+		d = maxf(d, r * 1.2 + 1050.0)   # beyond the outer wall
 		var g := CylinderMesh.new(); g.top_radius = r * 0.12; g.bottom_radius = r; g.height = hh; g.radial_segments = 40; g.rings = 24
 		var arr := g.get_mesh_arrays(); var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		for k in v.size():
@@ -522,7 +529,7 @@ func _pickups() -> void:
 		["meadow", Vector2(104, 28), "common"], ["ford", Vector2(-40, -24), "common"],
 		["camp", Vector2(-218, 96), "rare"], ["shrine", Vector2(214, 162), "rare"], ["south", Vector2(24, 204), "rare"], ["glade", Vector2(240, -60), "rare"],
 		["ridge", Vector2(-230, 284), "treasure"], ["frost", Vector2(60, 300), "treasure"], ["summit", Vector2(40, 340), "treasure"],
-	]
+	] + Outlands.chests()
 	for c in chests:
 		var pk := Pickup.new(); add_child(pk)
 		var cp := at(c[1].x, c[1].y, -0.05)
@@ -541,7 +548,7 @@ func _pickups() -> void:
 		[Vector2(94, 103), 14.0, ["lingzhi", "flameorchid"], 3, 1],
 		[Vector2(-223, 279), 24.0, ["flameorchid", "bloodlotus", "lingzhi"], 4, 2],
 		[Vector2(54, 295), 22.0, ["moonpetal", "starberry"], 4, 3],
-	]
+	] + Outlands.herbs()
 	var n := 0
 	for pt in patches:
 		for i in pt[3]:
@@ -616,7 +623,7 @@ func _zones() -> void:
 		{id = "post", pos = Vector2(18, 36), r = 10.0, kinds = ["guard"], max = 3, lv = 4, min = 4},
 		{id = "ridge", pos = Vector2(-223, 279), r = 26.0, kinds = ["blood", "bandit", "demon"], max = 3, lv = 3, min = 27, elite = ["ember"], elite_p = 0.35},
 		{id = "pass", pos = Vector2(54, 295), r = 22.0, kinds = ["fox", "demon"], max = 3, lv = 4, min = 45, elite = ["frost"], elite_p = 0.35},
-	]
+	] + Outlands.zones()
 
 func meditation_mult(p: Vector3) -> float:
 	var a := qi_zone_at(p)

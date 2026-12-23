@@ -112,6 +112,10 @@ func _spawn_npcs() -> void:
 		var n := Npc.new(); n.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(n)
 		n.setup(id, world.npc_spots[id], looks[id][0], looks[id][1], looks[id][2], looks[id][3])
 		npcs.append(n)
+	for f in world.folk:
+		var n := Npc.new(); n.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(n)
+		n.setup(f.id, f.xf, f.look, f.name, f.anim, true)
+		npcs.append(n)
 	for i in 4:
 		var k := "disciple%d" % i
 		if not world.npc_spots.has(k): continue
@@ -148,7 +152,8 @@ func switch_to(sl: String, new_game := false) -> void:
 	G.slot = sl; G.pending = "new" if new_game else "load"
 	if not new_game: G.load_game()
 	get_tree().paused = false
-	get_tree().reload_current_scene()
+	# deferred: the click that asked for this is still being delivered to the HUD, which would leave the tree mid-event
+	get_tree().reload_current_scene.call_deferred()
 
 func show_menu(which: String) -> void:
 	mode = "menu"

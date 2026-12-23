@@ -25,6 +25,34 @@ static func build_library() -> void:
 			if n in EXTRACT: _extract(n, a)
 			library.add_animation(n, a)
 		s.free()
+	_compose("Guard_Walk", "Walk", "Sword_Block")
+
+## A new loop: the legs (and hips) of `legs`, the upper body held in the final pose of `upper`.
+## Guarding while moving steps with real footwork instead of gliding in a static pose.
+static func _compose(n: String, legs: String, upper: String) -> void:
+	if not (library.has_animation(legs) and library.has_animation(upper)): return
+	var a: Animation = library.get_animation(legs).duplicate(true)
+	var u: Animation = library.get_animation(upper)
+	var hold := u.length
+	for tr in range(a.get_track_count() - 1, -1, -1):
+		var bone := str(a.track_get_path(tr)).get_slice(":", 1)
+		var up := false
+		for k in ["Spine", "Chest", "Neck", "Head", "Shoulder", "Arm", "Hand", "Thumb", "Index", "Middle", "Ring", "Little"]:
+			if k in bone: up = true; break
+		if not up: continue
+		var ut := u.find_track(a.track_get_path(tr), a.track_get_type(tr))
+		if ut < 0: continue
+		var typ := a.track_get_type(tr)
+		var v: Variant
+		match typ:
+			Animation.TYPE_ROTATION_3D: v = u.rotation_track_interpolate(ut, hold)
+			Animation.TYPE_POSITION_3D: v = u.position_track_interpolate(ut, hold)
+			Animation.TYPE_SCALE_3D: v = u.scale_track_interpolate(ut, hold)
+			_: continue
+		while a.track_get_key_count(tr) > 0: a.track_remove_key(tr, 0)
+		a.track_insert_key(tr, 0.0, v)
+	a.loop_mode = Animation.LOOP_LINEAR
+	library.add_animation(n, a)
 
 static func _extract(n: String, a: Animation) -> void:
 	var tr := a.find_track(NodePath("%GeneralSkeleton:Hips"), Animation.TYPE_POSITION_3D)

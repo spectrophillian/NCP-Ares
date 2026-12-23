@@ -48,7 +48,7 @@ func _ready() -> void:
 	_canvas.draw.connect(_draw_map); _canvas.gui_input.connect(_map_input)
 	root.add_child(_canvas)
 	var side := VBoxContainer.new(); side.add_theme_constant_override("separation", 10); side.size_flags_horizontal = Control.SIZE_EXPAND_FILL; root.add_child(side)
-	side.add_child(hud._label("Map of the Valley", hud.serif, 34, hud.GOLD))
+	side.add_child(hud._label("Map of the Nine Cloud Lands", hud.serif, 34, hud.GOLD))
 	side.add_child(hud._label("Wheel or + / − to zoom  ·  drag or arrows to pan  ·  C to centre  ·  M or Esc to close", hud.sans, 16, hud.DIM))
 	_btns.herbs = hud._btn(side, "", func(): show_herbs = not show_herbs; _relabel())
 	_btns.foes = hud._btn(side, "", func(): show_foes = not show_foes; _relabel())
@@ -155,6 +155,13 @@ func _marks() -> Array:
 	var w: World = Main.I.world
 	var out := []
 	for pl in PLACES: out.append([pl[0], pl[1], pl[2], pl[3], "", 30])
+	for t in Terrain.settlements():
+		var near: String = Terrain.SECT_HOMES[Outlands.sect_weights(t.pos)[0][0]].n
+		out.append(["市" if t.kind == "market" else "村", t.n, t.pos, Color("e8d8a8") if t.kind == "market" else Color("d8c8a8"),
+			("Market  ·  pills and gear from Peddler Gao" if t.kind == "market" else "Settlement") + "  ·  in the shadow of the %s" % near, 26])
+	out.append(["血", "Blood River Sect", Terrain.SECT_HOMES.blood.pos, Color("e05050"), "Rival sect  ·  demonic cultivators  ·  dangerous", 30])
+	out.append(["牙", "Iron Fang Hall", Terrain.SECT_HOMES.fang.pos, Color("e0b050"), "Rival sect  ·  beast-path brothers  ·  dangerous", 30])
+	for i in 4: out.append(["关", "Mountain Pass", Terrain.PASSES[i] * 470.0, Color("c8c0b0"), "A way through the wall to the outer lands", 22])
 	for z in w.arrays:
 		var ok: bool = G.realm() >= z.req
 		out.append(["气", z.name, Vector2(z.pos.x, z.pos.z), hud.JADE if ok else Color(1, 1, 1, 0.4),
@@ -194,6 +201,7 @@ func _hover_at(px: Vector2) -> void:
 	if hv: hv.text = hover
 
 func _draw_map() -> void:
+	_clamp_pan()   # never centre past the world's edge (the player may stand near it)
 	var c := _canvas
 	var S := c.size
 	c.draw_rect(Rect2(Vector2.ZERO, S), Color("1a1c1e"))

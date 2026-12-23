@@ -35,7 +35,8 @@ const PAGES := [
 		"The last stage of every realm calls a Heavenly Tribulation: lightning falls on glowing circles around you. Keep moving and survive every strike to enter the next realm.",
 		"A Thunder Ward pill, bought from Alchemist Lu, makes the next tribulation's lightning weaker.",
 		"Keep meditating on a full bar: each second there is a small chance (0.05%) the breakthrough happens by itself, and after a minute a stage-leap chance starts to build (up to 50%). A leap skips a stage, but never a tribulation.",
-		"A seal turns beneath you while you cultivate: qi seals for meditation, body seals for training. It gains a ring and grows with every realm. Scroll out to see it whole."]],
+		"A seal turns beneath you while you cultivate: qi seals for meditation, body seals for training. It gains a ring and grows with every realm. Scroll out to see it whole.",
+		"Flying from a tribulation (sword, cloud, or hanging high in the air) brings Heaven's Wrath: twice the strikes, twice as fast, twice as wide, three times the bolts."]],
 	["combat", "Combat", [
 		"Left mouse attacks (combos), right mouse guards. Guarding just before a hit parries it and reflects bolts.",
 		"Shift dodges; hold it to sprint. F (or middle mouse) locks on.",
@@ -43,7 +44,15 @@ const PAGES := [
 		"Foes match your Qi level plus their zone's offset. Their label shows their Qi and Body realm: red means above you.",
 		"Elites (Iron Tiger Wu, the Renegade Sect Master, the Wardens) carry a big health bar and drop gear and manuals.",
 		"Y sheathes your blade on your back and you fight bare-handed: quicker blows, shorter reach, and your Body realm adds to them. Y again draws it.",
-		"Swimming: you cannot dodge in the water. Hold Shift to swim faster."]],
+		"Swimming: you cannot dodge in the water. Hold Shift to swim faster.",
+		"Guarding slows you to a careful step: you can move while blocking. You can also steer a little while striking.",
+		"Your Body realm adds 4% running speed per realm."]],
+	["move", "Movement arts", [
+		"Qi Condensation: Shift in the air dashes once per jump (Air Dash).",
+		"Foundation: Shift while striking breaks into a Gale Lunge that cuts every foe in its path.",
+		"Golden Core: Shift again during a roll vanishes you a few metres on (Shadow Step, 6 qi).",
+		"Nascent Soul: with your blade sheathed (Y), jump three times to soar on a cloud. A little slower than the sword, and lighter on your qi.",
+		"Tab → Techniques lists every movement art and when it opens."]],
 	["mast", "Weapons and masteries", [
 		"Two blades: the Jian (balanced, quick) and the Dao (slower, wider cuts that bite deeper), sold by Forge-master Bo. Switch in Tab → Masteries.",
 		"Masteries rise with use, to level 100: Sword, Blade and Bare Hands from landing blows, Qi Gathering from meditating, Body Training from training, Alchemy from brewing.",
@@ -75,6 +84,12 @@ const PAGES := [
 		"From Foundation, press jump three times to step onto your flying sword.",
 		"Hold Space to rise and Ctrl to sink; it holds its height when you let go. Double-tap W for full speed.",
 		"Sink to the ground to step off. The Cloud Sea Terrace floats east of the sect and can only be reached by sword."]],
+	["outer", "The outer lands", [
+		"Four passes cut through the valley's mountain wall (north-west, north-east, south-west, south-east). Roads lead out to the settlements beyond.",
+		"Six settlements sit on a ring road. Their people talk about the sects that trouble them: the nearer a sect's home, the more they speak of it.",
+		"Red Lantern Market (north-east): Peddler Gao sells everyday pills cheaper than the sect, and low-tier swords and robes.",
+		"The Blood River Sect (far west) and the Iron Fang Hall (far east) are rival sects. Their disciples are strong, and their compounds hide treasure chests.",
+		"Bandits hold the passes; beasts and rival disciples roam the wilds between the settlements. New chests lie out there too."]],
 	["missions", "Missions, merit and stones", [
 		"Elder Wen's missions pay spirit stones and sect merit. Harder ones open at higher realms.",
 		"Stones buy pills, weights and gear. Merit buys cultivation methods from Archivist Shen.",

@@ -125,6 +125,9 @@ static func wild(x: float, z: float, max_slope := 0.45) -> bool:
 	if Vector2(x, z).distance_to(Terrain.SUMMIT) < 34.0: return false
 	if absf(x) < 12.0 and z > Terrain.STAIR_TOP.y - 4 and z < Terrain.STAIR_BOT.y + 8: return false
 	if Vector2(x, z).distance_to(Vector2(30, 75)) < 16.0: return false
+	if Vector2(x, z).length() > 540.0:
+		for t in Terrain.settlements(): if Vector2(x, z).distance_to(t.pos) < Terrain.TOWN_R + 4.0: return false
+		for k in ["blood", "fang"]: if Vector2(x, z).distance_to(Terrain.SECT_HOMES[k].pos) < Terrain.RIVAL_R + 4.0: return false
 	if 1.0 - Terrain.normal(x, z).y > max_slope: return false
 	return true
 
@@ -166,6 +169,24 @@ func populate() -> void:
 		bi += 1
 	for p: Vector2 in World.SECT_PINES:
 		tree("pine", Vector3(p.x, Terrain.h(p.x, p.y) + 0.6, p.y), rng.randf_range(0.95, 1.1))
+	# the outer lands: woods thickest away from the roads and the settlements
+	var outer := 0
+	for i in 9000:
+		if outer > 460: break
+		var a := rng.randf() * TAU; var r := rng.randf_range(540.0, 800.0)
+		var x := cos(a) * r; var z := sin(a) * r
+		var dense := n.get_noise_2d(x, z) * 0.5 + 0.5
+		if rng.randf() > dense * 0.8 - 0.1 and rng.randf() > 0.04: continue
+		if not wild(x, z, 0.62): continue
+		var y := Terrain.h(x, z)
+		if y > 150.0: continue
+		var conifer := y > 40.0 or rng.randf() < 0.5
+		if conifer: tree("pine" if rng.randf() < 0.55 else "fir", Vector3(x, y - 0.3, z), rng.randf_range(0.8, 1.25))
+		else:
+			var roll := rng.randf()
+			tree("broad", Vector3(x, y - 0.2, z), rng.randf_range(0.8, 1.2), Color("c4452a") if roll < 0.25 else Color.WHITE, 0.7 if roll < 0.25 else 0.0)
+		outer += 1
+	placed += outer
 	print("trees: %d in %d ms" % [placed, Time.get_ticks_msec() - t0])
 
 	# rocks
@@ -176,6 +197,12 @@ func populate() -> void:
 		var x := rng.randf_range(-440, 440); var z := rng.randf_range(-440, 440)
 		if not wild(x, z, 0.9): continue
 		var big := rng.randf() < 0.3
+		rock(boulders if big else rocks, Vector3(x, Terrain.h(x, z) - 0.25, z), rng.randf_range(0.8, 2.6) if big else rng.randf_range(1.0, 3.0))
+	for i in 220:
+		var a := rng.randf() * TAU; var rr := rng.randf_range(540.0, 800.0)
+		var x := cos(a) * rr; var z := sin(a) * rr
+		if not wild(x, z, 0.9): continue
+		var big := rng.randf() < 0.35
 		rock(boulders if big else rocks, Vector3(x, Terrain.h(x, z) - 0.25, z), rng.randf_range(0.8, 2.6) if big else rng.randf_range(1.0, 3.0))
 	# cliff dressing around the sect plateau rim and the summit
 	for i in 70:
@@ -211,8 +238,24 @@ func populate() -> void:
 		var arr: Array = sets[kind]; var m: Mesh = arr[rng.randi() % arr.size()]
 		var s := rng.randf_range(0.7, 1.4) * (1.6 if kind == "shrub" else 1.0)
 		buckets[m].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(x, Terrain.h(x, z) - 0.05, z)))
+	for i in 14000:   # the outer lands, a little sparser
+		var a := rng.randf() * TAU; var rr := rng.randf_range(540.0, 790.0)
+		var x := cos(a) * rr; var z := sin(a) * rr
+		if not wild(x, z, 0.5): continue
+		var r := rng.randf()
+		var kind: String = "clump" if r < 0.5 else ("flower" if r < 0.75 else ("shrub" if r < 0.9 else "fern"))
+		var arr: Array = sets[kind]; var m: Mesh = arr[rng.randi() % arr.size()]
+		var s := rng.randf_range(0.7, 1.4) * (1.6 if kind == "shrub" else 1.0)
+		buckets[m].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(x, Terrain.h(x, z) - 0.05, z)))
+	# split into 128 m tiles: a MultiMesh's visibility range is measured from the centre of its bounds,
+	# so one valley-wide batch only ever showed near the valley's middle
 	for m in buckets:
-		scatter_mm(m, buckets[m], 130.0, false)
+		var tiles := {}
+		for xf: Transform3D in buckets[m]:
+			var key := Vector2i(floori(xf.origin.x / 128.0), floori(xf.origin.z / 128.0))
+			if not tiles.has(key): tiles[key] = []
+			tiles[key].append(xf)
+		for key in tiles: scatter_mm(m, tiles[key], 150.0, false)
 	print("flora done in %d ms" % (Time.get_ticks_msec() - t0))
 
 	grass = GrassField.new(); grass.macro = macro_tex; add_child(grass)

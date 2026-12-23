@@ -273,6 +273,86 @@ func _ready() -> void:
 	MapView.show_herbs = false; MapView.show_foes = false; MapView.zoom = 1.0
 	m.hud.close_dialog(); await wait(0.2)
 	m.hud.toggle_sheet(); m.hud._show_sheet("mast"); await wait(0.3); await shot("sheet_mast"); m.hud.close_dialog()
+	# friend reports 2: guard footwork, moving strikes, new dashes, cloud soaring, outer lands, market, technique page
+	G.lvl = 4 * G.MINORS + 2; G.blvl = 30; G.sheathed = false; p.dress(); p.qi = p.max_qi(); p.state = "move"
+	tp(p, 60, 30, 0.0); await wait(0.6)
+	Input.action_press("guard"); Input.action_press("move_f"); await wait(1.0)
+	var g0 := p.global_position; await wait(0.5)
+	print("guard walk: anim ", p.rig.cur, " speed ", snappedf(Vector2(p.global_position.x - g0.x, p.global_position.z - g0.z).length() / 0.5, 0.1), " m/s (want ~2)")
+	await shot("guard_walk")
+	Input.action_release("guard"); await wait(0.3)
+	var a0 := p.global_position
+	p.press("atk"); await wait(0.3)
+	print("moving strike: moved ", snappedf(p.global_position.distance_to(a0), 0.1), " m in 0.3 s (state ", p.state, ")")
+	await wait(0.5)
+	print("run speed with body realm %d: x%.2f" % [G.brealm(), G.move_mult()])
+	Input.action_release("move_f"); await wait(0.6)
+	# air dash
+	p.press("jump"); await wait(0.25)
+	var ad0 := p.global_position
+	p.press("dash"); await wait(0.3)
+	print("air dash: state seen, moved ", snappedf(Vector2(p.global_position.x - ad0.x, p.global_position.z - ad0.z).length(), 0.1), " m, air_dashed ", p.air_dashed)
+	await wait(1.2)
+	# gale lunge through foes
+	p.lock = null
+	for e in d.foes: if is_instance_valid(e) and e.zone == "meadow": e.queue_free()   # only the test foe ahead
+	await wait(0.1)
+	var lp := p.global_position + p.fwd() * 5.0; lp.y = Terrain.h(lp.x, lp.z) + 0.3
+	var lf := d.spawn("bandit", lp, 3, "test")
+	await wait(0.3)
+	print("lunge target: %.1f m ahead, height diff %.1f" % [p.flat_dist(lf), lf.global_position.y - p.global_position.y])
+	p.press("atk"); await wait(0.15); p.press("dash"); await wait(0.1)
+	print("gale lunge: state ", p.state, " aimed at the test foe ", p.lunge_target == lf, " (", p.lunge_target.type if p.lunge_target else "none", ")"); await shot("lunge")
+	await wait(0.4)
+	print("lunge hit ", p._lunge_hit.size(), " foe hp ", snappedf(lf.hp, 0.1), "/", snappedf(lf.max_hp, 0.1))
+	if is_instance_valid(lf): lf.queue_free()
+	await wait(1.0)
+	# shadow step: Shift twice
+	var ss0 := p.global_position; p.qi = p.max_qi()
+	p.press("dash"); await wait(0.12); p.press("dash"); await wait(0.15)
+	print("shadow step: moved ", snappedf(Vector2(p.global_position.x - ss0.x, p.global_position.z - ss0.z).length(), 0.1), " m (roll alone ~3)")
+	await wait(0.8)
+	# cloud soaring: sheathed, three jumps
+	p.press("sheathe"); await wait(0.3); p.qi = p.max_qi()
+	for i in 3: p.press("jump"); await wait(0.3)
+	print("cloud soaring: ride ", p.ride, " cloud ", p.cloud, " board shown ", p.board.visible, " cloud shown ", p.cloud_fx.visible)
+	m.cam.pitch = -0.3; await wait(0.6); await shot("cloud")
+	p.ride = false; p.press("sheathe"); await wait(1.5)
+	# outer lands
+	print("outer lands: ", Terrain.settlements().size(), " settlements, folk ", m.world.folk.size(), ", foes ", d.foes.size(), ", npcs ", m.npcs.size())
+	for i in Terrain.settlements().size():
+		var tw: Dictionary = Terrain.settlements()[i]
+		var tc2: Vector2 = tw.pos
+		var back: Vector2 = tc2 - tc2.normalized() * 34.0
+		tp(p, back.x, back.y, atan2(tc2.x - back.x, tc2.y - back.y)); m.cam.pitch = -0.2
+		await wait(1.6)
+		var asleep := 0
+		for e in d.foes: if is_instance_valid(e) and e.process_mode == Node.PROCESS_MODE_DISABLED: asleep += 1
+		await shot("town_%d" % i)
+		print("%s (%s): ground %.1f, foes asleep %d/%d" % [tw.n, tw.kind, Terrain.h(tc2.x, tc2.y), asleep, d.foes.size()])
+		print("   ", Outlands.folk_talk("folk_%d_0" % i).replace("\n\n", " | "))
+	for k in ["blood", "fang"]:
+		var c3: Vector2 = Terrain.SECT_HOMES[k].pos
+		var b3: Vector2 = c3 - c3.normalized() * 60.0
+		d.calm_foes(); tp(p, b3.x, b3.y, atan2(c3.x - b3.x, c3.y - b3.y)); m.cam.pitch = -0.15
+		await wait(1.6); await shot("rival_%s" % k); d.calm_foes()
+	for i in 4:
+		var pp: Vector2 = Terrain.PASSES[i] * 400.0
+		tp(p, pp.x, pp.y, atan2(Terrain.PASSES[i].x, Terrain.PASSES[i].y)); await wait(1.2)
+		if i == 0: await shot("pass")
+		print("pass %d: ground %.1f at r400, %.1f at r470, %.1f at r540" % [i, Terrain.h(pp.x, pp.y), Terrain.h(Terrain.PASSES[i].x * 470, Terrain.PASSES[i].y * 470), Terrain.h(Terrain.PASSES[i].x * 540, Terrain.PASSES[i].y * 540)])
+	var gao: Node = null
+	for n in m.npcs: if n.id == "merchant": gao = n
+	if gao:
+		tp(p, gao.global_position.x + 2.0, gao.global_position.z, -PI * 0.5); await wait(0.6)
+		G.stones = 5000; m.hud.open_npc(gao); await wait(0.4); await shot("market"); m.hud.close_dialog()
+	var folk0: Node = null
+	for n in m.npcs: if n.id == "folk_0_1": folk0 = n
+	if folk0: m.hud.open_npc(folk0); await wait(0.4); await shot("folk_talk"); m.hud.close_dialog()
+	m.hud.toggle_map(); await wait(0.4); await shot("map_outer"); m.hud.close_dialog()
+	m.hud.toggle_sheet(); m.hud._show_sheet("techs"); await wait(0.3); await shot("sheet_techs"); m.hud.close_dialog()
+	tp(p, 60, 30, 0.0); await wait(0.5)
+	G.lvl = 20; G.blvl = 20; p.dress()
 	m.hud.settings.fps = false
 	p.god = false
 	# graphics options: each upscaler / resolution, then back to the player's own settings (never saved)
@@ -310,6 +390,16 @@ func _ready() -> void:
 	await shot("trib_bolt")
 	await wait(6.0)
 	Input.action_release("move_l")
+	# Heaven's Wrath: take to the sky mid-tribulation
+	if d.trib:
+		p.god = true
+		var left0: int = d.trib.left
+		p.qi = p.max_qi(); p.ride = true; p.ride_y = p.global_position.y + 10.0
+		await wait(1.5)
+		print("wrath after flying: %s, strikes left %d -> %d, pending bolts %d" % [d.trib.wrath, left0, d.trib.left, d.strikes.size()])
+		await shot("trib_wrath")
+		p.ride = false; await wait(1.0)
+		p.god = false
 	# boss
 	d.end_trib(false)
 	G.lvl = G.BOSS_LVL; G.blvl = G.BOSS_LVL; G.cult = 0; p.dress(); p.hp = p.max_hp(); p.qi = p.max_qi()

@@ -379,7 +379,7 @@ const MASTERIES := {
 	fist = {n = "Bare Hands", g = "拳", per = 0.015, d = "unarmed damage and speed", how = "Fight with your blade sheathed, or train (T)."},
 	qi = {n = "Qi Gathering", g = "气", per = 0.01, d = "qi gathered in meditation", how = "Meditate (C) and break through."},
 	body = {n = "Body Training", g = "练", per = 0.01, d = "body points from training", how = "Train your body (T)."},
-	alchemy = {n = "Alchemy", g = "丹", per = 0.03, d = "pill potency (higher grades) and success", how = "Concoct pills at the cauldron. From Master (50) on, a pill may come out a grade higher."},
+	alchemy = {n = "Alchemy", g = "丹", per = 0.03, d = "pill potency (higher grades) and success, and +1% herb gathering speed per level", how = "Concoct pills at the cauldron. From Master (50) on, a pill may come out a grade higher."},
 }
 const MAST_RANKS := [[0, "Novice"], [10, "Adept"], [25, "Expert"], [50, "Master"], [75, "Grandmaster"], [100, "Perfected"]]
 const MAST_MAX := 100
@@ -460,6 +460,10 @@ func weapon_name() -> String:
 	if cur_weapon() == "fist": return WEAPONS.fist.n
 	if t < 0: return "Plain " + WEAPONS[weapon].n
 	return gear_name("sword", t).replace("Jian", WEAPONS[weapon].n)
+
+## Land speed: every body realm adds 4% (Undying Body runs ×1.44).
+func move_mult() -> float:
+	return 1.0 + 0.04 * brealm()
 
 func harvest_lvl() -> int:
 	return 1 + int(sqrt(harvest_xp * 2.0))

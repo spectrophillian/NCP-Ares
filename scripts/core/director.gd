@@ -3,6 +3,8 @@ extends Node3D
 ## Runs the fight: spawning, hits, projectiles, flying swords, essence, tribulation and the boss.
 
 var foes: Array[Foe] = []
+var _lod_t := 0.0
+const SLEEP_R := 170.0   # foes and villagers further than this from the player stop thinking and drawing
 var shots := []     # {node, pos, vel, mine, dmg, mul, r, life, hit, foe, hand}
 var blades := []    # {node, i, t, v, tgt, hit, yaw}
 var orbs := []      # {node, pos, vel, xp, t, stone}
@@ -356,15 +358,23 @@ func break_through() -> void:
 	if not G.major_next(): level_up(); return
 	var ward := int(G.pills.ward) > 0
 	if ward: G.pills.ward -= 1
-	trib = {t = 0.0, next = 2.6, left = mini(9 + G.realm() * 2, 25), n = 0, ward = ward}
+	trib = {t = 0.0, next = 2.6, left = mini(9 + G.realm() * 2, 25), n = 0, ward = ward, wrath = false, fly_t = 0.0}
 	for e in foes:
 		if is_instance_valid(e) and e.type != "boss": e.fade = true
 	for s in shots: s.life = 0.0
 	p.hp = p.max_hp()
 	if p.state == "sit": p.state = "move"
-	Main.I.hud.banner("Heavenly Tribulation", "Keep moving. Lightning falls on the marked circles." + (" Your Thunder Ward pill hums." if ward else ""), 3.6)
+	Main.I.hud.banner("Heavenly Tribulation", "Keep moving. Lightning falls on the marked circles. Do not flee into the sky." + (" Your Thunder Ward pill hums." if ward else ""), 3.6)
 	Sfx.play("gong", 0.0, 0.9, 0.0)
 	world().atmo.storm_target = 1.0
+
+## Flight seen during a tribulation: twice the duration from here on, and every later strike is wrathful.
+func _trib_wrath() -> void:
+	trib.wrath = true
+	trib.left = trib.left * 2
+	Main.I.hud.banner("Heaven's Wrath", "Fleeing the tribulation by flight angers the heavens. The lightning doubles.", 3.0)
+	Sfx.play("thunder", 4.0, 0.6); Sfx.play("gong", -2.0, 0.6, 0.0)
+	world().atmo.flash(1.0)
 
 func end_trib(success: bool) -> void:
 	if trib == null: return
@@ -428,7 +438,10 @@ func _step_trib(dt: float) -> void:
 		var s: Dictionary = strikes[i]
 		s.t -= dt
 		if s.t <= 0.0:
-			Fx.bolt(s.at); Sfx.play("thunder", 0.0); Fx.kick(0.45)
+			Fx.bolt(s.at)
+			if s.get("big", false):   # a wrathful bolt: thicker, louder
+				Fx.bolt(s.at + Vector3(0.6, 0, 0.4), Color("e8c8ff")); Fx.bolt(s.at + Vector3(-0.5, 0, -0.5), Color("e8c8ff"))
+			Sfx.play("thunder", 3.0 if s.get("big", false) else 0.0); Fx.kick(0.6 if s.get("big", false) else 0.45)
 			world().atmo.flash(1.0)
 			if Vector2(p.global_position.x - s.at.x, p.global_position.z - s.at.z).length() < s.r:
 				p.hurt(p.max_hp() * 0.24 * (0.6 if trib and trib.ward else 1.0), s.at, true)
@@ -436,16 +449,26 @@ func _step_trib(dt: float) -> void:
 		i += 1
 	if trib == null: return
 	trib.t += dt; trib.next -= dt
+	# Heaven's wrath: fleeing the lightning by flight (sword, cloud, or hanging high in the air) makes it far worse
+	if not trib.wrath:
+		var high: bool = p.global_position.y - _floor_at(p.global_position) > 8.0
+		trib.fly_t = trib.fly_t + dt if (p.ride or high) else 0.0
+		if p.ride or trib.fly_t > 0.5: _trib_wrath()
+	var w: bool = trib.wrath
 	if trib.next < 0.0 and trib.left > 0:
 		trib.left -= 1; trib.n += 1
-		trib.next = maxf(0.62, 1.15 - trib.n * 0.04)
-		var n := 1 + (G.realm() if trib.n > 4 else 0)
+		# wrath: strikes come twice as fast and ramp up twice as quickly
+		trib.next = maxf(0.62, 1.15 - trib.n * 0.08) * 0.5 if w else maxf(0.62, 1.15 - trib.n * 0.04)
+		var n := 1 + (G.realm() if trib.n > (2 if w else 4) else 0)
+		if w: n *= 3                                  # three times the bolts per strike
+		var r := 5.4 if w else 2.7                    # twice the size
+		var warn := 0.475 if w else 0.95              # twice the speed
 		for k in n:
-			var lead := 0.0 if k else 0.5; var o := 5.5 if k else 0.6
+			var lead := 0.0 if k else 0.5; var o := (5.5 * (1.6 if w else 1.0)) if k else 0.6
 			var at := p.global_position + Vector3(p.velocity.x * lead + randf_range(-o, o), 0, p.velocity.z * lead + randf_range(-o, o))
 			at.y = _floor_at(at)
-			Fx.warn(at, 2.7, 0.95, Color("4aa8e8"))
-			strikes.append({at = at, t = 0.95, r = 2.7})
+			Fx.warn(at, r, warn, Color("c04ae8") if w else Color("4aa8e8"))
+			strikes.append({at = at, t = warn, r = r, big = w})
 	if trib.left <= 0 and strikes.is_empty() and trib.next < -0.4:
 		end_trib(true)
 
@@ -468,6 +491,8 @@ func win() -> void:
 func _physics_process(dt: float) -> void:
 	if Main.I == null or Main.I.mode != "play": return
 	foes = foes.filter(func(e): return is_instance_valid(e))
+	_lod_t -= dt
+	if _lod_t <= 0.0: _lod_t = 0.5; _step_lod()
 	_step_spawns(dt)
 	_step_shots(dt)
 	_step_blades(dt)
@@ -475,3 +500,17 @@ func _physics_process(dt: float) -> void:
 	_step_trib(dt)
 	_step_pressure(dt)
 	G.time += dt
+
+
+## Far actors sleep: no AI, animation or drawing until the player comes near again.
+func _step_lod() -> void:
+	var pp := player().global_position
+	for e in foes:
+		var far: bool = e.global_position.distance_to(pp) > SLEEP_R and not e.awake and e.type != "boss"
+		var pm := Node.PROCESS_MODE_DISABLED if far else Node.PROCESS_MODE_INHERIT
+		if e.process_mode != pm: e.process_mode = pm; e.visible = not far
+	for n in Main.I.npcs:
+		if not is_instance_valid(n): continue
+		var far2: bool = n.global_position.distance_to(pp) > SLEEP_R
+		var pm2 := Node.PROCESS_MODE_DISABLED if far2 else Node.PROCESS_MODE_PAUSABLE
+		if n.process_mode != pm2: n.process_mode = pm2; n.visible = not far2
