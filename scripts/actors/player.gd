@@ -53,6 +53,8 @@ var sprint := false
 var dash_dir := Vector3.FORWARD
 var draw_t := 0.0
 var heal_t := 0.0
+var _bt_fx := 0.0       # breakthrough effects timer
+var lift := 0.0         # how far the body floats while breaking through on the qi ladder
 var heal_rate := 0.25   # share of max health per second while heal_t runs
 var wish := Vector3.ZERO
 var lotus: LotusPose
@@ -278,10 +280,8 @@ func _tech(k: String) -> void:
 			Fx.burst(chest(), Color("ff5a4a"), 40, 6.0, 0.14, 0.6, -2.0)
 			Fx.say(chest(2.4), "Blood boils ×%.1f" % G.refine_mult(), Color("ff7a6a"), 26)
 		"pressure":
-			if qi < 10.0 * G.qi_k(): Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
-			qi *= 0.5
+			if not d.pressure_on and qi < max_qi() * 0.1: Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
 			d.start_pressure(self)
-			Sfx.play("thunder", -8.0, 0.6); Fx.ring(global_position, G.realm_data().aura, 6.0 + G.realm(), 0.7)
 	cd[k] = tc.cd
 
 ## F at a herb: crouch and gather for a few seconds. Moving or being hit stops it.
@@ -321,7 +321,7 @@ func _breach() -> void:
 		qi -= cost
 		d.break_through(); return          # a major realm: straight into the tribulation
 	state = "breach"; t = 0.0; velocity = Vector3.ZERO
-	rig.play("Sitting_Idle", 0.3)
+	rig.play("Crouch_Idle" if breach_body else "Spell_Simple_Idle", 0.3)   # its own stance, not the meditation seat
 	Sfx.play("gong", -14.0, 1.6, 0.0)
 
 ## Flight speed grows with your qi pool: +2.4% a qi stage (more with Max Qi pills), up to ×4.
@@ -424,7 +424,7 @@ func ground_y_at(p: Vector3) -> float:
 func _art(k: String) -> void:
 	var i := ["q", "e", "r"].find(k)
 	var a: Dictionary = G.ARTS[i]
-	if G.realm() < a.r: Fx.say(chest(2.2), "Needs " + G.realm_data(a.r).n, Color("f6eddb"), 20); return
+	if G.realm() < a.r: Fx.say(chest(2.2), "Needs " + G.qname(a.r), Color("f6eddb"), 20); return
 	if cd[k] > 0.0: return
 	if qi < a.qi * G.qi_k(): Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
 	if k == "e" and air: return
@@ -559,7 +559,7 @@ func _step_cultivation(dt: float) -> void:
 	var z: Dictionary = w.training_at(global_position)
 	zone_note = ""
 	if z.name != "":
-		zone_note = z.name + ("  ·  too harsh: needs %s" % G.body_data(z.req).n if z.harm > 0.0 else "  ·  body training ×%s (T)" % G.fmt(z.mult))
+		zone_note = z.name + ("  ·  too harsh: needs %s" % G.bname(z.req) if z.harm > 0.0 else "  ·  body training ×%s (T)" % G.fmt(z.mult))
 	if zone_note == "":   # hunting grounds: their foe levels, coloured by how they compare to you
 		for hz in w.spawn_zones:
 			if hz.has("lvr") and Vector2(global_position.x - hz.pos.x, global_position.z - hz.pos.y).length() < hz.r + 10.0:
@@ -569,7 +569,7 @@ func _step_cultivation(dt: float) -> void:
 	if qz.name != "":
 		var m := w.meditation_mult(global_position)
 		if qz.has("path") and qz.path != G.path: zone_note = qz.name + "  ·  only the %s can draw on it" % G.PATHS[qz.path].n
-		else: zone_note = qz.name + ("  ·  meditation ×%s (C)" % G.fmt(m) if m > 1.0 else "  ·  needs %s to draw on it" % G.realm_data(qz.req).n)
+		else: zone_note = qz.name + ("  ·  meditation ×%s (C)" % G.fmt(m) if m > 1.0 else "  ·  needs %s to draw on it" % G.qname(qz.req))
 
 func respawn() -> void:
 	var a: Dictionary = Main.I.world.arrays[0]
@@ -581,11 +581,16 @@ func respawn() -> void:
 # ───────────── frame ─────────────
 ## The body moves at the physics rate (60 Hz); screens draw faster. Draw it between its last two ticks so it
 ## glides instead of stepping, which shows badly at sword speed.
-func _process(_dt: float) -> void:
+func _process(_dt: float) -> void:   # (_dt is used for the breakthrough lift)
 	if _prev_pos.distance_to(global_position) > 6.0: _prev_pos = global_position   # teleports and respawns snap
 	vis_pos = _prev_pos.lerp(global_position, Engine.get_physics_interpolation_fraction())
 	var off := vis_pos - global_position
-	if rig: rig.position = off
+	var want_lift := 0.0; var shake := Vector3.ZERO
+	if state == "breach":
+		if breach_body: shake = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 0.02 * (0.3 + breach_k())
+		else: want_lift = 0.15 + 0.85 * smoothstep(0.0, 1.0, breach_k())
+	lift = move_toward(lift, want_lift, _dt * 1.5)
+	if rig: rig.position = off + Vector3(0, lift, 0) + shake
 	if board: board.position = _board_base + off
 
 var taiji: Taiji
@@ -593,7 +598,7 @@ func _step_taiji(dt: float) -> void:
 	if taiji == null:
 		taiji = Taiji.new(); add_child(taiji)
 	var body := state == "train"
-	var active := state in ["sit", "breach", "train"] and not air
+	var active := state in ["sit", "train"] and not air   # the breakthrough has its own effects
 	if active:
 		if body: taiji.build("body", G.brealm(), G.path)
 		else: taiji.build("qi", G.realm(), G.path)
@@ -630,7 +635,7 @@ func _physics_process(dt: float) -> void:
 	if not ride or not Input.is_action_pressed("move_f"): ride_fast = false
 	if ride and (qi <= 0.5 or not state in ["move", "dash"] or G.realm() < 2): ride = false; jumps = 2
 	if heal_t > 0.0: heal_t -= dt; hp = minf(H, hp + H * heal_rate * dt)
-	lotus.influence = move_toward(lotus.influence, 1.0 if state in ["sit", "breach"] else 0.0, dt * 3.0)
+	lotus.influence = move_toward(lotus.influence, 1.0 if state == "sit" else 0.0, dt * 3.0)
 	_step_cultivation(dt)
 	match state:
 		"move":
@@ -808,9 +813,19 @@ func _physics_process(dt: float) -> void:
 				if hp <= 0.0:
 					hp = 0.0; die(); return
 			else: qi = maxf(0.0, qi - drain)
-			if randf() < dt * (20.0 + 60.0 * k):
-				var a := randf() * TAU; var r := lerpf(3.4, 0.6, k)
-				Fx.motes(global_position + Vector3(sin(a) * r, randf_range(0.2, 2.2), cos(a) * r), Color("ffb070") if breach_body else G.realm_data().aura, 1, 0.14, 0.6, -0.4)
+			# qi: you rise off the ground in a tightening spiral of qi under a growing pillar of light;
+			# body: you crouch and shake while blood-red sparks burst from the skin
+			var bc: Color = Color("ff6a3a") if breach_body else G.realm_data().aura
+			_bt_fx -= dt
+			if _bt_fx <= 0.0:
+				_bt_fx = lerpf(0.05, 0.015, k)
+				var sa := t * (5.0 + 10.0 * k)
+				for arm in 3:
+					var a := sa + arm * TAU / 3.0; var r := lerpf(3.2, 0.5, k)
+					Fx.motes(global_position + Vector3(cos(a) * r, lerpf(0.2, 2.6, fmod(t * 0.7 + arm * 0.33, 1.0)), sin(a) * r), bc, 1, 0.12, 0.5, -0.2 if breach_body else 2.5)
+				if not breach_body and k > 0.25: Fx.motes(global_position + Vector3(randf_range(-0.3, 0.3), 2.0 + randf() * 3.0, randf_range(-0.3, 0.3)), Color(bc, 0.9).lightened(0.4), 1, 0.2, 0.7, 6.0)
+				if breach_body and randf() < 0.3: Fx.burst(chest(), bc, 3, 3.0, 0.08, 0.3, 4.0)
+			if fmod(t, 1.0) < dt: Fx.ring(global_position + Vector3(0, 0.05, 0), bc, lerpf(4.0, 1.5, k), 0.6, 1.0 + 2.0 * k)
 			if wish.length() > 0.3 or guard_held:
 				_stand(); Main.I.hud.banner("Breakthrough abandoned", "", 1.3)
 			elif k >= 1.0:

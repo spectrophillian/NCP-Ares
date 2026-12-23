@@ -43,7 +43,7 @@ static func _state() -> String:
 	s += "- terrain height here %.2f, swimming %s, riding %s\n" % [Terrain.h(p.global_position.x, p.global_position.z), str(p.get("swimming")), str(p.get("ride"))]
 	s += "- camera at %s looking %s\n" % [_v(m.cam.cam.global_position), _v(-m.cam.cam.global_basis.z)]
 	s += "- character \"%s\" (save %s)\n" % [G.char_name, G.slot]
-	s += "- qi lvl %d (%s %s), cult %s/%s, essence %s; body lvl %d (%s), %s/%s; fatigue %d\n" % [G.lvl, G.realm_data().n, G.stage_name(), G.fmt(G.cult), G.fmt(G.need()), G.fmt(G.ess), G.blvl, G.body_name(), G.fmt(G.bpts), G.fmt(G.bneed()), int(G.fatigue)]
+	s += "- qi lvl %d (%s %s), cult %s/%s, essence %s; body lvl %d (%s), %s/%s; fatigue %d\n" % [G.lvl, G.qname(), G.stage_name(), G.fmt(G.cult), G.fmt(G.need()), G.fmt(G.ess), G.blvl, G.body_name(), G.fmt(G.bpts), G.fmt(G.bneed()), int(G.fatigue)]
 	s += "- path `%s`/`%s`, rep %s, core %d, blood %d, method %s tier %d, dark `%s` %d\n" % [G.path, G.sub, G.fmt(G.rep), G.core, G.blood, G.method, G.method_tier(), G.dark, G.dark_n]
 	s += "- stones %s, merit %d, kills %d\n" % [G.fmt(G.stones), G.merit, G.kills]
 	s += "- mission `%s` %d, met elder %s, won %s, play time %ds\n" % [G.mission, G.mission_n, str(G.met_elder), str(G.won), int(G.time)]

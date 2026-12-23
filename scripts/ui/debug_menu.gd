@@ -75,7 +75,7 @@ func _redress() -> void:
 # ───────────── pages ─────────────
 func _character() -> void:
 	_head("Qi ladder")
-	var r := _row("Qi level", "%d  ·  %s %s" % [G.lvl, G.realm_data().n, G.stage_name()])
+	var r := _row("Qi level", "%d  ·  %s %s" % [G.lvl, G.qname(), G.stage_name()])
 	for d in [-9, -1, 1, 9]: _b(r, "%+d" % d, func(): G.lvl = clampi(G.lvl + d, 0, G.LAST); G.cult = 0.0; G.ess = 0.0; _redress())
 	_b(r, "Peak", func(): G.lvl = G.LAST; G.cult = 0.0; _redress())
 	r = _row("Cultivation", "%s / %s  ·  essence %s" % [G.fmt(G.cult), G.fmt(G.need()), G.fmt(G.ess)])

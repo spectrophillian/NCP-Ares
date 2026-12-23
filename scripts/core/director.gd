@@ -192,17 +192,32 @@ func qi_burst(p: Player, radius: float, mul: float) -> void:
 		if is_instance_valid(e) and e.alive() and p.flat_dist(e) < radius + 0.5 * e.size:
 			hurt_foe(e, mul, 16.0, p.global_position, true)
 
-var pressure_t := 0.0
-func start_pressure(_p: Player) -> void:
-	pressure_t = 6.0
+var pressure_t := 0.0     # > 0 while Qi Pressure is on (kept for the HUD); pressure_on is the switch
+var pressure_on := false
+var _pressure_ring := 0.0
+## G switches Qi Pressure on and off.
+func start_pressure(p: Player) -> void:
+	pressure_on = not pressure_on
+	pressure_t = 1.0 if pressure_on else 0.0
+	if pressure_on:
+		Sfx.play("thunder", -8.0, 0.6); Fx.ring(p.global_position, G.realm_data().aura, G.pressure_r(), 0.7)
+		Main.I.hud.toast("Qi Pressure on: %d m. G again to release it." % roundi(G.pressure_r()), Color("cfe6ff"))
+	else: Sfx.play("cast", -12.0, 0.6)
 
 ## Qi Pressure: slows and grinds foes in range; two realms below they wither, six below they die outright.
 func _step_pressure(dt: float) -> void:
-	if pressure_t <= 0.0: return
-	pressure_t -= dt
+	if not pressure_on: pressure_t = 0.0; return
 	var p := player()
-	var r := 6.0 + G.realm()
-	if randf() < dt * 30.0:
+	pressure_t = 1.0
+	p.qi -= p.max_qi() * 0.05 * dt   # a twentieth of your qi a second
+	if p.qi <= 0.0 or p.state == "dead":
+		p.qi = maxf(p.qi, 0.0); pressure_on = false; pressure_t = 0.0
+		Main.I.hud.toast("Your qi gives out: the pressure lifts.", Color("9fe9ff")); return
+	var r := G.pressure_r()
+	_pressure_ring -= dt
+	if _pressure_ring <= 0.0:
+		_pressure_ring = 0.5; Fx.ring(p.global_position + Vector3(0, 0.1, 0), G.realm_data().aura, r, 1.0, 1.2)   # always one on the ground
+	if randf() < dt * (30.0 + r * 3.0):
 		var a := randf() * TAU
 		Fx.motes(p.global_position + Vector3(cos(a) * r * randf(), 0.3, sin(a) * r * randf()), G.realm_data().aura, 1, 0.12, 0.6, -0.5)
 	for e in foes:
@@ -491,7 +506,7 @@ func body_up() -> void:
 	Sfx.play("gong", -2.0, 0.8, 0.0); Sfx.play("hit_heavy", -4.0)
 	Fx.ascend(p.global_position, col, G.brealm(), big)
 	G.add_mast("body", 30.0 if big else 6.0)
-	if big: Main.I.hud.banner(G.body_data().n, "Your body is remade. Health and strength surge.", 4.0)
+	if big: Main.I.hud.banner(G.bname(), "Your body is remade. Health and strength surge.", 4.0)
 	else: Main.I.hud.banner("Body Tempered", G.body_name(), 2.4)
 	G.changed.emit(); G.save()
 

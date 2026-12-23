@@ -372,7 +372,32 @@ func _ready() -> void:
 	for i in 3: d._spawn_in(bz)
 	var qn := d.foes.filter(func(e): return is_instance_valid(e) and e.zone == "forest" and e.type == "foxqueen").size()
 	print("forest boss after spawning: %d Nine-Tailed Matriarch (want 1); bosses respawn after %.0f s, foes after %.0f s" % [qn, d.ELITE_RESPAWN, d.FOE_RESPAWN])
-	print("final boss fights at level %d (%s %s)" % [G.BOSS_FIGHT_LVL, G.realm_data(G.BOSS_FIGHT_LVL / 9).n, G.NUMERALS[G.BOSS_FIGHT_LVL % 9]])
+	print("final boss fights at level %d (%s %s)" % [G.BOSS_FIGHT_LVL, G.qname(G.BOSS_FIGHT_LVL / 9), G.NUMERALS[G.BOSS_FIGHT_LVL % 9]])
+	# eepy batch 10: gain rates per major realm, rank numbers, Qi Pressure switch, breakthrough stance, zone signs
+	var l10 := G.lvl; var c10 := G.cult; var b10 := G.blvl
+	var rates := []
+	for lv10 in [9, 13, 17, 18]: G.lvl = lv10; rates.append(G.qi_rate())
+	print("qi rate at stages 9/13/17 (one realm) then 18: %s / %s / %s -> %s (same within the realm)" % [G.fmt(rates[0]), G.fmt(rates[1]), G.fmt(rates[2]), G.fmt(rates[3])])
+	var brates := []
+	for bl10 in [9, 17, 18]: G.blvl = bl10; brates.append(G.body_rate())
+	print("body rate at 9/17 then 18: %s / %s -> %s" % [G.fmt(brates[0]), G.fmt(brates[1]), G.fmt(brates[2])])
+	G.lvl = l10; G.cult = c10; G.blvl = b10
+	m.hud.settings.rank_nums = true; m.hud.apply_settings()
+	print("rank numbers: %s %s · %s · top %s / %s" % [G.qname(), G.stage_name(), G.body_name(), G.qname(G.NREALMS - 1), G.bname(G.NREALMS - 1)])
+	await wait(0.2); await shot("rank_numbers")
+	m.hud.settings.rank_nums = false; m.hud.apply_settings()
+	G.techs["pressure"] = true; p.qi = p.max_qi(); var pq0 := p.qi
+	p.cd.pressure = 0.0; p.press("pressure"); await wait(1.5)
+	var on10: bool = d.pressure_on; var drained := 1.0 - p.qi / pq0
+	await shot("pressure_on")
+	p.cd.pressure = 0.0; p.press("pressure"); await wait(0.3)
+	print("qi pressure: on %s (want true), %.0f%% qi drained in 1.5 s, then off %s (want false); reach %.0f m now, %.0f m at realm 5" % [on10, drained * 100.0, not d.pressure_on, G.pressure_r(), 6.0 + 2.0 * 5])
+	print("zone signs: %d (qi grounds %d, training grounds %d)" % [m.world.signs.size(), m.world.arrays.size(), m.world.train_zones.size()])
+	var ov := []
+	for za in m.world.arrays:
+		for zt in m.world.train_zones:
+			if Vector2(za.pos.x - zt.pos.x, za.pos.z - zt.pos.z).length() < za.r + zt.r: ov.append("%s / %s" % [za.name, zt.name])
+	print("qi grounds overlapping training grounds: %s (want none)" % [ov])
 	G.pace = 0.2
 	for i in 6: Input.parse_input_event(_key_ev("pace_down"))
 	await wait(0.1); print("pace after six steps down from 20%%: %d%%" % roundi(G.pace * 100.0)); G.pace = 1.0
@@ -455,7 +480,10 @@ func _ready() -> void:
 	G.cult = G.need(); G.fatigue = 0.0; p.qi = p.max_qi()
 	if not G.major_next():
 		p.state = "move"; p.press("c"); await wait(0.5)
-		p.press("b"); await wait(G.bt_time(false) + 0.8)
+		p.press("b"); await wait(G.bt_time(false) * 0.7)
+		print("qi breakthrough stance: lift %.2f m (want > 0.4), lotus %.2f (want ~0, not the meditation seat)" % [p.lift, p.lotus.influence])
+		await shot("breach_qi")
+		await wait(G.bt_time(false) * 0.3 + 0.8)
 		print("qi breakthrough from meditating: state %s (want sit), qi %.0f%%" % [p.state, p.qi / p.max_qi() * 100.0])
 		p.press("c"); await wait(0.3)
 	print("flight speed ×%.2f at max qi %s" % [p.flight_mult(), G.fmt(p.max_qi())])
@@ -572,9 +600,9 @@ func _ready() -> void:
 	# batch D1: the endless ladder stays finite and named; zones have fixed foe levels
 	for l in [0, 107, 108, 500, 2000, 9107]:
 		print("stage %d: %s | qi need %s | stage %s s | hp %s | dmg %s | bt %s s" % [l, G.rank_name(l, l), G.fmt(G.qi_need(l)), G.fmt(G.stage_secs(l)), G.fmt(G.hp_at(l, l)), G.fmt(G.dmg_at(l, l)), G.fmt(G.bt_time() if l == 0 else 2.5 * G._ex(l, 1.035, 1.0005))])
-	print("last realm: ", G.realm_data(G.NREALMS - 1).n, " / ", G.body_data(G.NREALMS - 1).n, "  stones scale at the end ", G.fmt(G.stone_scale(G.LAST)))
+	print("last realm: ", G.qname(G.NREALMS - 1), " / ", G.bname(G.NREALMS - 1), "  stones scale at the end ", G.fmt(G.stone_scale(G.LAST)))
 	var names := {}
-	for r in G.NREALMS: names[G.realm_data(r).n] = true
+	for r in G.NREALMS: names[G.qname(r)] = true
 	print("unique qi realm names: %d of %d" % [names.size(), G.NREALMS])
 	var lv_zone := []
 	for spz3 in m.world.spawn_zones: lv_zone.append("%s %s" % [spz3.id, str(spz3.get("lvr", "-"))])
@@ -876,7 +904,7 @@ func _ready() -> void:
 	await shot("map_filter")
 	MapView.best_for = -1; m.hud.close_dialog(); await wait(0.2)
 	Input.action_press("guard"); await wait(1.0); await shot("guard"); Input.action_release("guard")
-	m.hud.toggle_sheet(); await wait(0.3); await shot("sheet"); m.hud.close_dialog()
+	m.hud.toggle_sheet(); m.hud._show_sheet("status"); await wait(0.3); await shot("sheet"); m.hud.close_dialog()
 	m.pause(true); await wait(0.3); await shot("pause"); m.pause(false)
 	G.wipe()   # removes the zz_autotest file
 	if user_path != "" and FileAccess.file_exists("user://save_backup.json"):

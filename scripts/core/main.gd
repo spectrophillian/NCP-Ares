@@ -145,7 +145,7 @@ func start(new_game: bool) -> void:
 		await get_tree().create_timer(3.0).timeout
 		hud.toast("New to the path? Press H for the guidebook.", Color("8ff0d2"))
 	else:
-		hud.banner(G.char_name if G.char_name != "" else G.realm_data().n, "%s %s  ·  %s" % [G.realm_data().n, G.stage_name(), G.body_name()], 2.5)
+		hud.banner(G.char_name if G.char_name != "" else G.qname(), "%s %s  ·  %s" % [G.qname(), G.stage_name(), G.body_name()], 2.5)
 
 ## Play another character: the world is rebuilt around their save (opened chests, gear, NPCs), then play starts.
 func switch_to(sl: String, new_game := false) -> void:

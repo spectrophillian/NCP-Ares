@@ -112,15 +112,16 @@ static func _build(w: World, r: int) -> void:
 	for i in range(w.get_child_count() - 1, n0 - 1, -1):
 		var ch := w.get_child(i)
 		if ch != root: ch.reparent(root)
-	var tz := {pos = tp, r = 6.0, mult = body_mult(r), req = r, tire = 1.0 + 0.05 * (r - FIRST), name = "%s Proving Ring" % G.body_data(r).n}
+	var tz := {pos = tp, r = 6.0, mult = body_mult(r), req = r, tire = 1.0 + 0.05 * (r - FIRST), name = "%s Proving Ring" % G.bname(r)}
 	w.train_zones.append(tz)
+	w.zone_sign(tp + Vector3(0, 4.6, 0), func(): return "%s\nBody training ×%s\nneeds %s" % [tz.name, G.fmt(tz.mult), G.bname(r)], Color("ffc890"), root)
 	var sz := {id = "isle%d" % r, lvr = [r * 9, r * 9 + 8], pos = Vector2(hc.x, hc.z), r = 15.0, y = hc.y + 0.3, kinds = kinds(r), max = 8, respawn = 4.0,
 		elite = ["tiger", "master"] if r % 2 else ["ember", "frost"], elite_p = 0.12, boss = true}
 	if ground: sz.erase("y")   # on the ground: spawn on the terrain
 	w.spawn_zones.append(sz)
 	# far signs: the realm and the levels, readable from a long way off
-	for sgn in [[c + Vector3(0, 12.0, 0), "%s\nqi ×%s · body ×%s\nneeds %s" % [bname, G.fmt(qi_mult(r)), G.fmt(body_mult(r)), rd.n], col],
-			[hc + Vector3(0, 11.0, 0), "%s\n%s foes" % ["Hunting ground" if ground else "Hunting isle", G.realm_data(r).n], Color("ffb0a0")]]:
+	for sgn in [[c + Vector3(0, 12.0, 0), "%s\nqi ×%s · body ×%s" % [bname, G.fmt(qi_mult(r)), G.fmt(body_mult(r))], col],
+			[hc + Vector3(0, 11.0, 0), "%s\n%s foes" % ["Hunting ground" if ground else "Hunting isle", G.qname(r)], Color("ffb0a0")]]:
 		var lb := Label3D.new(); lb.text = sgn[1]; lb.position = sgn[0]; lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		lb.font_size = 96; lb.pixel_size = 0.03; lb.modulate = sgn[2]; lb.outline_size = 18; lb.outline_modulate = Color(0, 0, 0, 0.8)
 		lb.no_depth_test = false; lb.fixed_size = false; lb.visibility_range_end = 900.0

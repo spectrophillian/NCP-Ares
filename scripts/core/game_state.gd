@@ -48,6 +48,15 @@ const BB := ["Body", "Frame", "Physique", "Vessel", "Form", "Flesh", "Bones", "C
 	"Marrow", "Blood", "Skeleton", "Shell", "Husk", "Avatar", "Colossus", "Bulwark", "Titan Form", "Saint Body",
 	"God Body", "King Body", "Ancestor Body", "Dao Body", "Immortal Body"]
 
+## What a realm is called on screen: its name, or (Options: realm numbers) "Qi Rank 7" / "Body Rank 7".
+static var rank_nums := false
+func qname(r := -1) -> String:
+	if r < 0: r = realm()
+	return ("Qi Rank %d" % (r + 1)) if rank_nums else str(realm_data(r).n)
+func bname(r := -1) -> String:
+	if r < 0: r = brealm()
+	return ("Body Rank %d" % (r + 1)) if rank_nums else str(body_data(r).n)
+
 ## A realm's name, glyphs, colours and breakthrough text; the first twelve are written out, the rest composed.
 func realm_data(r := -1) -> Dictionary:
 	if r < 0: r = realm()
@@ -344,16 +353,28 @@ func blood_mult() -> float:
 func method_tier(k := "") -> int:
 	return int(methods.get(method if k == "" else k, -1))
 
+## Gathering speed by realm: one rate for a whole major realm (its stages' needs over their times), so it
+## rises only at a major breakthrough, and by as much as the requirements climb.
+static var _rate_cache := {}
+static func realm_rate(r: int, body: bool) -> float:
+	var key := r * 2 + (1 if body else 0)
+	if not _rate_cache.has(key):
+		var need_sum := 0.0; var secs := 0.0
+		for l in range(r * MINORS, mini((r + 1) * MINORS, (BLAST if body else LAST) + 1)):
+			need_sum += body_need(l) if body else qi_need(l)
+			secs += body_secs(l) if body else stage_secs(l)
+		_rate_cache[key] = need_sum / maxf(secs, 0.001)
+	return _rate_cache[key]
 ## Qi gained per second while meditating, before the place's multiplier.
 func qi_rate() -> float:
 	var m := method_tier()
 	var k: float = METHODS[method].qi[m] if m >= 0 else 1.0
 	k *= serene_mult() * rep_mult() * core_mult() * blood_mult() * gear_mult("pendant") * buff("qi") * mast_mult("qi")
 	if path == "demonic": k *= 0.75
-	return need() / stage_secs(lvl) * k
+	return realm_rate(realm(), false) * k
 ## Body points per second while training, before the place's multiplier and fatigue.
 func body_rate() -> float:
-	return bneed() / body_secs(blvl) * serene_mult() * blood_mult() * gear_mult("weights") * buff("body") * mast_mult("body") * (0.5 if fatigue >= 100.0 else 1.0)
+	return realm_rate(brealm(), true) * serene_mult() * blood_mult() * gear_mult("weights") * buff("body") * mast_mult("body") * (0.5 if fatigue >= 100.0 else 1.0)
 ## Breakthrough speed multiplier.
 func btr() -> float:
 	var m := method_tier()
@@ -369,7 +390,7 @@ func bt_time(body := false) -> float:
 func stage_name() -> String:
 	return "Peak" if lvl >= LAST else NUMERALS[lvl % MINORS]
 func body_name() -> String:
-	return "%s %s" % [body_data().n, NUMERALS[blvl % MINORS]]
+	return "%s %s" % [bname(), NUMERALS[blvl % MINORS]]
 
 ## What a breakthrough costs, as a share of max qi (qi) or max health (body): it climbs with every stage and realm.
 func bt_cost_frac(body: bool) -> float:
@@ -378,7 +399,7 @@ func bt_cost_frac(body: bool) -> float:
 	if not body and major_next(): f += 0.15   # a tribulation asks for more
 	return clampf(f, 0.25, 0.92)
 func rank_name(l: int, b: int) -> String:
-	return "%s %s · %s %s" % [realm_data(realm(l)).n, NUMERALS[l % 9], body_data(brealm(b)).n, NUMERALS[b % 9]]
+	return "%s %s · %s %s" % [qname(realm(l)), NUMERALS[l % 9], bname(brealm(b)), NUMERALS[b % 9]]
 
 ## Big numbers the way cultivators count them: 1.2K, 34.5M, 6.7B, 8.9T, then Qa, Qi, Sx...
 static func fmt(x: float) -> String:
@@ -641,7 +662,7 @@ const TECHS := {
 	heavy = {n = "Iron Mountain Fist", g = "拳", key = "Z", qi = 10.0, cd = 6.0, d = "A slow, crushing blow for four times your strike.", from = "Valley Guards", req = "1 body breakthrough"},
 	burst = {n = "Dantian Burst", g = "爆", key = "X", qi = 30.0, cd = 12.0, d = "Release all your qi at once. Range and damage grow with the qi spent.", from = "Iron Tiger Wu", req = "3 qi breakthroughs"},
 	refine = {n = "Blood-Boiling Art", g = "沸", key = "V", cd = 25.0, d = "Burn 30% of your qi: for 10 s strike, speed and toughness surge (more with a stronger body).", from = "Shadow Assassins", req = "Skin Tempering complete"},
-	pressure = {n = "Qi Pressure", g = "压", key = "G", cd = 20.0, d = "Spend half your qi to crush the air around you for 6 s: foes slow and suffer. Two realms below you, they wither; six below, they die.", from = "the Renegade Sect Master", req = "10 qi breakthroughs"},
+	pressure = {n = "Qi Pressure", g = "压", key = "G", cd = 0.5, d = "Press G to let your qi press down on everything around you, again to stop; it drains qi while it lasts. Foes inside slow and suffer; two realms below you they wither, six below they die. The higher your qi realm, the wider it reaches.", from = "the Renegade Sect Master", req = "10 qi breakthroughs"},
 }
 const TECH_KEYS := ["heavy", "burst", "refine", "pressure"]
 
@@ -943,6 +964,9 @@ func tick_buffs(dt: float) -> void:
 func refine_mult() -> float:
 	return minf(3.0, 1.5 + 0.1 * brealm()) if refine_t > 0.0 else 1.0
 
+## How far Qi Pressure reaches: 6 m, +2 m every qi realm, up to 60 m.
+func pressure_r() -> float:
+	return minf(6.0 + 2.0 * realm(), 60.0)
 func tech_ready(k: String) -> bool:
 	if not techs.has(k): return false
 	match k:

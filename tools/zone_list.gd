@@ -17,11 +17,11 @@ func _ready() -> void:
 	q.sort_custom(func(a, b): return a.mult < b.mult)
 	t.sort_custom(func(a, b): return a.mult < b.mult)
 	print("ZONES qi")
-	for a in q: print("Z|qi|%s|%s|%s|%s" % [a.name, G.fmt(a.mult), G.realm_data(a.req).n, a.get("path", "")])
+	for a in q: print("Z|qi|%s|%s|%s|%s" % [a.name, G.fmt(a.mult), G.qname(a.req), a.get("path", "")])
 	print("ZONES train")
-	for z in t: print("Z|train|%s|%s|%s|%s" % [z.name, G.fmt(z.mult), G.body_data(z.req).n, z.get("path", "")])
+	for z in t: print("Z|train|%s|%s|%s|%s" % [z.name, G.fmt(z.mult), G.bname(z.req), z.get("path", "")])
 	for r in range(Isles.FIRST, Isles.FIRST + 12):
-		var where: String = ("%s (ground)" % Isles.vista_of(r).n) if Isles.on_ground(r) else "%s Isle (sky)" % G.realm_data(r).n
-		print("Z|isle|%s|%s|%s|%s|%s" % [where, G.fmt(Isles.qi_mult(r)), G.fmt(Isles.body_mult(r)), G.realm_data(r).n, ""])
+		var where: String = ("%s (ground)" % Isles.vista_of(r).n) if Isles.on_ground(r) else "%s Isle (sky)" % G.qname(r)
+		print("Z|isle|%s|%s|%s|%s|%s" % [where, G.fmt(Isles.qi_mult(r)), G.fmt(Isles.body_mult(r)), G.qname(r), ""])
 	G.wipe()
 	get_tree().quit()

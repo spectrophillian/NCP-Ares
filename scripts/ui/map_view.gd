@@ -67,7 +67,7 @@ func _ready() -> void:
 func _relabel() -> void:
 	_btns.herbs.text = "✦ Herbs    %s   (1)" % ("SHOWN" if show_herbs else "hidden")
 	_btns.foes.text = "● Foes    %s   (2)" % ("SHOWN" if show_foes else "hidden")
-	_btns.best.text = "★ Best grounds for    %s   (3)" % ("off" if best_for < 0 else G.realm_data(best_for).n)
+	_btns.best.text = "★ Best grounds for    %s   (3)" % ("off" if best_for < 0 else G.qname(best_for))
 	if _canvas: _canvas.queue_redraw()
 
 func _process(dt: float) -> void:
@@ -157,7 +157,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 func _vista_realms(v: Dictionary) -> String:
 	var rs := []
 	for r in range(Isles.FIRST, Isles.FIRST + 40):
-		if Isles.on_ground(r) and Isles.vista_of(r) == v: rs.append(G.realm_data(r).n)
+		if Isles.on_ground(r) and Isles.vista_of(r) == v: rs.append(G.qname(r))
 		if rs.size() >= 2: break
 	return ("  ·  grounds of %s" % " and ".join(rs)) if rs.size() else ""
 
@@ -177,7 +177,7 @@ func _best_spots(r: int) -> Array:
 	var out := []
 	if r >= Isles.FIRST:   # from here on the Floating Isles are the richest grounds
 		var c := Isles.spot(r); var hs := Isles.hunt_spot(r)
-		out.append(["Qi and body: %s" % (Isles.vista_of(r).n if Isles.on_ground(r) else "%s isle" % G.realm_data(r).n), Vector2(c.x, c.z), hud.JADE])
+		out.append(["Qi and body: %s" % (Isles.vista_of(r).n if Isles.on_ground(r) else "%s isle" % G.qname(r)), Vector2(c.x, c.z), hud.JADE])
 		out.append(["Hunting ground" if Isles.on_ground(r) else "Hunting isle", Vector2(hs.x, hs.z), Color("ff8a6a")])
 		return out
 	var bq := {}; var bt := {}
@@ -223,11 +223,11 @@ func _marks() -> Array:
 	for z in w.arrays:
 		var ok: bool = G.realm() >= z.req
 		out.append(["气", z.name, Vector2(z.pos.x, z.pos.z), hud.JADE if ok else Color(1, 1, 1, 0.4),
-			"Qi pool  ·  meditation ×%s%s" % [str(z.mult), "" if ok else "  ·  needs %s" % G.realm_data(z.req).n], 26])
+			"Qi pool  ·  meditation ×%s%s" % [str(z.mult), "" if ok else "  ·  needs %s" % G.qname(z.req)], 26])
 	for z in w.train_zones:
 		var ok: bool = G.brealm() >= z.req
 		out.append(["练", z.name, Vector2(z.pos.x, z.pos.z), Color("ffb070") if ok else Color(1, 1, 1, 0.4),
-			"Training ground  ·  body ×%s%s" % [str(z.mult), "" if ok else "  ·  needs %s (it only hurts below that)" % G.body_data(z.req).n], 26])
+			"Training ground  ·  body ×%s%s" % [str(z.mult), "" if ok else "  ·  needs %s (it only hurts below that)" % G.bname(z.req)], 26])
 	for n in Main.I.npcs:
 		if not is_instance_valid(n) or n.title == "": continue
 		out.append(["人", n.title, Vector2(n.global_position.x, n.global_position.z), hud.PAPER, "Speak with them (F)", 20])

@@ -7,6 +7,7 @@ var terrain: Terrain
 var flora: Flora
 var water_mat: ShaderMaterial
 var arrays := []        # qi zones: [{pos, r, mult, mat, name, req}], req = Qi realm needed to draw on it
+var signs := []         # [Label3D, Callable giving its text]: zone signs, rewritten when realm names/numbers switch
 var train_zones := []   # body zones: [{pos, r, mult, req, tire, name}], req = Body realm needed to bear it
 var dummies := []       # training dummies in the sect yard
 var pickups := []       # chests and herb patches
@@ -138,6 +139,20 @@ func _array(pos: Vector3, radius: float, mult: float, col := Color("73f2c6"), ti
 	cs.shape = sh; body.add_child(cs); body.position = pos; add_child(body)
 	var l := OmniLight3D.new(); l.light_color = col; l.light_energy = 0.8; l.omni_range = radius * 1.8; l.position = pos + Vector3(0, 1.2, 0); add_child(l)
 	arrays.append({pos = pos + Vector3(0, 0.36, 0), r = radius, mult = mult, mat = m, light = l, name = title, req = req})
+	zone_sign(pos + Vector3(0, 4.2, 0), func(): return "%s\nQi cultivation ×%s\n%s" % [title, G.fmt(mult), "open to all" if req <= 0 else "needs " + G.qname(req)], col.lightened(0.3), null, 120.0, radius + 6.0)
+
+## A floating sign over a cultivation or training ground: its name, multiplier and the realm it asks for.
+## It hides once you are close (the HUD names the ground you stand in).
+func zone_sign(pos: Vector3, text: Callable, col: Color, parent: Node = null, far := 120.0, near := 12.0) -> Label3D:
+	var lb := Label3D.new(); lb.text = text.call(); lb.position = pos; lb.visibility_range_begin = near
+	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lb.font_size = 64; lb.pixel_size = 0.02; lb.modulate = col
+	lb.outline_size = 14; lb.outline_modulate = Color(0, 0, 0, 0.85); lb.visibility_range_end = far
+	(parent if parent else self).add_child(lb)
+	signs.append([lb, text])
+	return lb
+func refresh_signs() -> void:
+	signs = signs.filter(func(sg): return is_instance_valid(sg[0]))
+	for sg in signs: sg[0].text = sg[1].call()
 
 ## Ornamental trees inside the compound, each in a stone planter (planted by Flora).
 const SECT_BLOSSOMS := [Vector2(-18, -160), Vector2(18, -160), Vector2(-56, -185), Vector2(52, -180), Vector2(-20, -232), Vector2(20, -232)]
@@ -703,6 +718,7 @@ func _train_ring(pos: Vector3, r: float, col: Color, title: String, mult: float,
 	if smoke:
 		for k in 2: _smoke(pos + Vector3(randf_range(-2, 2), 0.3, randf_range(-2, 2)))
 	train_zones.append({pos = pos, r = r, mult = mult, req = req, tire = tire, name = title})
+	zone_sign(pos + Vector3(0, 4.2, 0), func(): return "%s\nBody training ×%s\n%s" % [title, G.fmt(mult), "open to all" if req <= 0 else "needs " + G.bname(req)], col.lightened(0.3), null, 120.0, r + 6.0)
 
 func _dummy(pos: Vector3, yaw: float) -> void:
 	var n := Node3D.new(); n.position = pos; n.rotation.y = yaw; add_child(n)
