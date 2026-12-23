@@ -705,17 +705,17 @@ func _zones() -> void:
 	_cultivation_sites()
 	_pickups()
 	spawn_zones = [
-		{id = "camp", pos = Vector2(Terrain.CAMP.x, Terrain.CAMP.y), r = 22.0, kinds = ["bandit"], max = 6, lv = -2, elite = ["tiger"], elite_p = 0.2},
-		{id = "road", pos = Vector2(-80, 92), r = 18.0, kinds = ["bandit"], max = 2, lv = -2, elite = ["rogue", "assassin"]},
-		{id = "forest", pos = Vector2(Terrain.FOREST.x, Terrain.FOREST.y), r = 70.0, kinds = ["fox"], max = 5, lv = -1, elite = ["assassin"]},
-		{id = "meadow", pos = Vector2(80, 40), r = 30.0, kinds = ["fox", "bandit", "rogue"], max = 2, lv = -1},
-		{id = "shrine", pos = Vector2(Terrain.SHRINE.x, Terrain.SHRINE.y), r = 24.0, kinds = ["demon", "blood", "fox"], max = 5, lv = 2, min = 9},
-		{id = "south", pos = Vector2(15, 190), r = 30.0, kinds = ["demon", "bandit", "fox"], max = 3, lv = 3, min = 9, elite = ["master", "assassin"], elite_p = 0.2},
-		{id = "post", pos = Vector2(18, 36), r = 10.0, kinds = ["guard"], max = 3, lv = 4, min = 4},
-		{id = "ridge", pos = Vector2(-223, 279), r = 26.0, kinds = ["blood", "bandit", "demon"], max = 3, lv = 3, min = 27, elite = ["ember"], elite_p = 0.35},
-		{id = "pass", pos = Vector2(54, 295), r = 26.0, kinds = ["frostfox", "frostfox", "icewraith"], max = 8, lv = 4, min = 45, elite = ["frost"], elite_p = 0.3, respawn = 4.0},
-		{id = "pass_low", pos = Vector2(40, 262), r = 22.0, kinds = ["frostfox", "icewraith"], max = 5, lv = 3, min = 45, respawn = 5.0},
-		{id = "pass_high", pos = Vector2(72, 318), r = 18.0, kinds = ["frostfox", "icewraith", "icewraith"], max = 4, lv = 5, min = 45, respawn = 5.0},
+		{id = "camp", lvr = [0, 5], pos = Vector2(Terrain.CAMP.x, Terrain.CAMP.y), r = 22.0, kinds = ["bandit"], max = 6, lv = -2, elite = ["tiger"], elite_p = 0.2},
+		{id = "road", lvr = [1, 4], pos = Vector2(-80, 92), r = 18.0, kinds = ["bandit"], max = 2, lv = -2, elite = ["rogue", "assassin"]},
+		{id = "forest", lvr = [2, 7], pos = Vector2(Terrain.FOREST.x, Terrain.FOREST.y), r = 70.0, kinds = ["fox"], max = 5, lv = -1, elite = ["assassin"]},
+		{id = "meadow", lvr = [1, 5], pos = Vector2(80, 40), r = 30.0, kinds = ["fox", "bandit", "rogue"], max = 2, lv = -1},
+		{id = "shrine", lvr = [9, 15], pos = Vector2(Terrain.SHRINE.x, Terrain.SHRINE.y), r = 24.0, kinds = ["demon", "blood", "fox"], max = 5, lv = 2, min = 9},
+		{id = "south", lvr = [12, 18], pos = Vector2(15, 190), r = 30.0, kinds = ["demon", "bandit", "fox"], max = 3, lv = 3, min = 9, elite = ["master", "assassin"], elite_p = 0.2},
+		{id = "post", lvr = [6, 10], pos = Vector2(18, 36), r = 10.0, kinds = ["guard"], max = 3, lv = 4, min = 4},
+		{id = "ridge", lvr = [27, 33], pos = Vector2(-223, 279), r = 26.0, kinds = ["blood", "bandit", "demon"], max = 3, lv = 3, min = 27, elite = ["ember"], elite_p = 0.35},
+		{id = "pass", lvr = [45, 51], pos = Vector2(54, 295), r = 26.0, kinds = ["frostfox", "frostfox", "icewraith"], max = 8, lv = 4, min = 45, elite = ["frost"], elite_p = 0.3, respawn = 4.0},
+		{id = "pass_low", lvr = [42, 47], pos = Vector2(40, 262), r = 22.0, kinds = ["frostfox", "icewraith"], max = 5, lv = 3, min = 45, respawn = 5.0},
+		{id = "pass_high", lvr = [49, 54], pos = Vector2(72, 318), r = 18.0, kinds = ["frostfox", "icewraith", "icewraith"], max = 4, lv = 5, min = 45, respawn = 5.0},
 	] + Outlands.zones()
 
 ## The richest qi zone you can draw on, and the harshest training ground you can bear (Qi Sense).

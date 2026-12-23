@@ -560,7 +560,7 @@ func _sheet_gear(v: Control) -> void:
 		else:
 			col = G.GEAR_TIER_COL[t]
 			var ok := G.gear_req(slot, t)
-			var req_n: String = (G.BODY if slot == "weights" else G.REALMS)[G.GEAR_REQ[t]].n
+			var req_n: String = (G.body_data(G.GEAR_REQ[t]) if slot == "weights" else G.realm_data(G.GEAR_REQ[t])).n
 			line = "%s %s  ·  %s ×%s%s" % [gd.g, G.gear_name(slot, t), gd.stat, str(G.WEIGHT_MULT[t] if slot == "weights" else G.GEAR_MULT[t]), "" if ok else "   (dormant until %s)" % req_n]
 		v.add_child(_label(line, sans, 21, col))
 	v.add_child(_label("Weights are forged by Forge-master Bo in the training yard. Other gear comes from chests, elite foes and the wardens.", sans, 17, DIM))
@@ -636,7 +636,7 @@ func _sheet_techs(v: Control) -> void:
 		var a: Dictionary = G.ARTS[i]
 		var ok: bool = G.realm() >= a.r
 		var ml := int(G.manuals.get(["palm", "mountain", "swords"][i], 0))
-		row.call(a.g, a.n, ("key %s  ·  %d qi  ·  scripture %d/3" % [a.k.to_upper(), int(a.qi), ml]) if ok else "opens at %s" % G.REALMS[a.r].n,
+		row.call(a.g, a.n, ("key %s  ·  %d qi  ·  scripture %d/3" % [a.k.to_upper(), int(a.qi), ml]) if ok else "opens at %s" % G.realm_data(a.r).n,
 			[G.MANUALS.palm.desc, G.MANUALS.mountain.desc, G.MANUALS.swords.desc][i], ok)
 	head.call("Combat techniques", "manuals carried by certain foes · Z X V G")
 	for k in G.TECH_KEYS:
@@ -659,7 +659,7 @@ func _sheet_techs(v: Control) -> void:
 			["影", "Shadow Step", 3, "Shift again mid-roll", "Vanish and reappear several metres on (6 qi)."],
 			["云", "Cloud Soaring", 4, "Space three times, blade sheathed (Y)", "Fly without a sword on a summoned cloud: a little slower, gentler on your qi."]]:
 		var ok: bool = G.realm() >= mv[2]
-		row.call(mv[0], mv[1], (mv[3]) if ok else "opens at %s" % G.REALMS[mv[2]].n, mv[4], ok)
+		row.call(mv[0], mv[1], (mv[3]) if ok else "opens at %s" % G.realm_data(mv[2]).n, mv[4], ok)
 	var st2: Dictionary = G.MANUALS.step
 	row.call(st2.g, st2.n, "level %d/3" % int(G.manuals.step), st2.desc + " Shadow Step reaches further.", int(G.manuals.step) > 0)
 	box.add_child(_label("Your Body realm adds 4%% running speed per realm (now ×%.2f)." % G.move_mult(), sans, 16, DIM))
@@ -710,7 +710,7 @@ func _sheet_body(v: Control) -> void:
 		2: next += "survive the tribulation into Golden Core. Train your body too: foes grow with you."
 		_:
 			if not G.won: next += "the Crimson Elder waits on the summit."
-			elif G.lvl < G.LAST: next += "climb on toward %s. Seek richer qi zones and harsher training grounds." % G.REALMS[mini(G.realm() + 1, G.REALMS.size() - 1)].n
+			elif G.lvl < G.LAST: next += "climb on toward %s. Seek richer qi zones and harsher training grounds." % G.realm_data(G.realm() + 1).n
 			else: next += "you stand at the peak. Wander as you will."
 	v.add_child(_label(next, sans, 19, JADE))
 
@@ -782,7 +782,7 @@ func _npc_page(id: String, who: String, note := "") -> void:
 					var m: Dictionary = G.MISSIONS[k]
 					var done := int(G.missions_done.get(k, 0))
 					var ok: bool = G.realm() >= int(m.get("req", 0))
-					_btn(v, ("%s    %s stones · %d merit%s" % [m.n, G.fmt(G.mission_stones(m)), G.mission_merit(m), "   (done ×%d)" % done if done else ""]) if ok else "%s    needs %s" % [m.n, G.REALMS[m.req].n], func():
+					_btn(v, ("%s    %s stones · %d merit%s" % [m.n, G.fmt(G.mission_stones(m)), G.mission_merit(m), "   (done ×%d)" % done if done else ""]) if ok else "%s    needs %s" % [m.n, G.realm_data(m.req).n], func():
 						G.mission = k; G.mission_n = 0; G.changed.emit()
 						toast("New task: " + m.n, GOLD)
 						_npc_page(id, who), ok)
@@ -898,7 +898,7 @@ func _market_page(id: String, who: String, note := "") -> void:
 			if int(G.gear[slot]) >= tier: continue
 			var cost := int([0, 360, 3200][tier] * G.stone_scale())
 			_btn(v, "%s %s    %s stones    %s ×%s%s" % [G.GEAR[slot].g, G.gear_name(slot, tier), G.fmt(cost), G.GEAR[slot].stat, str(G.GEAR_MULT[tier]),
-				"" if G.gear_req(slot, tier) else "   (needs %s)" % G.REALMS[G.GEAR_REQ[tier]].n], func():
+				"" if G.gear_req(slot, tier) else "   (needs %s)" % G.realm_data(G.GEAR_REQ[tier]).n], func():
 				G.stones -= cost; G.give_gear(slot, tier); G.save(); Sfx.play("coin", -4.0); Sfx.play("clank", -6.0)
 				_market_page(id, who, "Fell off a caravan. Fits you well, though."), G.stones >= cost and G.gear_req(slot, tier))
 			break
@@ -919,7 +919,7 @@ func _methods_page(id: String, who: String, note := "") -> void:
 		if tier < G.METHOD_TIERS.size() - 1:
 			var nt := tier + 1; var cost: int = G.METHOD_COST[nt]; var req: int = G.METHOD_REQ[nt]
 			if G.realm() < req:
-				_btn(v, "      %s tier needs %s" % [G.METHOD_TIERS[nt], G.REALMS[req].n], func(): pass, false)
+				_btn(v, "      %s tier needs %s" % [G.METHOD_TIERS[nt], G.realm_data(req).n], func(): pass, false)
 			else:
 				_btn(v, "      Study the %s tier    %d merit    (qi ×%s · breakthrough ×%s)" % [G.METHOD_TIERS[nt], cost, str(m.qi[nt]), str(m.bt[nt])], func():
 					G.merit -= cost; G.methods[k] = nt
@@ -961,7 +961,7 @@ func _smith_page(id: String, who: String, note := "") -> void:
 	if wt < 5:
 		var nt := wt + 1; var cost: int = int(G.WEIGHT_COST[nt])
 		var ok: bool = G.brealm() >= G.GEAR_REQ[nt]
-		_btn(v, "钧 %s    %s stones    training ×%s%s" % [G.gear_name("weights", nt), G.fmt(cost), str(G.WEIGHT_MULT[nt]), "" if ok else "   (needs %s)" % G.BODY[G.GEAR_REQ[nt]].n], func():
+		_btn(v, "钧 %s    %s stones    training ×%s%s" % [G.gear_name("weights", nt), G.fmt(cost), str(G.WEIGHT_MULT[nt]), "" if ok else "   (needs %s)" % G.body_data(G.GEAR_REQ[nt]).n], func():
 			G.stones -= cost; G.gear.weights = nt; G.changed.emit(); G.save(); Sfx.play("coin", -4.0); Sfx.play("hit_heavy", -8.0, 0.6)
 			_smith_page(id, who, "Strap these on and feel the ground pull at you."), G.stones >= cost and ok)
 	else:
@@ -1230,9 +1230,9 @@ func _paint_floats(c: Control, m: Main) -> void:
 
 ## "Golden Core III" / "Iron Body III" for a foe level (foes stand at the same step on both ladders)
 static func foe_rank(lv: int) -> String:
-	return "%s %s" % [G.REALMS[mini(lv / G.MINORS, 11)].n, G.NUMERALS[lv % G.MINORS]]
+	return "%s %s" % [G.realm_data(G.realm(lv)).n, G.NUMERALS[lv % G.MINORS]]
 static func foe_body(lv: int) -> String:
-	return "%s %s" % [G.BODY[mini(lv / G.MINORS, 11)].n, G.NUMERALS[lv % G.MINORS]]
+	return "%s %s" % [G.body_data(G.brealm(lv)).n, G.NUMERALS[lv % G.MINORS]]
 
 func _paint_world_marks(c: Control, m: Main) -> void:
 	var p := m.player

@@ -26,7 +26,46 @@ const REALMS := [
 	{n = "Golden Immortal", z = "金仙", robe = Color("fff6dc"), trim = Color("c8961e"), aura = Color("ffe070"), art = "Your name is written in the heavens."},
 ]
 const MINORS := 9
-const LAST := 12 * 9 - 1     # Golden Immortal IX: the end of the Qi ladder
+# Past the twelve named realms the ladder runs on for a thousand more, with names composed from the tables below.
+const EXTRA_REALMS := 1000
+const NREALMS := 12 + EXTRA_REALMS
+const LAST := NREALMS * 9 - 1     # the end of the Qi ladder
+const K_TAIL := 12 * 9            # first stage of the endless ladder: growth eases off from here so numbers stay finite
+const QA := ["Starfall", "Void", "Chaos", "Primordial", "Nine Heavens", "Eternal", "Origin", "Dao", "Myriad", "Celestial",
+	"Moon-Swallowing", "Sun-Forging", "Star-Plucking", "World-Shaping", "Abyssal", "Thunder", "Samsara", "Boundless", "Ancient", "Supreme",
+	"Heaven-Defying", "Profound", "Yin-Yang", "Five Elements", "Sea-Boiling", "Mountain-Moving", "Soul-Splitting", "Time-Severing", "River-of-Stars", "Ten Thousand Dao",
+	"Desolate", "Radiant", "Silent", "Crimson", "Azure", "Golden", "Jade", "Ashen", "Frozen", "Burning"]
+const QB := ["Sovereign", "Monarch", "Ancestor", "Venerable", "Emperor", "Saint", "Lord", "Exalted", "Paragon", "Overlord",
+	"Immortal King", "Dao Lord", "Heavenly Emperor", "True Saint", "Ascendant", "Sage", "Transcendent", "Primeval", "Undying", "Patriarch",
+	"Divine King", "Star Lord", "Void King", "Chaos Saint", "Origin Lord"]
+const QZA := "星虚混太九永元道万天月日摘界渊雷轮无古至逆玄阴五沸移裂断河千荒耀寂赤苍金玉灰冰焚"
+const QZB := "尊君祖圣帝仙主皇极霸王道天真升贤超始灭宗神星虚混源"
+const BA := ["Starsteel", "Void-Iron", "Dragonbone", "Phoenix-Blood", "Thunder-Forged", "Mountain-Spine", "Black Tortoise", "Qilin", "Primal Chaos", "Nine-Sun",
+	"Stellar", "Abyssal", "Adamant", "Sky-Bearing", "World-Pillar", "Ancient Titan", "Unbreakable", "Heaven-Tempered", "Starfire", "Moonsilver",
+	"Obsidian", "Crimson Jade", "Golden Crow", "White Tiger", "Azure Dragon", "Vermilion Bird", "Earth Vein", "Sea-Deep", "Storm-Hide", "Ember-Heart",
+	"Glacier", "Sunstone", "Shadowsteel", "Bronze God", "Myriad-Scar", "Thousand-Blade", "Ironwood", "Rune-Etched", "Star-Marrow", "Eternal"]
+const BB := ["Body", "Frame", "Physique", "Vessel", "Form", "Flesh", "Bones", "Constitution", "Sinews", "Hide",
+	"Marrow", "Blood", "Skeleton", "Shell", "Husk", "Avatar", "Colossus", "Bulwark", "Titan Form", "Saint Body",
+	"God Body", "King Body", "Ancestor Body", "Dao Body", "Immortal Body"]
+
+## A realm's name, glyphs, colours and breakthrough text; the first twelve are written out, the rest composed.
+func realm_data(r := -1) -> Dictionary:
+	if r < 0: r = realm()
+	if r < REALMS.size(): return REALMS[r]
+	var e := r - REALMS.size()
+	var a: String = QA[e % QA.size()]; var b: String = QB[(e / QA.size()) % QB.size()]
+	var h := fposmod(e * 0.137, 1.0)
+	return {n = "%s %s" % [a, b], z = QZA[e % QZA.length()] + QZB[(e / QA.size()) % QZB.length()],
+		robe = Color.from_hsv(h, 0.12, 0.92), trim = Color.from_hsv(h, 0.6, 0.45), aura = Color.from_hsv(h, 0.45, 1.0),
+		art = "Realm %d of the endless ladder. The heavens grow quieter, and harder." % (r + 1)}
+func body_data(r := -1) -> Dictionary:
+	if r < 0: r = brealm()
+	if r < BODY.size(): return BODY[r]
+	var e := r - BODY.size()
+	return {n = "%s %s" % [BA[e % BA.size()], BB[(e / BA.size()) % BB.size()]], z = QZA[(e + 7) % QZA.length()] + "身"}
+## a stage index split into the steep named part and the gentle endless tail
+static func _ex(x: int, base: float, tail: float) -> float:
+	return pow(base, mini(x, K_TAIL - 1)) * pow(tail, maxi(0, x - K_TAIL + 1))
 const NUMERALS := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"]
 const BOSS_LVL := 27        # Golden Core I: the Crimson Elder comes down to meet you
 
@@ -37,7 +76,7 @@ const BODY := [
 	{n = "Bronze Body", z = "铜身"}, {n = "Iron Body", z = "铁身"}, {n = "Jade Body", z = "玉身"}, {n = "Diamond Body", z = "金刚"},
 	{n = "Golden Body", z = "金身"}, {n = "Undying Body", z = "不灭"},
 ]
-const BLAST := 12 * 9 - 1
+const BLAST := NREALMS * 9 - 1
 
 # Paths, chosen from Qi Condensation on. Each has two leanings.
 const PATHS := {
@@ -138,23 +177,24 @@ var female := false
 var met_elder := false
 
 func realm(l := -1) -> int:
-	return mini(REALMS.size() - 1, (lvl if l < 0 else l) / MINORS)
+	return mini(NREALMS - 1, (lvl if l < 0 else l) / MINORS)
 func brealm(b := -1) -> int:
-	return mini(BODY.size() - 1, (blvl if b < 0 else b) / MINORS)
+	return mini(NREALMS - 1, (blvl if b < 0 else b) / MINORS)
 static func qi_need(l: int) -> float:
-	return 30.0 * pow(1.45, l) * pow(2.8, l / 9)
+	return 30.0 * _ex(l, 1.45, 1.03) * pow(2.8, mini(l, K_TAIL - 1) / 9) * pow(1.3, maxi(0, l - K_TAIL + 1) / 9)
 static func body_need(b: int) -> float:
-	return 60.0 * pow(1.34, b) * pow(2.6, b / 9)
-## Base seconds of plain meditation / training per stage: grows exponentially with every breakthrough.
+	return 60.0 * _ex(b, 1.34, 1.03) * pow(2.6, mini(b, K_TAIL - 1) / 9) * pow(1.3, maxi(0, b - K_TAIL + 1) / 9)
+## Base seconds of plain meditation / training per stage: grows exponentially with every breakthrough
+## (gently on the endless ladder, where far richer grounds make up the difference).
 static func stage_secs(l: int) -> float:
-	return 40.0 * pow(1.08, l)
+	return 40.0 * _ex(l, 1.08, 1.004)
 static func body_secs(b: int) -> float:
-	return 40.0 * pow(1.07, b)
+	return 40.0 * _ex(b, 1.07, 1.004)
 ## Share of a stage a kill is worth, shrinking at the same rate as stages lengthen (against the old pace).
 static func kill_scale(l: int) -> float:
-	return 25.0 * pow(1.045, l) / stage_secs(l)
+	return 25.0 * _ex(l, 1.045, 1.0) / stage_secs(l)
 static func kill_scale_body(b: int) -> float:
-	return 25.0 * pow(1.045, b) / body_secs(b)
+	return 25.0 * _ex(b, 1.045, 1.0) / body_secs(b)
 func need() -> float:
 	return qi_need(lvl)
 func bneed() -> float:
@@ -168,9 +208,9 @@ func major_next() -> bool:
 
 # combat numbers: the same formulas rate foes, so a fight between equal ranks is even
 static func hp_at(b: int, l: int) -> float:
-	return 100.0 * pow(1.17, b) * pow(1.06, l)
+	return 100.0 * _ex(b, 1.17, 1.012) * _ex(l, 1.06, 1.004)
 static func dmg_at(l: int, b: int) -> float:
-	return 10.0 * pow(1.17, l) * pow(1.06, b)
+	return 10.0 * _ex(l, 1.17, 1.012) * _ex(b, 1.06, 1.004)
 
 func path_hp() -> float:
 	var k := 1.0
@@ -232,14 +272,12 @@ func btr() -> float:
 	return k * blood_mult() * gear_mult("ring") * buff("bt")
 ## Seconds of channelling a breakthrough takes.
 func bt_time(body := false) -> float:
-	return 2.5 * pow(1.035, blvl if body else lvl) / btr()
+	return 2.5 * _ex(blvl if body else lvl, 1.035, 1.0005) / btr()
 
 func stage_name() -> String:
 	return "Peak" if lvl >= LAST else NUMERALS[lvl % MINORS]
 func body_name() -> String:
-	return "%s %s" % [BODY[brealm()].n, NUMERALS[blvl % MINORS]]
-func realm_data(r := -1) -> Dictionary:
-	return REALMS[realm() if r < 0 else r]
+	return "%s %s" % [body_data().n, NUMERALS[blvl % MINORS]]
 
 ## What a breakthrough costs, as a share of max qi (qi) or max health (body): it climbs with every stage and realm.
 func bt_cost_frac(body: bool) -> float:
@@ -248,12 +286,13 @@ func bt_cost_frac(body: bool) -> float:
 	if not body and major_next(): f += 0.15   # a tribulation asks for more
 	return clampf(f, 0.25, 0.92)
 func rank_name(l: int, b: int) -> String:
-	return "%s %s · %s %s" % [REALMS[mini(11, l / 9)].n, NUMERALS[l % 9], BODY[mini(11, b / 9)].n, NUMERALS[b % 9]]
+	return "%s %s · %s %s" % [realm_data(realm(l)).n, NUMERALS[l % 9], body_data(brealm(b)).n, NUMERALS[b % 9]]
 
 ## Big numbers the way cultivators count them: 1.2K, 34.5M, 6.7B, 8.9T, then Qa, Qi, Sx...
 static func fmt(x: float) -> String:
 	var u := ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"]
 	var a := absf(x); var i := 0
+	if a >= 1e36: return ("-" if x < 0 else "") + "%.2fe%d" % [a / pow(10.0, floorf(log(a) / log(10.0))), int(floorf(log(a) / log(10.0)))]
 	while a >= 1000.0 and i < u.size() - 1: a /= 1000.0; i += 1
 	if i == 0: return str(int(roundf(x))) if absf(x) >= 10.0 or is_equal_approx(x, roundf(x)) else "%.1f" % x
 	return ("-" if x < 0 else "") + ("%.1f" % a if a < 100.0 else "%d" % int(a)) + u[i]
@@ -656,7 +695,8 @@ func learn_tech(k: String) -> bool:
 
 ## Stone values grow with rank so prices keep pace: about ×2 per major realm.
 func stone_scale(l := -1) -> float:
-	return pow(2.0, (lvl if l < 0 else l) / 9.0)
+	var x := lvl if l < 0 else l
+	return pow(2.0, mini(x, K_TAIL) / 9.0) * (1.0 + maxi(0, x - K_TAIL) * 0.02)
 
 # ───────────── saving ─────────────
 ## One file per character in user://saves/. G.slot names the one being played; the newest file is the default.

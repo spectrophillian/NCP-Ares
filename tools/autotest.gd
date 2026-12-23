@@ -449,6 +449,16 @@ func _ready() -> void:
 	m.director.foes = m.director.foes.filter(func(f): return is_instance_valid(f) and f.zone != "summit")
 	m.director.boss_engaged = false; p.god = false
 	await wait(0.2)
+	# batch D1: the endless ladder stays finite and named; zones have fixed foe levels
+	for l in [0, 107, 108, 500, 2000, 9107]:
+		print("stage %d: %s | qi need %s | stage %s s | hp %s | dmg %s | bt %s s" % [l, G.rank_name(l, l), G.fmt(G.qi_need(l)), G.fmt(G.stage_secs(l)), G.fmt(G.hp_at(l, l)), G.fmt(G.dmg_at(l, l)), G.fmt(G.bt_time() if l == 0 else 2.5 * G._ex(l, 1.035, 1.0005))])
+	print("last realm: ", G.realm_data(G.NREALMS - 1).n, " / ", G.body_data(G.NREALMS - 1).n, "  stones scale at the end ", G.fmt(G.stone_scale(G.LAST)))
+	var names := {}
+	for r in G.NREALMS: names[G.realm_data(r).n] = true
+	print("unique qi realm names: %d of %d" % [names.size(), G.NREALMS])
+	var lv_zone := []
+	for spz3 in m.world.spawn_zones: lv_zone.append("%s %s" % [spz3.id, str(spz3.get("lvr", "-"))])
+	print("zone levels: ", ", ".join(lv_zone))
 	# batch F: the Frost Pass (ice foes, snow) and the summit arena
 	var fz: Dictionary = {}
 	for spz2 in m.world.spawn_zones: if spz2.id == "pass": fz = spz2

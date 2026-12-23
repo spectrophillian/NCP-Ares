@@ -425,7 +425,7 @@ func ground_y_at(p: Vector3) -> float:
 func _art(k: String) -> void:
 	var i := ["q", "e", "r"].find(k)
 	var a: Dictionary = G.ARTS[i]
-	if G.realm() < a.r: Fx.say(chest(2.2), "Needs " + G.REALMS[a.r].n, Color("f6eddb"), 20); return
+	if G.realm() < a.r: Fx.say(chest(2.2), "Needs " + G.realm_data(a.r).n, Color("f6eddb"), 20); return
 	if cd[k] > 0.0: return
 	if qi < a.qi: Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
 	if k == "e" and air: return
@@ -546,11 +546,16 @@ func _step_cultivation(dt: float) -> void:
 	var z: Dictionary = w.training_at(global_position)
 	zone_note = ""
 	if z.name != "":
-		zone_note = z.name + ("  ·  too harsh: needs %s" % G.BODY[z.req].n if z.harm > 0.0 else "  ·  body training ×%s (T)" % G.fmt(z.mult))
+		zone_note = z.name + ("  ·  too harsh: needs %s" % G.body_data(z.req).n if z.harm > 0.0 else "  ·  body training ×%s (T)" % G.fmt(z.mult))
+	if zone_note == "":   # hunting grounds: their foe levels, coloured by how they compare to you
+		for hz in w.spawn_zones:
+			if hz.has("lvr") and Vector2(global_position.x - hz.pos.x, global_position.z - hz.pos.y).length() < hz.r + 10.0:
+				zone_note = "Hunting ground  ·  foes Lv %d–%d  ·  %s" % [hz.lvr[0], hz.lvr[1], "easy for you" if hz.lvr[1] < G.lvl - 3 else ("your match" if hz.lvr[0] <= G.lvl + 3 else "beyond you: beware")]
+				break
 	var qz: Dictionary = w.qi_zone_at(global_position)
 	if qz.name != "":
 		var m := w.meditation_mult(global_position)
-		zone_note = qz.name + ("  ·  meditation ×%s (C)" % G.fmt(m) if m > 1.0 else "  ·  needs %s to draw on it" % G.REALMS[qz.req].n)
+		zone_note = qz.name + ("  ·  meditation ×%s (C)" % G.fmt(m) if m > 1.0 else "  ·  needs %s to draw on it" % G.realm_data(qz.req).n)
 
 func respawn() -> void:
 	var a: Dictionary = Main.I.world.arrays[0]

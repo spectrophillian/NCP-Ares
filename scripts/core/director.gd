@@ -75,14 +75,15 @@ func _spawn_in(z: Dictionary) -> void:
 		var a := randf() * TAU; var rr := randf_range(0.0, z.r * (1.0 + i / 20.0))   # widen the search if the middle is off limits
 		var x: float = z.pos.x + sin(a) * rr; var zz: float = z.pos.y + cos(a) * rr
 		if Terrain.h(x, zz) < 1.0 or near_cultivation(x, zz): continue
-		var lv: int = clampi(G.lvl + z.lv + randi_range(-1, 1), z.get("min", 0), G.LAST)
+		# every zone has its own fixed levels: foes no longer grow with you
+		var lv: int = randi_range(z.lvr[0], z.lvr[1]) if z.has("lvr") else clampi(G.lvl + z.lv + randi_range(-1, 1), z.get("min", 0), G.LAST)
 		var kind: String = z.kinds[randi() % z.kinds.size()]
 		# elites: rarer, tougher foes that carry technique manuals; one of each per zone at a time
 		if z.has("elite") and randf() < z.get("elite_p", 0.15):
 			var ek: String = z.elite[randi() % z.elite.size()]
 			var alive := foes.filter(func(f): return is_instance_valid(f) and f.alive() and f.type == ek).size()
 			var rested: bool = G.time - float(elite_dead.get(ek, -9999.0)) > ELITE_RESPAWN
-			if alive == 0 and rested: kind = ek; lv = clampi(lv + 1, 0, G.LAST)
+			if alive == 0 and rested: kind = ek; lv = clampi((z.lvr[1] + 2) if z.has("lvr") else lv + 1, 0, G.LAST)
 		spawn(kind, Vector3(x, Terrain.h(x, zz) + 0.3, zz), lv, z.id)
 		return
 
@@ -440,7 +441,7 @@ func body_up() -> void:
 	Sfx.play("gong", -2.0, 0.8, 0.0); Sfx.play("hit_heavy", -4.0)
 	Fx.ascend(p.global_position, col, G.brealm(), big)
 	G.add_mast("body", 30.0 if big else 6.0)
-	if big: Main.I.hud.banner(G.BODY[G.brealm()].n, "Your body is remade. Health and strength surge.", 4.0)
+	if big: Main.I.hud.banner(G.body_data().n, "Your body is remade. Health and strength surge.", 4.0)
 	else: Main.I.hud.banner("Body Tempered", G.body_name(), 2.4)
 	G.changed.emit(); G.save()
 

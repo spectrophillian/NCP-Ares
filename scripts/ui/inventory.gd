@@ -199,7 +199,7 @@ func _gear_item(slot: String) -> Dictionary:
 		desc = "Find one in chests or take it from elite foes." if slot != "weights" else "Forge-master Bo in the training yard forges weights.", use_n = ""}
 	var mult = G.WEIGHT_MULT[t] if slot == "weights" else G.GEAR_MULT[t]
 	var ok: bool = G.gear_req(slot, t)
-	var req_n: String = (G.BODY if slot == "weights" else G.REALMS)[G.GEAR_REQ[t]].n
+	var req_n: String = (G.body_data(G.GEAR_REQ[t]) if slot == "weights" else G.realm_data(G.GEAR_REQ[t])).n
 	return {g = gd.g, n = G.gear_name(slot, t), col = G.GEAR_TIER_COL[t], sub = "%s  ·  tier %d of 6" % [gd.n, t + 1],
 		desc = "%s ×%s%s" % [gd.stat, str(mult), "" if ok else "\nDormant until you reach %s." % req_n], use_n = ""}
 

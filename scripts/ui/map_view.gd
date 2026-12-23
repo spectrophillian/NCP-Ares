@@ -162,14 +162,20 @@ func _marks() -> Array:
 	out.append(["血", "Blood River Sect", Terrain.SECT_HOMES.blood.pos, Color("e05050"), "Rival sect  ·  demonic cultivators  ·  dangerous", 30])
 	out.append(["牙", "Iron Fang Hall", Terrain.SECT_HOMES.fang.pos, Color("e0b050"), "Rival sect  ·  beast-path brothers  ·  dangerous", 30])
 	for i in 4: out.append(["关", "Mountain Pass", Terrain.PASSES[i] * 470.0, Color("c8c0b0"), "A way through the wall to the outer lands", 22])
+	for z in w.spawn_zones:   # hunting grounds with their fixed foe levels
+		if not z.has("lvr"): continue
+		var lo: int = z.lvr[0]; var hi: int = z.lvr[1]
+		var col := Color("9be07a") if hi < G.lvl - 3 else (Color("f0d060") if lo <= G.lvl + 3 else Color("ff6a4a"))
+		out.append(["⚔", "Lv %d–%d" % [lo, hi], z.pos, col,
+			"Foes here: %s to %s" % [hud.foe_rank(lo), hud.foe_rank(hi)] + ("  ·  easy for you" if hi < G.lvl - 3 else ("  ·  your match" if lo <= G.lvl + 3 else "  ·  beyond you")), 22])
 	for z in w.arrays:
 		var ok: bool = G.realm() >= z.req
 		out.append(["气", z.name, Vector2(z.pos.x, z.pos.z), hud.JADE if ok else Color(1, 1, 1, 0.4),
-			"Qi pool  ·  meditation ×%s%s" % [str(z.mult), "" if ok else "  ·  needs %s" % G.REALMS[z.req].n], 26])
+			"Qi pool  ·  meditation ×%s%s" % [str(z.mult), "" if ok else "  ·  needs %s" % G.realm_data(z.req).n], 26])
 	for z in w.train_zones:
 		var ok: bool = G.brealm() >= z.req
 		out.append(["练", z.name, Vector2(z.pos.x, z.pos.z), Color("ffb070") if ok else Color(1, 1, 1, 0.4),
-			"Training ground  ·  body ×%s%s" % [str(z.mult), "" if ok else "  ·  needs %s (it only hurts below that)" % G.BODY[z.req].n], 26])
+			"Training ground  ·  body ×%s%s" % [str(z.mult), "" if ok else "  ·  needs %s (it only hurts below that)" % G.body_data(z.req).n], 26])
 	for n in Main.I.npcs:
 		if not is_instance_valid(n) or n.title == "": continue
 		out.append(["人", n.title, Vector2(n.global_position.x, n.global_position.z), hud.PAPER, "Speak with them (F)", 20])
