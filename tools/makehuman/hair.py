@@ -66,7 +66,7 @@ def cap(b, h, low=0.0, bulk=0.014):
 		c = Vector(b.co[v]); n = Vector(b.no[v])
 		edge = smooth(-0.004, 0.012, coverage(v))       # flush at the hairline, full over the crown
 		crown = smooth(h.hairline, h.top, c.z); back = smooth(-0.02, 0.06, c.y - h.cy)
-		o = 0.009 + (bulk + 0.008 * crown + 0.008 * back) * edge
+		o = 0.006 + (bulk * 0.5 + 0.004 * crown + 0.005 * back) * edge   # close to the skull: no helmet
 		p = c + n * o
 		pc.v.append(p)
 		th = math.atan2(c.x - h.cx, -(c.y - h.cy))
@@ -316,7 +316,7 @@ def side_locks(b, h, length=0.1):
 			t = k / 4
 			z = n + 0.09 - (0.09 + length) * t
 			th = s_ * (1.2 - 0.25 * t)
-			off = 0.016 + 0.01 * t
+			off = 0.011 + 0.008 * t
 			p = h.at(min(z, n + 0.09), th, off) if z > n - 0.07 else h.at(n - 0.07, th, off) + Vector((0, 0, z - (n - 0.07)))
 			ctrl.append(p)
 		pts = catmull(ctrl, 3)

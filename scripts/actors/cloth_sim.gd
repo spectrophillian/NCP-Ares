@@ -196,9 +196,12 @@ func _process_modification() -> void:
 		cw.append([xf * _skel.get_bone_global_pose(cp[0]).origin, xf * _skel.get_bone_global_pose(cp[1]).origin])
 	# carry the particles along with most of the character's travel, so running doesn't sweep the skirt back
 	var root := xf.origin
-	var carry := (root - _last_root) * (1.0 - inertia)
+	var travel := root - _last_root
 	_last_root = root
-	if carry.length() > 1.0: carry = Vector3.ZERO
+	# resist at most ~2 cm of travel a frame: at sword speed the cloth rides along instead of streaming off and
+	# snapping back; a teleport (30 m+) carries everything over whole
+	var resist := minf(travel.length() * inertia, 0.02) if travel.length() < 30.0 else 0.0
+	var carry := travel - travel.normalized() * resist if travel.length() > 1e-6 else Vector3.ZERO
 	for c in chains:
 		for k in c.p.size():
 			c.p[k] += carry; c.prev[k] += carry

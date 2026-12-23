@@ -277,9 +277,10 @@ func _physics_process(dt: float) -> void:
 			if isb and not Main.I.director.boss_engaged: Main.I.director.engage_boss()
 	elif s == "chase":
 		face_to = u
-		if not up: s = "idle"; awake = false
+		if not up: s = "idle"; awake = false; hp = max_hp
 		var busy := Main.I.director.attackers() < 2 or isb
-		if d > 48.0 and not isb and p.state != "sit": s = "idle"; awake = false
+		if d > 48.0 and not isb and p.state != "sit":   # you left its range: it heals and walks home
+			s = "idle"; awake = false; hp = max_hp; goal = home
 		# bosses give up when you flee far or drag them from their ground, and recover
 		if isb and (d > 55.0 or global_position.distance_to(home) > 60.0):
 			s = "idle"; awake = false; goal = home; hp = max_hp

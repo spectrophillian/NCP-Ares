@@ -57,7 +57,7 @@ func _ready() -> void:
 	_relabel()
 	side.add_child(hud._label("Legend", hud.serif, 24, hud.GOLD))
 	for row in [["◆", "You (arrow shows facing)", hud.GOLD], ["气", "Qi pool: meditate (C) here", hud.JADE], ["练", "Training ground: train (T) here", Color("ffb070")],
-			["人", "Person you can speak to", hud.PAPER], ["✦", "Herb patch (1)", Color("9be07a")], ["●", "Foe (2), red = awake", Color("e5341f")], ["□", "Chest", hud.GOLD]]:
+			["人", "Person you can speak to", hud.PAPER], ["✦", "Herb patch (1)", Color("9be07a")], ["●", "Foe (2), red = awake", Color("e5341f")]]:
 		side.add_child(hud._label("%s   %s" % [row[0], row[1]], hud.sans, 18, row[2]))
 	side.add_child(hud._label("Faded marks need a higher realm.", hud.sans, 16, hud.DIM))
 	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL; side.add_child(sp)
@@ -236,9 +236,8 @@ func _marks() -> Array:
 	for p in w.pickups:
 		if not is_instance_valid(p): continue
 		var at := Vector2(p.global_position.x, p.global_position.z)
-		if p.kind == "chest":
-			out.append(["□", p.title, at, hud.GOLD if p.available() else Color(1, 1, 1, 0.3), "Chest  ·  %s" % ("ready" if p.available() else "empty, refills in time"), 16])
-		elif show_herbs:
+		if p.kind == "chest": continue   # chests are found, not marked
+		if show_herbs:
 			var hd: Dictionary = G.HERBS.get(p.herb, {})
 			out.append(["✦", hd.get("n", "Herb"), at, Color("9be07a") if p.available() else Color(1, 1, 1, 0.3), "Herb patch  ·  %s" % ("ripe" if p.available() else "regrowing"), 18])
 	if show_foes:
@@ -273,7 +272,7 @@ func _draw_map() -> void:
 		if p.x < -30 or p.y < -30 or p.x > S.x + 30 or p.y > S.y + 30: continue
 		var sz: int = mk[5]
 		hud._txt(c, hud.brush if sz >= 20 else hud.sans_b, p + Vector2(0, sz * 0.35), mk[0], sz, mk[3], HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
-		if sz >= 30 or (zoom >= 2.4 and sz >= 26) or (zoom >= 3.5 and sz >= 20):
+		if sz >= 30 or (zoom >= 2.4 and sz >= 26) or (zoom >= 3.5 and sz >= 20) or (mk[0] == "✦" and zoom >= 1.6):   # herbs: named once zoomed in a little
 			hud._txt(c, hud.sans, p + Vector2(0, sz * 0.35 + 22), mk[1], 15, Color(mk[3], minf(1.0, mk[3].a + 0.2)), HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
 	# the realm filter: pulsing gold rings round the best grounds for the chosen realm
 	if best_for >= 0:

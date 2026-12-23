@@ -231,3 +231,14 @@ F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_us
 - Qi Sense marks only the best cultivation spot and the best training spot open to you.
 - Pace (- / =) now goes below 20%: 15, 10, 5, 2 and 1%.
 - Old saves keep the share of their current stage. `-- run=zone_list` prints every cultivation and training zone with its multiplier.
+
+## Eepy batch 7: fixes and comfort
+- Bug reports: hair sits close to the skull (no helmet), eyes brought forward in their sockets, time and weather no longer overlap the stones box.
+- The body breakthrough can always be attempted (Shift+B): short of the Max Health requirement the tempering drains you until you die.
+- Pills no longer interrupt meditation, training or a breakthrough, and can be taken in quick succession.
+- Training no longer builds fatigue.
+- The sheathed sword crosses the middle of the back.
+- The map no longer marks chests; herb patches show their names.
+- Brighter moonlight and night ambience.
+- The flying cloud is gone (flight is always the sword); fast flight no longer makes the robe stream off and snap back.
+- Foes heal fully when you leave their range or they lose you.

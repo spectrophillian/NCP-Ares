@@ -196,17 +196,17 @@ func _process(dt: float) -> void:
 	var lp := Vector3(cos(arc) * 0.85, maxf(0.2, absf(sin(arc)) * 0.8), 0.4).normalized()
 	sun.look_at_from_position(Vector3.ZERO, -lp, Vector3.UP)
 	var dusk := clampf(1.0 - absf(up) * 4.0, 0.0, 1.0) * (1.0 - s)   # warm light near sunrise and sunset
-	var light_e := lerpf(0.5, 1.6, day_k) * (1.0 - 0.15 * dusk)
+	var light_e := lerpf(1.05, 1.6, day_k) * (1.0 - 0.15 * dusk)   # a bright moon: nights stay readable
 	sun.light_energy = lerpf(light_e, light_e * 0.2, s) + _flash * 5.0
 	var day_col := SUN_COL.lerp(Color("ffb070"), dusk * 0.7)
-	sun.light_color = Color("8fa4d8").lerp(day_col, day_k).lerp(Color("b9c6e6"), s).lerp(Color("e6f0ff"), minf(1.0, _flash))
+	sun.light_color = Color("aabde8").lerp(day_col, day_k).lerp(Color("b9c6e6"), s).lerp(Color("e6f0ff"), minf(1.0, _flash))
 	sky_mat.set_shader_parameter("storm", s)
 	sky_mat.set_shader_parameter("flash", _flash * 0.6)
 	sky_mat.set_shader_parameter("night", 1.0 - day_k)
 	sky_mat.set_shader_parameter("dusk", dusk)
 	sky_mat.set_shader_parameter("cover", wx.cover)
-	env.ambient_light_energy = lerpf(0.45, 0.75, day_k) * lerpf(1.0, 0.7, s) + _flash * 1.5
-	var fog_c := Color("2a3244").lerp(FOG.lerp(Color("c89a78"), dusk * 0.35), day_k)
+	env.ambient_light_energy = lerpf(0.8, 0.75, day_k) * lerpf(1.0, 0.7, s) + _flash * 1.5
+	var fog_c := Color("3c4a66").lerp(FOG.lerp(Color("c89a78"), dusk * 0.35), day_k)
 	env.fog_light_color = fog_c.lerp(Color("343a42") * lerpf(0.5, 1.0, day_k), s)
 	env.fog_density = lerpf(fog_base * wx.fog, 0.009, st)
 	env.adjustment_saturation = lerpf(1.0, 0.75, s) * lerpf(0.8, 1.0, day_k)

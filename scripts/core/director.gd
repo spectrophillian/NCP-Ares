@@ -153,7 +153,7 @@ func draw_challenger(at: Vector3) -> bool:
 func calm_foes() -> void:
 	for e in foes:
 		if not is_instance_valid(e): continue
-		e.awake = false; e.s = "idle"
+		e.awake = false; e.s = "idle"; if e.alive(): e.hp = e.max_hp
 		if e.type == "boss": e.hp = e.max_hp; boss_engaged = false
 
 func on_foe_killed(e: Foe) -> void:

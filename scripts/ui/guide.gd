@@ -40,7 +40,7 @@ const PAGES := [
 		"After a breakthrough you go straight back to what you were doing: meditating or training.",
 		"Past the requirement you keep gathering at about a third of the speed: enough Max Qi or Max Health for the next stages too means a breakthrough leaps them all, but never a tribulation.",
 		"A seal turns beneath you while you cultivate: qi seals for meditation, body seals for training. It gains a ring and grows with every realm. Scroll out to see it whole.",
-		"Flying from a tribulation (sword, cloud, or hanging high in the air) brings Heaven's Wrath: twice the strikes, twice as fast, twice as wide, three times the bolts."]],
+		"Flying from a tribulation (on the sword, or hanging high in the air) brings Heaven's Wrath: twice the strikes, twice as fast, twice as wide, three times the bolts."]],
 	["combat", "Combat", [
 		"Left mouse attacks (combos), right mouse guards. Guarding just before a hit parries it and reflects bolts.",
 		"Shift dodges; hold it to sprint. F (or middle mouse) locks on.",
@@ -55,7 +55,6 @@ const PAGES := [
 		"Qi Condensation: Shift in the air dashes once per jump (Air Dash).",
 		"Foundation: Shift while striking breaks into a Gale Lunge that cuts every foe in its path.",
 		"Golden Core: Shift again during a roll vanishes you a few metres on (Shadow Step, 6 qi).",
-		"Nascent Soul: with your blade sheathed (Y), jump three times to soar on a cloud. A little slower than the sword, and lighter on your qi.",
 		"Every dodge, dash, lunge and shadow step costs stamina (the thin pale bar under your health). It refills quickly once you stop: use them often, but you cannot spam them.",
 		"Tab → Techniques lists every movement art and when it opens."]],
 	["mast", "Weapons and masteries", [

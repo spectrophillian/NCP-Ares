@@ -133,6 +133,17 @@ def build(cid):
 			if n.type == "TEX_IMAGE" and n.image and "eye" in n.image.name.lower():
 				p = os.path.join(os.path.dirname(n.image.filepath_raw), "%s_eye.png" % eyes)
 				if os.path.exists(bpy.path.abspath(p)): n.image = bpy.data.images.load(p, check_existing=True)
+	# the low-poly eyeballs sit deep in the sockets: bring them 2.5 mm forward (front is where the eyes are)
+	if eye_obj:
+		me = eye_obj.data
+		ey = sum(v.co.y for v in me.vertices) / max(1, len(me.vertices))
+		by = sum(v.co.y for v in body.data.vertices) / max(1, len(body.data.vertices))
+		fwd = -0.0025 if ey < by else 0.0025
+		if me.shape_keys:
+			for kb in me.shape_keys.key_blocks:
+				for d in kb.data: d.co.y += fwd
+		for v in me.vertices: v.co.y += fwd
+		print("eyes moved forward %.4f (eye y %.3f, body y %.3f)" % (fwd, ey, by))
 	arm = ObjectService.find_object_of_type_amongst_nearest_relatives(body, "Skeleton")
 	# match the animation library's names
 	for old, new in (("head", "Head"), ("Root", "root")):

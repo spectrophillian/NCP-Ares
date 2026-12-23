@@ -656,8 +656,7 @@ func _sheet_techs(v: Control) -> void:
 			["冲", "Air Dash", 1, "Shift in the air", "Burst through the air once per jump; you hang for a breath."],
 			["剑", "Sword Flight", 2, "Space three times", "Ride your flying sword: Space rises, Ctrl sinks, double-tap W for speed."],
 			["风", "Gale Lunge", 2, "Shift while striking", "Break off a strike into a long dash that cuts every foe on its way."],
-			["影", "Shadow Step", 3, "Shift again mid-roll", "Vanish and reappear several metres on (6 qi)."],
-			["云", "Cloud Soaring", 4, "Space three times, blade sheathed (Y)", "Fly without a sword on a summoned cloud: a little slower, gentler on your qi."]]:
+			["影", "Shadow Step", 3, "Shift again mid-roll", "Vanish and reappear several metres on (6 qi)."]]:
 		var ok: bool = G.realm() >= mv[2]
 		row.call(mv[0], mv[1], (mv[3]) if ok else "opens at %s" % G.realm_data(mv[2]).n, mv[4], ok)
 	var st2: Dictionary = G.MANUALS.step
@@ -1588,8 +1587,8 @@ func _paint_corner(c: Control, S: Vector2, m: Main) -> void:
 	if m.world and m.world.atmo:   # time of day and weather
 		var at: Atmosphere = m.world.atmo
 		var dayc := at.day_k > 0.5
-		_txt(c, sans, Vector2(x + 18, y + 66), "%s %s  ·  %s" % ["☀" if dayc else "☾", at.clock_text(), at.WEATHER[at.weather].n], 17, Color("f0e0b0") if dayc else Color("aab8e0"), HORIZONTAL_ALIGNMENT_RIGHT, -1, 4)
-	y += 104
+		_txt(c, sans, Vector2(x + 18, y + 80), "%s %s  ·  %s" % ["☀" if dayc else "☾", at.clock_text(), at.WEATHER[at.weather].n], 17, Color("f0e0b0") if dayc else Color("aab8e0"), HORIZONTAL_ALIGNMENT_RIGHT, -1, 4)
+	y += 118
 	if G.mission != "":
 		var ms: Dictionary = G.MISSIONS[G.mission]
 		_txt(c, serif, Vector2(x, y), ms.n, 21, PAPER, HORIZONTAL_ALIGNMENT_RIGHT, -1, 5)
@@ -1667,7 +1666,7 @@ func _paint_hints(c: Control, S: Vector2, m: Main) -> void:
 			if G.bfull(): s += "  ·  training on (slower) builds toward leaps"
 		_txt(c, serif, Vector2(cx, y), s, 21, Color("ff9070") if z.harm > 0.0 else Color("ffc090"), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
 	elif p.ride:
-		_txt(c, serif, Vector2(cx, y), ("Soaring on a cloud" if p.cloud else "Riding the sword") + "  ×%.1f speed (max qi)" % p.flight_mult() + "   Space rise · Ctrl sink · double-tap W for speed · sink to the ground to step off", 20, Color("9fe9ff"), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
+		_txt(c, serif, Vector2(cx, y), "Riding the sword" + "  ×%.1f speed (max qi)" % p.flight_mult() + "   Space rise · Ctrl sink · double-tap W for speed · sink to the ground to step off", 20, Color("9fe9ff"), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
 	elif p.zone_note != "":
 		_txt(c, sans, Vector2(cx, y + 10), p.zone_note, 17, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
 

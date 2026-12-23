@@ -22,7 +22,7 @@ const COMBO_FIST := [
 ]
 const ATK_SPEED := 1.25
 const SWIM_SPEED := 6.2
-const FLIGHT_CEIL := 420.0   # absolute height sword and cloud flight can reach
+const FLIGHT_CEIL := 420.0   # absolute height sword flight can reach
 const FATIGUE_RATE := 0.45   # training tires more slowly than it used to (was 1.0)
 const ATK_MOVE := 3.2
 const SWIM_SPRINT := 9.0
@@ -93,8 +93,6 @@ func spend_stamina(cost: float) -> bool:
 var stam_flash_t := 0.0
 func roll_cost() -> float:
 	return 25.0 - 3.0 * G.manuals.step
-var cloud := false          # flying on a cloud (no sword) instead of the blade
-var cloud_fx: Node3D
 var _dash_press := -9.0     # time of the last Shift press (Shadow Step: press again mid-roll)
 var _lunge_hit := {}
 var _lunge_k := 1.0
@@ -110,21 +108,6 @@ func _ready() -> void:
 	var steel := (board.get_node("Blade") as MeshInstance3D).material_override.duplicate() as StandardMaterial3D
 	steel.emission_enabled = true; steel.emission = Color("7fe0ff"); steel.emission_energy_multiplier = 1.4
 	(board.get_node("Blade") as MeshInstance3D).material_override = steel
-	cloud_fx = _make_cloud(); cloud_fx.visible = false; add_child(cloud_fx)
-
-## A soft heap of cloud under the feet for Cloud Soaring.
-func _make_cloud() -> Node3D:
-	var root := Node3D.new()
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.95, 0.97, 1.0, 0.82); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.emission_enabled = true; m.emission = Color("cfe8ff"); m.emission_energy_multiplier = 0.6; m.roughness = 1.0
-	var rng := RandomNumberGenerator.new(); rng.seed = 9
-	for i in 9:
-		var s := SphereMesh.new(); var r := rng.randf_range(0.32, 0.6); s.radius = r; s.height = r * 1.3; s.radial_segments = 8; s.rings = 4
-		var mi := MeshInstance3D.new(); mi.mesh = s; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var a := i * TAU / 9.0
-		mi.position = Vector3(cos(a) * rng.randf_range(0.2, 0.75), -0.12 + rng.randf_range(-0.08, 0.05), sin(a) * rng.randf_range(0.2, 0.9))
-		root.add_child(mi)
-	return root
 
 func dress() -> void:
 	if rig: rig.queue_free(); remove_child(rig)
@@ -164,7 +147,7 @@ func free_to_act() -> bool:
 		"cast": return t > 0.32
 		"tech": return t > 0.6
 		"call": return t > 0.4
-		"pill": return t > 0.6
+		"pill": return t > 0.12
 	return false
 
 func _act() -> void:
@@ -234,8 +217,7 @@ func _jump() -> void:
 		rig.play("NinjaJump_Start", 0.05, 1.6, true)
 	elif G.realm() > 1 and qi > 5.0 * G.qi_k() and state == "move":
 		ride = true; ride_y = global_position.y + 1.0
-		cloud = false   # always the flying sword
-		Sfx.play("cast", -6.0, 1.3); Fx.ring(global_position, Color("e8f4ff") if cloud else Color("7fe0ff"), 2.2, 0.3)
+		Sfx.play("cast", -6.0, 1.3); Fx.ring(global_position, Color("7fe0ff"), 2.2, 0.3)
 
 ## Y: sheathe the blade on the back (and fight bare-handed) or draw it again.
 func toggle_sheathe() -> void:
@@ -319,7 +301,7 @@ func _breach() -> void:
 	if d.trib or air or ride or swimming: return
 	if G.lvl >= G.LAST and G.blvl >= G.BLAST: return
 	var want_body := Input.is_key_pressed(KEY_SHIFT) or (G.bfull() and not G.full()) or G.lvl >= G.LAST
-	if not (G.bfull() if want_body else G.full()):
+	if not want_body and not G.full():
 		var cur := G.body_power() if want_body else G.qi_power()
 		var rq := G.body_req(G.blvl) if want_body else G.qi_req(G.lvl)
 		Fx.say(chest(2.2), "%s %s / %s needed" % ["Max health" if want_body else "Max qi", G.fmt(cur), G.fmt(rq)], Color("ff9080") if want_body else Color("9fe9ff"), 20)
@@ -330,8 +312,8 @@ func _breach() -> void:
 	breach_body = want_body
 	# the breakthrough is paid for: qi for the qi ladder, health for the body
 	var cost := bt_cost(breach_body)
-	if breach_body and hp <= cost + 1.0:
-		Fx.say(chest(2.2), "Not enough health to temper the body (needs %s)" % G.fmt(cost), Color("ff9080"), 20); return
+	if breach_body and not G.bfull():   # you may always try the body: short of the requirement the tempering kills
+		Main.I.hud.toast("Max health %s of %s: the tempering will tear the body apart." % [G.fmt(G.body_power()), G.fmt(G.body_req(G.blvl))], Color("ff9080"))
 	if not breach_body and qi < cost:
 		Fx.say(chest(2.2), "Not enough qi to break through (needs %s)" % G.fmt(cost), Color("9fe9ff"), 20); return
 	breach_from = state if state in ["sit", "train"] else "move"
@@ -470,8 +452,9 @@ func _pill(id: String) -> void:
 	if int(G.pills.get(id, 0)) <= 0:
 		Fx.say(chest(2.2), "No %s left" % G.PILLS[id].n, Color("f6eddb"), 18); return
 	G.pills[id] -= 1
-	state = "pill"; t = 0.0
-	rig.play("Consume", 0.1, 1.6, true)
+	if not state in ["sit", "train", "breach"]:   # meditating or training goes on while you swallow it
+		state = "pill"; t = 0.0
+		rig.play("Consume", 0.1, 1.6, true)
 	match id:
 		"heal": heal_t = 2.0; Fx.burst(chest(), Color("8ff0a0"), 20, 2.0, 0.15, 1.0, -1.0)
 		"qi": qi = max_qi(); Fx.burst(chest(), Color("7fe0ff"), 20, 2.0, 0.15, 1.0, -1.0)
@@ -638,7 +621,7 @@ func _physics_process(dt: float) -> void:
 	_step_cultivation(dt)
 	match state:
 		"move":
-			var sp := (24.0 if ride_fast else 13.0) * (0.85 if cloud else 1.0) * flight_mult() if ride else ((SWIM_SPRINT if sprint else SWIM_SPEED) * G.mast_mult("swim") if swimming else (2.2 if block else (11.0 if sprint else 7.0) * G.move_mult()))
+			var sp := (24.0 if ride_fast else 13.0) * flight_mult() if ride else ((SWIM_SPRINT if sprint else SWIM_SPEED) * G.mast_mult("swim") if swimming else (2.2 if block else (11.0 if sprint else 7.0) * G.move_mult()))
 			sp *= (0.5 if slow_t > 0.0 else 1.0) * (1.25 if G.refine_t > 0.0 else 1.0) * (G.buff("speed") if not ride else 1.0)
 			sp *= _pace(ride)
 			var tr = Main.I.director.trib
@@ -648,7 +631,7 @@ func _physics_process(dt: float) -> void:
 			if block and near: face(dir_to(near), 18.0, dt)
 			elif wish.length() > 0.1: face(wish, 12.0, dt)
 			if ride:
-				qi -= (3.0 if cloud else 5.0) * G.qi_k() * dt; grip = 4.0
+				qi -= 5.0 * G.qi_k() * dt; grip = 4.0
 				rig.play("Spell_Simple_Idle", 0.3)
 			elif swimming:
 				grip = 4.5
@@ -782,7 +765,6 @@ func _physics_process(dt: float) -> void:
 				G.add_body(G.body_rate() * z.mult * dt)
 				G.add_mast("body", dt * (1.0 + 0.25 * log(z.mult) / log(2.0)))
 				G.add_mast("fist", dt * 0.25)
-				G.fatigue = minf(100.0, G.fatigue + z.tire * dt * FATIGUE_RATE * (0.5 if G.buff("calm") > 1.0 else 1.0))
 			if wish.length() > 0.3 or guard_held: _stand()
 			draw_t += dt
 			if draw_t > 18.0:
@@ -805,8 +787,13 @@ func _physics_process(dt: float) -> void:
 		"breach":
 			var k := breach_k()
 			# the cost drains away over the channel
-			var drain := bt_cost(breach_body) / maxf(0.2, G.bt_time(breach_body)) * dt
-			if breach_body: hp = maxf(1.0, hp - drain)
+			# short of the body's requirement the whole requirement drains: the tempering kills you
+			var cost := bt_cost(breach_body) if (not breach_body or G.bfull()) else G.body_req(G.blvl) * 1.05
+			var drain := cost / maxf(0.2, G.bt_time(breach_body)) * dt
+			if breach_body:
+				hp -= drain
+				if hp <= 0.0:
+					hp = 0.0; die(); return
 			else: qi = maxf(0.0, qi - drain)
 			if randf() < dt * (20.0 + 60.0 * k):
 				var a := randf() * TAU; var r := lerpf(3.4, 0.6, k)
@@ -872,13 +859,8 @@ func _physics_process(dt: float) -> void:
 		Fx.burst(global_position + Vector3(0, 0.1, 0), Color("a89878"), 8, 2.0, 0.45, 0.5, 1.0, 0.0, true)
 		Sfx.play("step", -6.0)
 	if global_position.y < -20.0: global_position = Main.I.world.arrays[0].pos + Vector3(0, 1, 0)
-	board.visible = ride and not cloud
-	cloud_fx.visible = ride and cloud
-	if ride and cloud:
-		cloud_fx.position = vis_pos - global_position
-		cloud_fx.rotation.y += 0.0
-		if randf() < 0.6: Fx.motes(global_position + Vector3(randf_range(-0.7, 0.7), -0.1, randf_range(-0.7, 0.7)), Color("e8f4ff"), 1, 0.22, 0.6, -0.4)
-	elif ride:
+	board.visible = ride
+	if ride:
 		# blade forward and flat, its middle under the feet (the hilt is the model's origin)
 		board.rotation = Vector3(PI * 0.5, yaw, 0)
 		_board_base = Vector3(0, 0.05, 0) - Basis(Vector3.UP, yaw) * Vector3(0, 0, 1.75)

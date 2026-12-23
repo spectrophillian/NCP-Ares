@@ -290,6 +290,30 @@ func _ready() -> void:
 	print("pill-boosted breakthrough: level %d -> %d (leapt %d, stops before the tribulation at %d), cult %s" % [lv0, G.lvl, G.lvl - lv0 - 1, (lv0 / 9 + 1) * 9 - 1, G.fmt(G.cult)])
 	G.buffs = []; G.lvl = 19; G.cult = 0.0
 	print("rank 0 / 27 / 54: foe hp %s / %s / %s, foe dmg %s / %s / %s; arts qi ×%.2f / ×%.1f / ×%s" % [G.fmt(G.hp_at(0, 0)), G.fmt(G.hp_at(27, 27)), G.fmt(G.hp_at(54, 54)), G.fmt(G.dmg_at(0, 0)), G.fmt(G.dmg_at(27, 27)), G.fmt(G.dmg_at(54, 54)), G.qi_floor(0) / 60.0, G.qi_floor(27) / (60.0 + 12 * 27), G.fmt(G.qi_floor(54) / (60.0 + 12 * 54))])
+	# eepy batch 7: always attempt the body, pills keep you sitting, no training fatigue, foes heal when you leave
+	G.lvl = 19; G.blvl = 10; G.bpts = 0.0; G.fatigue = 0.0; G.buffs = []; p.hp = p.max_hp(); p.state = "move"
+	p.breach_body = true; p.state = "breach"; p.t = 0.0
+	var died := false
+	for i in 120:
+		await wait(0.05)
+		if p.state == "dead": died = true; break
+	print("body breakthrough short of the requirement: died %s (want true), body level %d (want 10)" % [died, G.blvl])
+	await wait(0.5); p.respawn(); G.fatigue = 0.0
+	p.state = "sit"; G.pills["qi"] = 3
+	p._pill("qi"); await wait(0.05); var st_a: String = p.state
+	p._pill("qi"); await wait(0.05)
+	print("pill while meditating: state %s / %s (want sit), pills left %d (want 1)" % [st_a, p.state, int(G.pills.qi)])
+	p.state = "move"
+	var tz7: Dictionary = m.world.train_zones[0]
+	tp(p, tz7.pos.x, tz7.pos.z); await wait(0.3); G.fatigue = 0.0; p.press("t"); await wait(3.0)
+	print("training 3 s at %s: fatigue %.2f (want 0)" % [tz7.name, G.fatigue]); p.press("t"); await wait(0.3)
+	var lf7: Foe = null
+	for e in d.foes:
+		if is_instance_valid(e) and e.alive() and e.type != "boss": lf7 = e; break
+	if lf7:
+		lf7.awake = true; lf7.s = "chase"; lf7.hp = lf7.max_hp * 0.3
+		tp(p, lf7.global_position.x + 80.0, lf7.global_position.z); await wait(0.6)
+		print("foe left behind: hp %.0f%% (want 100), awake %s" % [100.0 * lf7.hp / lf7.max_hp, lf7.awake])
 	G.pace = 0.2
 	for i in 6: Input.parse_input_event(_key_ev("pace_down"))
 	await wait(0.1); print("pace after six steps down from 20%%: %d%%" % roundi(G.pace * 100.0)); G.pace = 1.0
@@ -400,12 +424,20 @@ func _ready() -> void:
 	p.press("dash"); await wait(0.12); p.press("dash"); await wait(0.15)
 	print("shadow step: moved ", snappedf(Vector2(p.global_position.x - ss0.x, p.global_position.z - ss0.z).length(), 0.1), " m (roll alone ~3)")
 	await wait(0.8)
-	# cloud soaring: sheathed, three jumps
+	# flight is always the sword now (no cloud), even sheathed; fast flight keeps the robe on the body
 	p.press("sheathe"); await wait(0.3); p.qi = p.max_qi()
 	for i in 3: p.press("jump"); await wait(0.3)
-	print("cloud soaring: ride ", p.ride, " cloud ", p.cloud, " board shown ", p.board.visible, " cloud shown ", p.cloud_fx.visible)
-	m.cam.pitch = -0.3; await wait(0.6); await shot("cloud")
-	p.ride = false; p.press("sheathe"); await wait(1.5)
+	print("sheathed flight: ride ", p.ride, " board shown ", p.board.visible)
+	p.ride_fast = true; Input.action_press("move_f"); await wait(2.0)
+	var spd: float = Vector2(p.velocity.x, p.velocity.z).length()
+	var far_pt := 0.0
+	for cs in p.rig.find_children("*", "SkeletonModifier3D", true, false):
+		if cs.get("chains") == null: continue
+		for ch in cs.chains:
+			for q in ch.p: far_pt = maxf(far_pt, Vector2(q.x - p.global_position.x, q.z - p.global_position.z).length())
+	m.cam.pitch = -0.2; await shot("fast_flight"); Input.action_release("move_f")
+	print("fast flight %.0f m/s: farthest cloth point %.2f m from the body (want < 1.5)" % [spd, far_pt])
+	p.ride = false; p.ride_fast = false; p.press("sheathe"); await wait(1.5)
 	# outer lands
 	print("outer lands: ", Terrain.settlements().size(), " settlements, folk ", m.world.folk.size(), ", foes ", d.foes.size(), ", npcs ", m.npcs.size())
 	for i in Terrain.settlements().size():

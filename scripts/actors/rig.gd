@@ -277,7 +277,7 @@ func _dress_head(l: Dictionary, hm: Material, hair: Color, trim: Color) -> void:
 			for q: Vector3 in torso_pts: cz = minf(cz, q.z) if absf(q.y - _bone_xf(chest_bone).origin.y) < 0.08 else cz
 			if cz < -0.05: back_z = cz - 0.06
 		back_sword = _part(_attach(chest_bone), bw, null, Transform3D(_bone_xf(chest_bone).basis.inverse() * Basis.from_euler(Vector3(0.0, 0.0, PI * 0.78)),
-			_bone_xf(chest_bone).basis.inverse() * Vector3(-0.15, 0.2, back_z)))
+			_bone_xf(chest_bone).basis.inverse() * Vector3(0.1, 0.2, back_z)))   # centred: the scabbard crosses the spine
 		back_sword.visible = false
 
 ## The hand blade hides and the one on the back shows while sheathed.

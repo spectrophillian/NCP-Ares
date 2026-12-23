@@ -27,6 +27,7 @@ Status is `open` until fixed. One folder per report.
 - [x] `20261223-005038` [Visual] this pillar in front of me needs to go, just the one behind the gate — fixed: the ring pillar inside the summit gate is gone
 - [x] `20261222-145712` [Gameplay] block footwork instead of sliding, move while attacking, new chests, bigger map with settlements, sect-talk NPCs, a market — fixed: Guard_Walk steps while blocking, steering in strikes, 15 new chests, outer lands with 6 settlements, villager talk weighted by sect distance, Red Lantern Market (Peddler Gao), two rival sects
 - [x] `20261222-161952` [Gameplay] new dashes, flight without a sword, body-realm speed, alchemy gathering speed, technique page headers — fixed: Air Dash / Gale Lunge / Shadow Step, Cloud Soaring (sheathed, Nascent Soul), +4% speed per body realm, +1% gather speed per alchemy level, Techniques tab in categories
-- [ ] `20261223-093635` [Visual] character hair too big for their head
-- [ ] `20261223-093654` [Visual] eyes too far back in the sockets
-- [ ] `20261223-093712` [Visual] eyes vanish at this angle
+- [x] `20261223-093635` [Visual] character hair too big for their head — fixed: hair cap pulled in close to the skull (about half the thickness), bangs closer too
+- [x] `20261223-093654` [Visual] eyes too far back in the sockets — fixed: eyeballs brought 2.5 mm forward in the sockets
+- [x] `20261223-093712` [Visual] eyes vanish at this angle — fixed with the eyes brought forward
+- [x] `20261223-110759` [Visual] time and weather are overlapping with the spirit stones and renown box — fixed: time and weather moved below the stones box
