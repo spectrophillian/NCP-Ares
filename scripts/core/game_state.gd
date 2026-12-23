@@ -142,9 +142,19 @@ func realm(l := -1) -> int:
 func brealm(b := -1) -> int:
 	return mini(BODY.size() - 1, (blvl if b < 0 else b) / MINORS)
 static func qi_need(l: int) -> float:
-	return 30.0 * pow(1.38, l) * pow(2.6, l / 9)
+	return 30.0 * pow(1.45, l) * pow(2.8, l / 9)
 static func body_need(b: int) -> float:
-	return 60.0 * pow(1.3, b) * pow(2.4, b / 9)
+	return 60.0 * pow(1.34, b) * pow(2.6, b / 9)
+## Base seconds of plain meditation / training per stage: grows exponentially with every breakthrough.
+static func stage_secs(l: int) -> float:
+	return 40.0 * pow(1.08, l)
+static func body_secs(b: int) -> float:
+	return 40.0 * pow(1.07, b)
+## Share of a stage a kill is worth, shrinking at the same rate as stages lengthen (against the old pace).
+static func kill_scale(l: int) -> float:
+	return 25.0 * pow(1.045, l) / stage_secs(l)
+static func kill_scale_body(b: int) -> float:
+	return 25.0 * pow(1.045, b) / body_secs(b)
 func need() -> float:
 	return qi_need(lvl)
 func bneed() -> float:
@@ -208,10 +218,10 @@ func qi_rate() -> float:
 	var k: float = METHODS[method].qi[m] if m >= 0 else 1.0
 	k *= serene_mult() * rep_mult() * core_mult() * blood_mult() * gear_mult("pendant") * buff("qi") * mast_mult("qi")
 	if path == "demonic": k *= 0.75
-	return need() / (25.0 * pow(1.045, lvl)) * k
+	return need() / stage_secs(lvl) * k
 ## Body points per second while training, before the place's multiplier and fatigue.
 func body_rate() -> float:
-	return bneed() / (25.0 * pow(1.045, blvl)) * serene_mult() * blood_mult() * gear_mult("weights") * buff("body") * mast_mult("body") * (0.5 if fatigue >= 100.0 else 1.0)
+	return bneed() / body_secs(blvl) * serene_mult() * blood_mult() * gear_mult("weights") * buff("body") * mast_mult("body") * (0.5 if fatigue >= 100.0 else 1.0)
 ## Breakthrough speed multiplier.
 func btr() -> float:
 	var m := method_tier()

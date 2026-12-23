@@ -122,9 +122,9 @@ func on_foe_killed(e: Foe) -> void:
 	G.on_kill(e.type)
 	G.add_mast(G.WEAPONS[G.cur_weapon()].mast, 3.0)
 	# essence: a share of a stage at the foe's own rank, so weaker foes give less and less
-	var xp: float = G.qi_need(e.lv) * e.stats.xp / 100.0 * (1.4 if G.path == "beast" else 1.0)
+	var xp: float = G.qi_need(e.lv) * G.kill_scale(e.lv) * e.stats.xp / 100.0 * (1.4 if G.path == "beast" else 1.0)
 	for i in 5: _orb(e.chest(), xp / 5.0, false)
-	G.add_body(minf(G.body_need(e.lv), G.bneed()) * 0.03 * e.stats.xp / 10.0)
+	G.add_body(minf(G.body_need(e.lv), G.bneed()) * G.kill_scale_body(e.lv) * 0.03 * e.stats.xp / 10.0)
 	var st: int = e.stats.stones + (randi() % 2)
 	var worth := maxf(1.0, roundf(G.stone_scale(e.lv) * G.stone_mult()))
 	_drops(e)
