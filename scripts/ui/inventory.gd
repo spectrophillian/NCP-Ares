@@ -43,7 +43,7 @@ func _collect() -> Dictionary:
 		var rid: String = k.get_slice(":", 0); var gr := int(k.get_slice(":", 1))
 		var r: Dictionary = G.RECIPES[rid]
 		var failed := rid == "failed"
-		var mult: String = "1.1" if failed else str(G.GRADE_MULT[gr])
+		var mult: String = "1.1" if failed else "%.2f" % G.elixir_mult(rid, gr)
 		var drink := func():
 			var msg: String = G.take_elixir(k)
 			if msg != "":

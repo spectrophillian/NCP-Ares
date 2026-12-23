@@ -124,6 +124,9 @@ func dress() -> void:
 		pants = (Color("cdc6b6") if G.female else Color("3e3b36")) if G.realm() < 2 else Color("d9dcd4"), skirt = (r.robe as Color).lerp(Color("efe9da"), 0.75), crown = G.realm() > 2 and G.path in ["", "righteous"]}
 	look.merge(Outfits.PATH_LOOK.get(G.path, {}), true)
 	look.merge(Outfits.SUB_LOOK.get(G.sub, {}), true)
+	if G.pink():   # the price of more than ten permanent health or qi pills
+		var hot := Color("ff3fb4")
+		look.merge({robe = hot, trim = Color("ff8ad8"), pants = hot, skirt = Color("ff9ee0"), skin = Color("ff7ac8"), hair = Color("ff2aa0")}, true)
 	make_rig(look)
 	rig.set_sheathed(G.sheathed)
 	lotus = LotusPose.new(); rig.skel.add_child(lotus)

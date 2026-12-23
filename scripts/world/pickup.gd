@@ -142,8 +142,8 @@ func harvest(by_assistant := false) -> void:
 	if not available(): return
 	var lvl := G.harvest_lvl()
 	var age := age_floor
-	var cap := mini(5, age_floor + 2 + lvl / 20)
-	while age < cap and randf() < minf(0.6, 0.2 + 0.004 * lvl): age += 1
+	var cap := mini(G.AGES.size() - 1, age_floor + 2 + lvl / 20)
+	while age < cap and randf() < minf(0.6, 0.2 + 0.004 * lvl) * pow(0.75, age): age += 1   # every older tier is rarer
 	var n := 1 + (1 if randf() < minf(0.6, 0.1 + 0.002 * lvl) else 0)
 	G.add_herb(herb, age, n)
 	ready_t = G.time + 60.0

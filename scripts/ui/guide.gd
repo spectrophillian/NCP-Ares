@@ -90,8 +90,7 @@ const PAGES := [
 		"Waystones stand at the sect, the valley crossroads, every settlement and every cultivation isle. Touch one to attune, then travel between attuned stones (not mid-fight)."]],
 	["assist", "Harvesting assistants", [
 		"Herb-mistress Yun stands beside Alchemist Lu. Finish her tasks to hire up to three assistants.",
-		"Assistants gather from ready herb patches on their own, wherever you are. Each one more makes the whole crew twice as fast.",
-		"Stat pills from the cauldron (Ox-Blood Vitality, Qi Sea Expansion, Tiger Fang) raise health, qi or strike for good. Older herbs and more alchemy mastery make them stronger."]],
+		"Assistants gather from ready herb patches on their own, wherever you are. Each one more makes the whole crew twice as fast."]],
 	["sword", "Sword flight", [
 		"From Foundation, press jump three times to step onto your flying sword.",
 		"Hold Space to rise and Ctrl to sink; it holds its height when you let go. Double-tap W for full speed.",

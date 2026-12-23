@@ -1002,7 +1002,8 @@ func _concoct_page(id: String, who: String, note := "") -> void:
 			_btn(v, "%s %s    needs %s" % [r.g, r.n, ", ".join(nt)], func(): pass, false)
 			continue
 		var gb := G.grade_of(G.potency(best)); var gw := G.grade_of(G.potency(weak))
-		_btn(v, "%s %s with your best herbs    %s    (%s)" % [r.g, r.n, (G.GRADES[gb] + " grade") if gb >= 0 else "too weak: will fail", r.d], func(): _do_concoct(id, who, rid, true))
+		var eff: String = ("%s ×%.2f for %d min" % [r.d, G.stat_mult(roundi(G.potency(best))), roundi(G.stat_dur(roundi(G.potency(best))) / 60.0)]) if r.get("scaled", false) else r.d
+		_btn(v, "%s %s with your best herbs    %s    (%s)" % [r.g, r.n, (G.GRADES[gb] + " grade") if gb >= 0 else "too weak: will fail", eff], func(): _do_concoct(id, who, rid, true))
 		if weak != best:
 			_btn(v, "      ... with your weakest herbs    %s" % ((G.GRADES[gw] + " grade") if gw >= 0 else "too weak: will fail"), func(): _do_concoct(id, who, rid, false))
 	_btn(v, "Back", func(): _npc_page(id, who))

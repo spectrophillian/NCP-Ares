@@ -525,11 +525,16 @@ func _ready() -> void:
 	await wait(1.2); await shot("summit_arena"); p.ride = false; p.god = false
 	# batch C: permanent stat pills, timed soft elixirs, harvesting assistants
 	var hp0: float = G.max_hp(); var q0: float = G.max_qi(); var s0: float = G.power()
-	for rid in ["vital", "qisea", "tiger"]:
-		G.elixirs["%s:3" % rid] = 2
-		print("pill ", G.elixir_text("%s:3" % rid))
-		G.take_elixir("%s:3" % rid); G.take_elixir("%s:3" % rid)
-	print("after 2 of each Expert-grade stat pill: health ×%.3f, qi ×%.3f, strike ×%.3f" % [G.max_hp() / hp0, G.max_qi() / q0, G.power() / s0])
+	G.buffs = []
+	for sk in ["vital:0:40", "qisea:5:1440", "tiger:5:3600"]:
+		G.elixirs[sk] = 1; print("stat pill ", sk, ": ", G.elixir_text(sk)); G.take_elixir(sk)
+	print("timed stat pills: health ×%.2f, qi ×%.2f, strike ×%.2f" % [G.max_hp() / hp0, G.max_qi() / q0, G.power() / s0])
+	G.buffs = []
+	print("herb ages: %d tiers, oldest %s" % [G.AGES.size(), G.AGES[-1]])
+	var pk_was: Dictionary = G.perm_n.duplicate()
+	G.perm_n.hp = 11; p.dress(); await wait(0.5)
+	print("pink after 11 health pills: %s" % G.pink()); await shot("pink")
+	G.perm_n = pk_was; p.dress()
 	G.elixirs["swift:5"] = 1; print("elixir ", G.elixir_text("swift:5")); G.take_elixir("swift:5")
 	print("swift buff speed ×%.2f" % G.buff("speed"))
 	var yun: Node = null

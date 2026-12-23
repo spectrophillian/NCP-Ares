@@ -111,4 +111,8 @@ static func _build(w: World, r: int) -> void:
 	var ws := Pickup.new(); root.add_child(ws)
 	ws.setup_waystone("isle%d" % r, c + Vector3(-4.0, 0.0, -14.0), bname)
 	w.pickups.append(ws)
-	live[r] = {root = root, arr = arr, tz = tz, sz = sz, pk = [ws]}
+	# an old herb patch on every cultivation isle: the higher the realm, the older the herbs
+	var hp := Pickup.new(); root.add_child(hp)
+	hp.setup_herb("isleherb%d" % r, c + Vector3(14.0, 0.0, 10.0), G.HERBS.keys()[r % G.HERBS.size()], mini(G.AGES.size() - 1, 2 + (r - FIRST) / 2))
+	w.pickups.append(hp)
+	live[r] = {root = root, arr = arr, tz = tz, sz = sz, pk = [ws, hp]}

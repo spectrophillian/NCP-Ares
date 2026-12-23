@@ -235,7 +235,7 @@ func stone_mult() -> float:
 func max_hp(l := -1, b := -1) -> float:
 	return hp_at(blvl if b < 0 else b, lvl if l < 0 else l) * (1.0 + 0.12 * manuals.body) * path_hp() * gear_mult("robe") * buff("hp") * float(perm.hp)
 func max_qi(l := -1) -> float:
-	return (60.0 + 12.0 * (lvl if l < 0 else l)) * float(perm.qi)
+	return (60.0 + 12.0 * (lvl if l < 0 else l)) * float(perm.qi) * buff("maxqi")
 func power(l := -1) -> float:
 	return dmg_at(lvl if l < 0 else l, blvl) * (1.0 + 0.08 * manuals.body) * path_dmg() * gear_mult("sword") * buff("str") * refine_mult() * float(perm.str)
 
@@ -398,7 +398,7 @@ const HERBS := {
 	flameorchid = {n = "Flame Orchid", aff = "yang", time = 7.0},
 }
 const AFF := {earth = {n = "Earth", col = Color("c8a060")}, heaven = {n = "Heaven", col = Color("cfe6ff")}, yin = {n = "Yin", col = Color("b070e0")}, yang = {n = "Yang", col = Color("ff7a3a")}}
-const AGES := ["1-year", "10-year", "100-year", "1,000-year", "10,000-year", "100,000-year"]
+const AGES := ["1-year", "10-year", "100-year", "1,000-year", "10,000-year", "100,000-year", "1,000,000-year", "10,000,000-year", "100,000,000-year"]
 
 # Alchemy: four herbs in, one elixir out. Grade from the herbs' total potency (10 per age step) and mastery.
 const RECIPES := {
@@ -409,18 +409,17 @@ const RECIPES := {
 	serene = {n = "Serene Heart Pill", g = "宁", need = ["yin", "yin", "yin", "yin"], stat = "calm", dur = 600.0, d = "clears fatigue and halves new fatigue"},
 	swift = {n = "Swift Wind Pill", g = "风", need = ["heaven", "heaven", "yang", "yang"], stat = "speed", dur = 300.0, d = "movement speed", soft = 0.2},
 	stone = {n = "Stone Skin Pill", g = "石", need = ["earth", "earth", "earth", "yin"], stat = "def", dur = 300.0, d = "toughness (damage taken divided)", soft = 0.4},
-	# permanent: each one raises a stat for good; the gain grows with grade (herb age + mastery) and alchemy mastery,
-	# and shrinks a little with every pill of its kind already taken
-	vital = {n = "Ox-Blood Vitality Pill", g = "元", need = ["yang", "yang", "earth", "earth"], stat = "hp", perm = true, dur = 0.0, d = "max health, permanently"},
-	qisea = {n = "Qi Sea Expansion Pill", g = "海", need = ["heaven", "heaven", "heaven", "yin"], stat = "qi", perm = true, dur = 0.0, d = "max qi, permanently"},
-	tiger = {n = "Tiger Fang Pill", g = "虎", need = ["yang", "yang", "yin", "earth"], stat = "str", perm = true, dur = 0.0, d = "strike damage, permanently"},
+	# stat pills: timed, and their strength and duration grow with herb age and alchemy mastery (the pill's quality)
+	vital = {n = "Ox-Blood Vitality Pill", g = "元", need = ["yang", "yang", "earth", "earth"], stat = "hp", scaled = true, dur = 120.0, d = "max health"},
+	qisea = {n = "Qi Sea Pill", g = "海", need = ["heaven", "heaven", "heaven", "yin"], stat = "maxqi", scaled = true, dur = 120.0, d = "max qi"},
+	tiger = {n = "Tiger Fang Pill", g = "虎", need = ["yang", "yang", "yin", "earth"], stat = "str", scaled = true, dur = 120.0, d = "strike damage"},
 	failed = {n = "Failed Pill", g = "渣", need = [], stat = "qi", dur = 300.0, d = "a little qi gathering"},
 	# blessings of the path halls (not brewed: bought with merit from the hall masters)
 	bless_righteous = {n = "Radiant Virtue Blessing", g = "正", need = [], stat = "bt", dur = 900.0, d = "breakthrough speed"},
 	bless_demonic = {n = "Abyssal Lotus Blessing", g = "魔", need = [], stat = "str", dur = 900.0, d = "strike damage"},
 	bless_beast = {n = "Wildroar Blessing", g = "妖", need = [], stat = "hp", dur = 900.0, d = "max health"},
 }
-var perm := {hp = 1.0, qi = 1.0, str = 1.0}     # permanent multipliers from stat pills
+var perm := {hp = 1.0, qi = 1.0, str = 1.0}     # permanent multipliers from stat pills (the pills are gone; kept at 1)
 # harvesting assistants, hired through Herb-mistress Yun's three tasks
 var assistants := 0
 var hq_on := false     # a task is running
@@ -433,16 +432,22 @@ const HERB_QUESTS := [
 ## Herbs an assistant crew gathers per second: each extra assistant doubles everyone's pace.
 func assistant_rate() -> float:
 	return 0.0 if assistants <= 0 else assistants * pow(2.0, assistants - 1) / 120.0
-var perm_n := {hp = 0, qi = 0, str = 0}         # how many of each were taken
+var perm_n := {hp = 0, qi = 0, str = 0}         # how many of each were taken (kept: see pink())
 
-## Permanent gain of one stat pill of grade `gr`, as a fraction (0.012 = +1.2%).
-func perm_gain(stat: String, gr: int) -> float:
-	return 0.01 * GRADE_MULT[gr] * (1.0 + mast_lvl("alchemy") / 100.0) / (1.0 + int(perm_n[stat]) * 0.04)
+## Cultivators who swallowed more than ten of the old permanent health or qi pills glow bright pink, for ever.
+func pink() -> bool:
+	return int(perm_n.hp) > 10 or int(perm_n.qi) > 10
+
+## Stat pills: quality q is the brewing potency (herb ages × alchemy mastery). 4 one-year herbs by a novice = 40.
+static func stat_mult(q: int) -> float:
+	return 1.0 + 0.12 * pow(maxf(q, 1) / 40.0, 0.7)
+static func stat_dur(q: int) -> float:
+	return minf(3600.0, 120.0 * sqrt(maxf(q, 1) / 40.0))
 
 ## The strength of a timed elixir: soft stats (speed, toughness) take only part of the grade's multiplier.
 func elixir_mult(rid: String, gr: int) -> float:
 	if rid == "failed": return 1.1
-	var gm: float = GRADE_MULT[gr]
+	var gm: float = GRADE_MULT[mini(gr, GRADE_MULT.size() - 1)]
 	var r: Dictionary = RECIPES[rid]
 	return 1.0 + (gm - 1.0) * float(r.get("soft", 1.0))
 
@@ -450,7 +455,9 @@ func elixir_mult(rid: String, gr: int) -> float:
 func elixir_text(key: String) -> String:
 	var rid := key.get_slice(":", 0); var gr := int(key.get_slice(":", 1))
 	var r: Dictionary = RECIPES[rid]
-	if r.get("perm", false): return "+%.1f%% %s" % [perm_gain(r.stat, gr) * 100.0, r.d]
+	if r.get("scaled", false):
+		var q := int(key.get_slice(":", 2))
+		return "%s ×%.2f for %d min (quality %d)" % [r.d, stat_mult(q), roundi(stat_dur(q) / 60.0), q]
 	return "%s ×%.2f for %d min" % [r.d, elixir_mult(rid, gr), int(r.dur / 60.0)]
 const GRADES := ["Low", "Middle", "High", "Expert", "Master", "Peak"]
 const GRADE_MIN := [40, 80, 120, 160, 200, 240]
@@ -622,7 +629,7 @@ func concoct(rid: String, best: bool) -> Dictionary:
 	if lucky: gr += 1
 	alch_xp += maxi(1, gr + 1)
 	add_mast("alchemy", 4.0 * (maxi(gr, 0) + 2))
-	var key := "%s:%d" % [rid, gr] if ok else "failed:0"
+	var key := ("%s:%d:%d" % [rid, gr, roundi(potency(picked))] if RECIPES[rid].get("scaled", false) else "%s:%d" % [rid, gr]) if ok else "failed:0"
 	elixirs[key] = int(elixirs.get(key, 0)) + 1
 	changed.emit(); save()
 	return {ok = ok, rid = rid if ok else "failed", grade = maxi(gr, 0), lucky = lucky}
@@ -638,15 +645,10 @@ func buff_limit() -> int:
 func take_elixir(key: String) -> String:
 	var rid := key.get_slice(":", 0); var gr := int(key.get_slice(":", 1))
 	var r: Dictionary = RECIPES[rid]
-	if r.get("perm", false):   # a permanent stat pill: no meridian slot needed
-		var g := perm_gain(r.stat, gr)
-		perm[r.stat] = float(perm[r.stat]) * (1.0 + g); perm_n[r.stat] = int(perm_n[r.stat]) + 1
-		elixirs[key] = int(elixirs[key]) - 1
-		if elixirs[key] <= 0: elixirs.erase(key)
-		toast.emit("%s: %s +%.1f%% for good (now ×%.3f)" % [r.n, {hp = "health", qi = "qi pool", str = "strike"}[r.stat], g * 100.0, perm[r.stat]], Color("ffe08a"))
-		changed.emit(); save()
-		return ""
 	var mult: float = elixir_mult(rid, gr)
+	var dur: float = r.dur
+	if r.get("scaled", false):
+		var q := int(key.get_slice(":", 2)); mult = stat_mult(q); dur = stat_dur(q)
 	for b in buffs:
 		if b.k == rid:
 			if b.mult > mult: return "A stronger %s is already working." % r.n
@@ -654,7 +656,7 @@ func take_elixir(key: String) -> String:
 	if buffs.size() >= buff_limit(): return "Your meridians hold no more (limit %d; a stronger body holds more)." % buff_limit()
 	elixirs[key] = int(elixirs[key]) - 1
 	if elixirs[key] <= 0: elixirs.erase(key)
-	buffs.append({k = rid, stat = r.stat, mult = mult, t = r.dur})
+	buffs.append({k = rid, stat = r.stat, mult = mult, t = dur})
 	if r.stat == "calm": fatigue = 0.0
 	changed.emit()
 	return ""
@@ -808,6 +810,12 @@ func load_game() -> bool:
 		# old saves: 4 realms of 3 stages. Map each old stage onto three new ones and start the body where it was.
 		lvl = lvl * 3; cult = 0.0; ess = 0.0; blvl = lvl / 2
 	lvl = clampi(lvl, 0, LAST); blvl = clampi(blvl, 0, BLAST)
+	# the permanent stat pills were removed: their bonuses go, leftover pills crumble (the count stays, see pink())
+	perm = {hp = 1.0, qi = 1.0, str = 1.0}
+	for ek in elixirs.keys():
+		if not RECIPES.has(str(ek).get_slice(":", 0)): elixirs.erase(ek)
+	for bi in range(buffs.size() - 1, -1, -1):
+		if buffs[bi].k != "meal" and not RECIPES.has(buffs[bi].k): buffs.remove_at(bi)
 	if not METHODS.has(method): method = "still"
 	if not d.has("mast"): mast.alchemy = alch_xp * 6.0   # alchemy xp from before masteries
 	if not d.has("mast") or not d.mast.has("gather"): mast.gather = harvest_xp * 10.0   # harvesting from before it was a mastery

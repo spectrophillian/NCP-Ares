@@ -126,7 +126,7 @@ func _items() -> void:
 	_b(r, "None", func(): for k in G.PILLS: G.pills[k] = 0)
 	_head("Herbs and elixirs")
 	r = _row("Herbs", "%d kinds" % G.herbs.size())
-	for age in [0, 2, 4]: _b(r, "All %s" % G.AGES[age], func(): for h in G.HERBS: G.herbs["%s:%d" % [h, age]] = int(G.herbs.get("%s:%d" % [h, age], 0)) + 4)
+	for age in [0, 2, 4, 8]: _b(r, "All %s" % G.AGES[age], func(): for h in G.HERBS: G.herbs["%s:%d" % [h, age]] = int(G.herbs.get("%s:%d" % [h, age], 0)) + 4)
 	_b(r, "Clear", func(): G.herbs.clear())
 	r = _row("Elixirs", "%d kinds  ·  %d working" % [G.elixirs.size(), G.buffs.size()])
 	_b(r, "One of each (High)", func():
