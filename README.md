@@ -216,3 +216,9 @@ F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_us
 ## Eepy batch 4: renown by path
 - Demonic: your strikes cut down villagers, sect disciples and Righteous disciples too (infamy +40/80/120 × (realm+1), and blood stones); they come back after ten minutes. Infamy's gift climbs exponentially to its peak at 50K infamy (blood stones ×3, health ×4.5 with the path), then fades slowly (×0.74 of it at 500K, ×0.59 at 5M).
 - Beast: renown from missions and from killing demonic-sect foes (Blood River disciples, blood and demonic cultivators, masters, Ember Wardens; +25 × (realm+1)). Renown speeds movement and herb gathering: +10% per tenfold, up to +80%.
+
+## Eepy batch 5: vistas and blade styles
+- Six vistas in the outer lands, drawn from Chinese landscapes: the Stone Forest of Ten Thousand Spires (karst pillars), Dragon-Spine Terraces (rice terraces round a pavilion), Moonlit Pagoda Lake (pagoda, arched bridge, lantern pavilion), Hanging Cloud Monastery (red-pillared halls pinned to a cliff), Ridge of the Long Wall (wall and watchtowers along a ridge) and the Cliff of the Carved Sage (a seated stone sage in a cliff face). Each has a gate, braziers, and a mark on the map.
+- Not every realm floats now: every other realm from 7 on (7, 9, 11 ...) has its cultivation grounds and hunting ground at a vista on the ground; the others keep their sky isles. The map's best-grounds filter points at whichever it is.
+- Jian and dao fight differently: the jian keeps its quick three-cut flow; the dao has its own heavier chain: a hooking slash, a broad cut, then a big overhead chop (more damage and knockback per swing, slower).
+- tools/vista_shot.gd: `godot --path . -- run=vista_shot [kind ...]` photographs the vistas with a throwaway character.

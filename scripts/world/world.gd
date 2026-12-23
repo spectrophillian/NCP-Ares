@@ -51,6 +51,7 @@ func build(progress: Callable) -> void:
 	_summit()
 	var to := Time.get_ticks_msec()
 	Outlands.build(self)
+	Vistas.build(self)
 	folk = Outlands.folk_of(self) + Outlands.path_folk(self)
 	print("outlands in %d ms" % (Time.get_ticks_msec() - to))
 	_mist()

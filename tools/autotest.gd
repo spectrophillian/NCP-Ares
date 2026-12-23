@@ -661,6 +661,30 @@ func _ready() -> void:
 	await shot("boss")
 	await wait(2.0)
 	await shot("boss2")
+	# eepy batch 5: separate dao animations, ground vistas
+	var wpn_was: String = G.weapon; var sh_was: bool = G.sheathed
+	G.weapons["dao"] = true; G.sheathed = false
+	for wk in ["jian", "dao"]:
+		G.weapon = wk; p.dress(); await wait(0.3)
+		var played := []
+		for si in 3:
+			p.state = "move"; p.strike(); await wait(0.12); played.append(p.rig.cur); await wait(0.45)
+		print("%s combo: %s" % [wk, played])
+	G.weapon = wpn_was; G.sheathed = sh_was; p.dress()
+	print("vistas: ", Vistas.list().map(func(v): return "%s @ (%d, %d)" % [v.n, int(v.pos.x), int(v.pos.y)]))
+	print("realm grounds: ", range(6, 14).map(func(r): return "%d:%s" % [r, "ground" if Isles.on_ground(r) else "isle"]))
+	p.god = true; m.world.atmo.forced = ""; m.world.atmo.set_weather("clear"); m.world.atmo.wx.rain = 0.0; m.world.atmo.wx.dark = 0.0
+	G.time += fposmod(0.3 - m.world.atmo.clock_phase(), 1.0) * m.world.atmo.DAY_LEN
+	for vv in Vistas.list():
+		var vc := Vistas.ground(vv); var vo: Vector2 = (vv.pos as Vector2).normalized()
+		p.state = "move"; p.hp = p.max_hp(); p.ride = false
+		tp(p, vc.x - vo.x * 58.0, vc.z - vo.y * 58.0, atan2(vo.x, vo.y)); m.cam.pitch = 0.12
+		await wait(1.2); await shot("vista_" + vv.kind)
+		if vv.kind in ["hanging", "colossus"]:   # and from above, close
+			tp(p, vc.x - vo.x * 30.0, vc.z - vo.y * 30.0, atan2(vo.x, vo.y)); p.global_position.y = vc.y + 14.0
+			p.ride = true; p.ride_y = p.global_position.y; m.cam.pitch = 0.0
+			await wait(1.0); await shot("vista_%s_close" % vv.kind); p.ride = false
+	p.god = false
 	# eepy batch 4: demonic infamy (innocents, a curve that peaks and fades), beast renown
 	var path_was: String = G.path; var rep_was: float = G.rep; var blood_was: int = G.blood
 	G.path = "demonic"

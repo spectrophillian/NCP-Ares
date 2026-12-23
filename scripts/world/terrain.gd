@@ -143,6 +143,9 @@ static func _raw(x: float, z: float, n1: FastNoiseLite, n2: FastNoiseLite, n3: F
 			var c: Vector2 = PATH_HALLS[k].pos
 			var e4 := p.distance_to(c) / RIVAL_R
 			if e4 < 1.6: h = lerpf(_site_h(c, n1, n2) + 2.0, h, _ss(0.8, 1.5, e4))
+		for v in Vistas.list():
+			var e5 := p.distance_to(v.pos) / Vistas.R
+			if e5 < 1.6: h = lerpf(_site_h(v.pos, n1, n2) + 1.0, h, _ss(0.8, 1.5, e5))
 	return h
 
 static func build_paths() -> void:
@@ -204,6 +207,7 @@ static func generate() -> void:
 	var n2 := FastNoiseLite.new(); n2.seed = 8; n2.frequency = 0.03; n2.fractal_octaves = 3
 	var n3 := FastNoiseLite.new(); n3.seed = 21; n3.frequency = 0.006; n3.fractal_octaves = 5; n3.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	build_paths(); _stamp_paths()
+	Vistas.list()   # built here, once: the height rows below read it from many threads at once
 	# rows on worker threads: each writes its own row array, joined afterwards
 	_rows.resize(N)
 	var task := WorkerThreadPool.add_group_task(Terrain._height_row.bind(n1, n2, n3), N, -1, true, "terrain heights")
@@ -296,6 +300,7 @@ static func _splat_row(iz: int, n2: FastNoiseLite) -> void:
 				for t in settlements(): road = maxf(road, 0.8 * (1.0 - _ss(TOWN_R * 0.55, TOWN_R * 0.95, p.distance_to(t.pos))))
 				for k in ["blood", "fang"]: paved = maxf(paved, 1.0 - _ss(RIVAL_R * 0.7, RIVAL_R * 0.82, p.distance_to(SECT_HOMES[k].pos)))
 				for k in PATH_HALLS: paved = maxf(paved, 1.0 - _ss(RIVAL_R * 0.7, RIVAL_R * 0.82, p.distance_to(PATH_HALLS[k].pos)))
+				for v in Vistas.list(): paved = maxf(paved, 1.0 - _ss(Vistas.R * 0.75, Vistas.R * 0.9, p.distance_to(v.pos)))
 			var col := Color(maxf(road * 0.95, shrine * 0.5 * fn), forest * (1.0 - road), paved, river)
 			row[ix * 4] = col.r8; row[ix * 4 + 1] = col.g8; row[ix * 4 + 2] = col.b8; row[ix * 4 + 3] = col.a8
 	_rows[iz] = row

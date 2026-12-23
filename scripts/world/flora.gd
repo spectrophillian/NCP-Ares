@@ -128,6 +128,7 @@ static func wild(x: float, z: float, max_slope := 0.45) -> bool:
 	if Vector2(x, z).length() > 540.0:
 		for t in Terrain.settlements(): if Vector2(x, z).distance_to(t.pos) < Terrain.TOWN_R + 4.0: return false
 		for k in ["blood", "fang"]: if Vector2(x, z).distance_to(Terrain.SECT_HOMES[k].pos) < Terrain.RIVAL_R + 4.0: return false
+		for v in Vistas.list(): if Vector2(x, z).distance_to(v.pos) < Vistas.R * 1.6: return false
 	if 1.0 - Terrain.normal(x, z).y > max_slope: return false
 	return true
 

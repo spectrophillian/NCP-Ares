@@ -153,6 +153,14 @@ func _unhandled_input(ev: InputEvent) -> void:
 		_: return
 	get_viewport().set_input_as_handled()
 
+## Which realms' grounds lie at a vista (the first few).
+func _vista_realms(v: Dictionary) -> String:
+	var rs := []
+	for r in range(Isles.FIRST, Isles.FIRST + 40):
+		if Isles.on_ground(r) and Isles.vista_of(r) == v: rs.append(G.realm_data(r).n)
+		if rs.size() >= 2: break
+	return ("  ·  grounds of %s" % " and ".join(rs)) if rs.size() else ""
+
 ## The realm filter steps through off, your own realm, then every major realm up to a couple past yours.
 func _cycle_best(d: int) -> void:
 	var top := maxi(11, G.realm() + 2)
@@ -168,9 +176,9 @@ func _best_spots(r: int) -> Array:
 	var w: World = Main.I.world
 	var out := []
 	if r >= Isles.FIRST:   # from here on the Floating Isles are the richest grounds
-		var c := Isles.spot(r)
-		out.append(["Qi and body: %s isle" % G.realm_data(r).n, Vector2(c.x, c.z), hud.JADE])
-		out.append(["Hunting isle", Vector2(c.x + 46.0, c.z), Color("ff8a6a")])
+		var c := Isles.spot(r); var hs := Isles.hunt_spot(r)
+		out.append(["Qi and body: %s" % (Isles.vista_of(r).n if Isles.on_ground(r) else "%s isle" % G.realm_data(r).n), Vector2(c.x, c.z), hud.JADE])
+		out.append(["Hunting ground" if Isles.on_ground(r) else "Hunting isle", Vector2(hs.x, hs.z), Color("ff8a6a")])
 		return out
 	var bq := {}; var bt := {}
 	for a in w.arrays:
@@ -204,6 +212,7 @@ func _marks() -> Array:
 	for k in Terrain.PATH_HALLS:
 		var ph: Dictionary = Terrain.PATH_HALLS[k]
 		out.append([G.PATHS[k].g, ph.n, ph.pos, ph.fire, "Hall of the %s  ·  friendly to its walkers  ·  path-only terrace and ring, blessings" % G.PATHS[k].n, 30])
+	for v in Vistas.list(): out.append([v.g, v.n, v.pos, Color("e8dcc0"), "Vista  ·  a sight of the outer lands%s" % _vista_realms(v), 28])
 	for i in 4: out.append(["关", "Mountain Pass", Terrain.PASSES[i] * 470.0, Color("c8c0b0"), "A way through the wall to the outer lands", 22])
 	for z in w.spawn_zones:   # hunting grounds with their fixed foe levels
 		if not z.has("lvr"): continue

@@ -7,6 +7,13 @@ const COMBO := [
 	{anim = "Sword_Regular_B", hit = 0.27, chain = 0.36, end = 0.53, mul = 1.15, reach = 2.6, kb = 4.0, rec = "Sword_Regular_B_Rec", tilt = 0.4, arc = 2.4},
 	{anim = "Sword_Regular_C", hit = 0.65, chain = 0.95, end = 1.15, mul = 2.0, reach = 3.2, kb = 11.0, rec = "", tilt = -0.1, arc = 4.4},
 ]
+# the dao fights differently from the jian: a hooking slash, a great diagonal cleave, an overhead chop.
+# Slower and heavier: more damage and knockback, wider arcs.
+const COMBO_DAO := [
+	{anim = "Melee_Hook", hit = 0.25, chain = 0.36, end = 0.47, mul = 1.1, reach = 2.5, kb = 5.0, rec = "Melee_Hook_Rec", tilt = 0.3, arc = 3.0},
+	{anim = "Sword_Attack", hit = 0.38, chain = 0.62, end = 0.85, mul = 1.45, reach = 2.9, kb = 7.0, rec = "", tilt = -0.3, arc = 3.4},
+	{anim = "TreeChopping", hit = 0.17, chain = 0.5, end = 0.7, mul = 2.3, reach = 3.0, kb = 12.0, rec = "", tilt = 0.0, arc = 3.0},
+]
 # bare hands (blade sheathed): jab, cross, hook
 const COMBO_FIST := [
 	{anim = "Punch_Jab", hit = 0.2, chain = 0.3, end = 0.46, mul = 0.8, reach = 2.0, kb = 2.5, rec = "", tilt = 0.0, arc = 1.2},
@@ -239,7 +246,7 @@ func toggle_sheathe() -> void:
 	G.changed.emit()
 
 func combo_list() -> Array:
-	return COMBO_FIST if G.sheathed else COMBO
+	return COMBO_FIST if G.sheathed else (COMBO_DAO if G.weapon == "dao" else COMBO)
 func aspd() -> float:
 	return ATK_SPEED * G.strike_speed()
 
