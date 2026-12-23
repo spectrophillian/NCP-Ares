@@ -167,6 +167,7 @@ func _act() -> void:
 		if interact_target and state in ["move", "sit", "train"]:
 			if interact_target is Pickup:
 				if interact_target.kind == "herb": start_gather(interact_target)
+				elif interact_target.kind == "waystone": Main.I.hud.open_waystone(interact_target)
 				else: interact_target.open_chest()
 			else: Main.I.hud.open_npc(interact_target)
 		return

@@ -84,6 +84,10 @@ const PAGES := [
 		"At Alchemist Lu's cauldron four herbs of the right natures make an elixir: faster breakthroughs, more qi, better training, more strike and health, or calm.",
 		"Only a few elixirs work at once; a stronger body holds more.",
 		"Your Alchemy mastery raises the potency of every pill, and so its grade. See Weapons and masteries."]],
+	["isles", "Floating Isles and waystones", [
+		"From Void Refinement on, every realm has its own pair of sky islands: a cultivation isle (qi array and proving ring for that realm, far richer than the valley) and a hunting isle of foes at that realm's levels.",
+		"The isles near your realm appear above the valley as you climb. Fly to them; their signs and beacons show from far off.",
+		"Waystones stand at the sect, the valley crossroads, every settlement and every cultivation isle. Touch one to attune, then travel between attuned stones (not mid-fight)."]],
 	["assist", "Harvesting assistants", [
 		"Herb-mistress Yun stands beside Alchemist Lu. Finish her tasks to hire up to three assistants.",
 		"Assistants gather from ready herb patches on their own, wherever you are. Each one more makes the whole crew twice as fast.",

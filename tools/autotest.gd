@@ -459,6 +459,33 @@ func _ready() -> void:
 	var lv_zone := []
 	for spz3 in m.world.spawn_zones: lv_zone.append("%s %s" % [spz3.id, str(spz3.get("lvr", "-"))])
 	print("zone levels: ", ", ".join(lv_zone))
+	# batch D2: the Floating Isles and waystones
+	var lv_keep := G.lvl; var b_keep := G.blvl
+	G.lvl = 7 * 9 + 2; G.blvl = 7 * 9
+	Isles.update(m.world)
+	print("isles live: ", Isles.live.keys(), "  qi zones %d, train zones %d, spawn zones %d" % [m.world.arrays.size(), m.world.train_zones.size(), m.world.spawn_zones.size()])
+	var isle_r: int = 7
+	var ic := Isles.spot(isle_r)
+	var iz: Dictionary = Isles.live[isle_r].sz
+	for i in 4: m.director._spawn_in(iz)
+	p.god = true
+	tp(p, ic.x - 30.0, ic.z - 30.0, atan2(30.0, 30.0)); p.global_position.y = ic.y + 18.0; p.ride = true; p.ride_y = p.global_position.y; m.cam.pitch = -0.25
+	await wait(1.5); await shot("isle_view")
+	p.ride = false; p.global_position = ic + Vector3(8.0, 1.0, -4.0); await wait(1.0)
+	print("on isle: y %.1f (isle %.1f), qi zone '%s' mult %s" % [p.global_position.y, ic.y, m.world.qi_zone_at(p.global_position).name, G.fmt(m.world.meditation_mult(p.global_position))])
+	var on_isle := 0
+	for f in m.director.foes: if is_instance_valid(f) and f.zone == iz.id and f.global_position.y > ic.y - 10.0: on_isle += 1
+	print("isle foes standing on the hunting isle: %d (levels %s)" % [on_isle, str(iz.lvr)])
+	var wsn := 0
+	for pk in m.world.pickups: if is_instance_valid(pk) and pk.kind == "waystone": wsn += 1; G.ways[pk.id] = true
+	var ws0: Pickup = null
+	for pk in m.world.pickups: if is_instance_valid(pk) and pk.kind == "waystone" and pk.id == "sect": ws0 = pk
+	print("waystones: %d" % wsn)
+	m.hud.open_waystone(ws0); await wait(0.3); await shot("waystone_menu"); m.hud.close_dialog()
+	G.lvl = lv_keep; G.blvl = b_keep; G.ways = {}
+	Isles.update(m.world); await wait(0.2)
+	print("isles after returning to own realm: ", Isles.live.keys())
+	p.god = false
 	# batch F: the Frost Pass (ice foes, snow) and the summit arena
 	var fz: Dictionary = {}
 	for spz2 in m.world.spawn_zones: if spz2.id == "pass": fz = spz2

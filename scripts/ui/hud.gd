@@ -721,6 +721,33 @@ func open_npc(n: Node) -> void:
 	Sfx.play("page", -8.0)
 	_npc_page(n.id, n.title)
 
+## Waystones: attune on first touch; travel to any attuned stone (not mid-fight or under the tribulation).
+func open_waystone(pk: Pickup) -> void:
+	if not G.ways.has(pk.id):
+		G.ways[pk.id] = true; G.save()
+		Sfx.play("gong", -12.0, 1.5, 0.0); Fx.ring(pk.global_position, Color("8fe9ff"), 3.0, 0.6)
+		toast("Attuned to the %s waystone" % pk.herb, Color("8fe9ff"))
+	dlg_npc = null
+	Main.I.dialog(true)
+	Sfx.play("page", -8.0)
+	var busy: bool = Main.I.director.in_combat() or Main.I.director.trib != null
+	var v := _page(pk.title, "The stone hums. Name an attuned waystone and step through." if not busy else "The stone will not answer while blood is up or the heavens are watching.")
+	for ws in Main.I.world.pickups:
+		if not is_instance_valid(ws) or ws.kind != "waystone" or ws == pk: continue
+		var known: bool = G.ways.has(ws.id)
+		var dist: float = ws.global_position.distance_to(pk.global_position)
+		_btn(v, ("%s    %d m" % [ws.herb, roundi(dist)]) if known else "· · ·   not yet attuned", func():
+			close_dialog()
+			var p: Player = Main.I.player
+			Fx.burst(p.chest(), Color("8fe9ff"), 30, 4.0, 0.2, 0.6, 0.0)
+			p.ride = false; p.velocity = Vector3.ZERO
+			p.global_position = ws.global_position + ws.global_basis.z * 2.2 + Vector3(0, 0.3, 0)
+			Main.I.cam.target = p.global_position + Vector3(0, 1.5, 0)
+			Sfx.play("cast", -4.0, 0.7); Fx.ring(p.global_position, Color("8fe9ff"), 3.0, 0.6)
+			toast("You step out at the %s waystone" % ws.herb, Color("8fe9ff")), known and not busy)
+	_btn(v, "Leave", close_dialog)
+	_focus_first(v)
+
 func close_dialog() -> void:
 	_clear(); screen = "game"
 	Main.I.dialog(false)

@@ -25,6 +25,20 @@ static func build(parent: Node3D) -> void:
 	print("far lights: %d" % points.size())
 	points = []
 
+## Far glows for something built after the world (the Floating Isles): a small MultiMesh of their own.
+static func add_live(parent: Node3D, pts: Array) -> void:
+	if mat == null: return
+	var q := QuadMesh.new(); q.size = Vector2(1, 1)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = q
+	mm.instance_count = pts.size()
+	for i in pts.size():
+		mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * 4.0), pts[i][0]))
+		mm.set_instance_color(i, pts[i][1])
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = AABB(Vector3(-1000, -400, -1000), Vector3(2000, 1200, 2000))
+	parent.add_child(mi)
+
 static func set_night(k: float, haze: float) -> void:
 	if mat:
 		mat.set_shader_parameter("night", k); mat.set_shader_parameter("haze", haze)

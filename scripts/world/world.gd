@@ -26,6 +26,7 @@ func build(progress: Callable) -> void:
 	await get_tree().process_frame
 	var tg := Time.get_ticks_msec()
 	Glow.points = []
+	Isles.clear()
 	Terrain.generate()
 	print("terrain generated in %d ms" % (Time.get_ticks_msec() - tg))
 	Mats.setup_globals()
@@ -621,6 +622,11 @@ func _pickups() -> void:
 		["camp", Vector2(-218, 96), "rare"], ["shrine", Vector2(214, 162), "rare"], ["south", Vector2(24, 204), "rare"], ["glade", Vector2(240, -60), "rare"],
 		["ridge", Vector2(-230, 284), "treasure"], ["frost", Vector2(60, 300), "treasure"], ["summit", Vector2(40, 340), "treasure"],
 	] + Outlands.chests()
+	# waystones at the major places: the sect, the valley crossroads and every settlement
+	var ways := [["sect", "Azure Cloud Sect", at(8.5, Terrain.STAIR_BOT.y + 12.0)], ["valley", "Valley Crossroads", at(12.0, 61.0)]]
+	for t in Terrain.settlements(): ways.append([t.id, t.n, at(t.pos.x + 2.0, t.pos.y - 9.0)])
+	for wy in ways:
+		var ws := Pickup.new(); add_child(ws); ws.setup_waystone(wy[0], wy[2], wy[1]); pickups.append(ws)
 	for c in chests:
 		var pk := Pickup.new(); add_child(pk)
 		var cp := at(c[1].x, c[1].y, -0.05)

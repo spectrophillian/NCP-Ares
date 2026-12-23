@@ -72,9 +72,9 @@ func near_cultivation(x: float, z: float) -> bool:
 
 func _spawn_in(z: Dictionary) -> void:
 	for i in 40:
-		var a := randf() * TAU; var rr := randf_range(0.0, z.r * (1.0 + i / 20.0))   # widen the search if the middle is off limits
+		var a := randf() * TAU; var rr := randf_range(0.0, z.r * (1.0 if z.has("y") else 1.0 + i / 20.0))   # widen the search if the middle is off limits
 		var x: float = z.pos.x + sin(a) * rr; var zz: float = z.pos.y + cos(a) * rr
-		if Terrain.h(x, zz) < 1.0 or near_cultivation(x, zz): continue
+		if not z.has("y") and (Terrain.h(x, zz) < 1.0 or near_cultivation(x, zz)): continue
 		# every zone has its own fixed levels: foes no longer grow with you
 		var lv: int = randi_range(z.lvr[0], z.lvr[1]) if z.has("lvr") else clampi(G.lvl + z.lv + randi_range(-1, 1), z.get("min", 0), G.LAST)
 		var kind: String = z.kinds[randi() % z.kinds.size()]
@@ -84,7 +84,7 @@ func _spawn_in(z: Dictionary) -> void:
 			var alive := foes.filter(func(f): return is_instance_valid(f) and f.alive() and f.type == ek).size()
 			var rested: bool = G.time - float(elite_dead.get(ek, -9999.0)) > ELITE_RESPAWN
 			if alive == 0 and rested: kind = ek; lv = clampi((z.lvr[1] + 2) if z.has("lvr") else lv + 1, 0, G.LAST)
-		spawn(kind, Vector3(x, Terrain.h(x, zz) + 0.3, zz), lv, z.id)
+		spawn(kind, Vector3(x, float(z.y) if z.has("y") else Terrain.h(x, zz) + 0.3, zz), lv, z.id)
 		return
 
 func _step_spawns(dt: float) -> void:
@@ -513,7 +513,7 @@ func _physics_process(dt: float) -> void:
 	foes = foes.filter(func(e): return is_instance_valid(e))
 	_step_assistants(dt)
 	_beacon_t -= dt
-	if _beacon_t <= 0.0: _beacon_t = 1.0; world().update_beacons()
+	if _beacon_t <= 0.0: _beacon_t = 1.0; world().update_beacons(); Isles.update(world())
 	_lod_t -= dt
 	if _lod_t <= 0.0: _lod_t = 0.5; _step_lod()
 	_step_spawns(dt)

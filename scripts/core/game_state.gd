@@ -564,6 +564,7 @@ func move_mult() -> float:
 	return 1.0 + 0.006 * blvl
 var pace := 1.0        # the share of your gained speed you choose to use (- and = keys), 0.2 to 1
 var sense_on := true   # Qi Sense switched on (K)
+var ways := {}         # waystones attuned: id -> true
 func sense() -> bool:
 	return sense_on and techs.has("sense")
 
@@ -762,7 +763,7 @@ func to_dict() -> Dictionary:
 		kills = kills, time = time, won = won, sat = sat, stones = stones, merit = merit,
 		pills = pills, manuals = manuals, mission = mission, mission_n = mission_n, missions_done = missions_done, female = female, met_elder = met_elder,
 		gear = gear, herbs = herbs, elixirs = elixirs, buffs = buffs, techs = techs, harvest_xp = harvest_xp, alch_xp = alch_xp, chest_t = chest_t, seen = seen,
-		weapon = weapon, weapons = weapons, sheathed = sheathed, mast = mast, perm = perm, perm_n = perm_n, pace = pace, sense_on = sense_on, assistants = assistants, hq_on = hq_on, hq_n = hq_n}
+		weapon = weapon, weapons = weapons, sheathed = sheathed, mast = mast, perm = perm, perm_n = perm_n, pace = pace, sense_on = sense_on, ways = ways, assistants = assistants, hq_on = hq_on, hq_n = hq_n}
 
 func save() -> void:
 	if slot == "": return
@@ -784,7 +785,7 @@ func load_game() -> bool:
 			for kk in d[k]: dst[kk] = int(d[k][kk])
 		elif k in ["lvl", "blvl", "kills", "stones", "merit", "mission_n", "core", "blood", "dark_n", "harvest_xp", "alch_xp"]:
 			set(k, int(d[k]))
-		elif k in ["missions_done", "techs", "chest_t", "seen", "weapons"]:
+		elif k in ["missions_done", "techs", "chest_t", "seen", "weapons", "ways"]:
 			set(k, d[k])
 		elif k == "mast":
 			for kk in d[k]: if mast.has(kk): mast[kk] = float(d[k][kk])
@@ -823,7 +824,7 @@ func reset() -> void:
 	weapon = "jian"; weapons = {jian = true}; sheathed = false
 	mast = {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0, gather = 0.0}
 	perm = {hp = 1.0, qi = 1.0, str = 1.0}; perm_n = {hp = 0, qi = 0, str = 0}
-	assistants = 0; hq_on = false; hq_n = 0; pace = 1.0; sense_on = true
+	assistants = 0; hq_on = false; hq_n = 0; pace = 1.0; sense_on = true; ways = {}
 	changed.emit()
 
 func wipe() -> void:

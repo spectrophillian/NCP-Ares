@@ -35,6 +35,20 @@ func setup_chest(cid: String, at: Vector3, r: String, yaw := 0.0) -> void:
 	cs.shape = bs; cs.position.y = 0.35; sb.add_child(cs); add_child(sb)
 	_refresh()
 
+## A waystone: touch it once to attune, then travel between attuned stones (the major places only).
+func setup_waystone(wid: String, at: Vector3, place: String) -> void:
+	kind = "waystone"; id = wid; title = "Waystone · " + place; herb = place; verb = "Travel"
+	position = at
+	body = Node3D.new(); add_child(body)
+	var st := Mats.wall_stone()
+	_box(body, Vector3(1.6, 0.4, 1.6), Vector3(0, 0.2, 0), st)
+	_box(body, Vector3(0.8, 2.6, 0.5), Vector3(0, 1.7, 0), st)
+	_box(body, Vector3(0.5, 0.5, 0.52), Vector3(0, 2.4, 0), Mats.glow(Color("8fe9ff"), 3.0, 1.0, false))
+	glow = OmniLight3D.new(); glow.light_color = Color("8fe9ff"); glow.light_energy = 1.0; glow.omni_range = 5.0; glow.position = Vector3(0, 2.4, 0.6); add_child(glow)
+	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(0.8, 3.0, 0.5)
+	cs.shape = bs; cs.position.y = 1.5; sb.add_child(cs); add_child(sb)
+	_refresh()
+
 func setup_herb(hid: String, at: Vector3, kind_id: String, floor_age: int) -> void:
 	kind = "herb"; id = hid; herb = kind_id; age_floor = floor_age; verb = "Gather"
 	title = G.HERBS[herb].n
@@ -59,6 +73,7 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> void:
 	parent.add_child(mi)
 
 func available() -> bool:
+	if kind == "waystone": return true
 	if kind == "chest": return G.time >= float(G.chest_t.get(id, 0.0))
 	return G.time >= ready_t
 
@@ -76,7 +91,9 @@ var _t := 0.0
 func _process(dt: float) -> void:
 	_t += dt
 	if _t > 1.0: _t = 0.0; _refresh()
-	if available() and randf() < dt * (1.5 if kind == "herb" else (0.6 if rarity == "common" else 2.0)):
+	if kind == "waystone":
+		if randf() < dt * 2.0: Fx.motes(global_position + Vector3(randf_range(-0.4, 0.4), 2.0, randf_range(-0.4, 0.4)), glow.light_color, 1, 0.08, 1.2, 0.8)
+	elif available() and randf() < dt * (1.5 if kind == "herb" else (0.6 if rarity == "common" else 2.0)):
 		Fx.motes(global_position + Vector3(randf_range(-0.4, 0.4), 0.6, randf_range(-0.4, 0.4)), glow.light_color, 1, 0.08, 1.2, 0.8)
 
 ## Seconds of gathering this herb takes (beasts are quicker).
