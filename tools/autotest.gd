@@ -233,12 +233,29 @@ func _ready() -> void:
 	for rl in [0, 3, 6, 11]:
 		G.lvl = rl * G.MINORS; G.cult = 0.0; p.dress()
 		tp(p, 60, 30, 0.0); await wait(0.5)
-		p.state = "move"; p.press("c"); await wait(2.2)
-		m.cam.pitch = -0.6
-		await wait(0.4)
+		p.state = "move"; p.press("c"); await wait(3.2)
+		m.cam.pitch = -0.75; m.cam.zoom(rl * 1.2)
+		await wait(0.5)
 		await shot("taiji_%d" % rl)
 		print("taiji realm ", rl, " layers ", p.taiji._layers.size(), " state ", p.state)
+		m.cam.zoom(-rl * 1.2)
 		p.press("c"); await wait(0.6)
+	for bl in [2, 7, 11]:
+		G.blvl = bl * G.MINORS; G.fatigue = 0.0; p.dress()
+		tp(p, 60, 30, 0.0); await wait(0.5)
+		p.state = "move"; p.press("t"); await wait(3.2)
+		m.cam.pitch = -0.75; m.cam.zoom(bl * 1.2)
+		await wait(0.5)
+		await shot("body_seal_%d" % bl)
+		print("body seal realm ", bl, " layers ", p.taiji._layers.size(), " state ", p.state)
+		m.cam.zoom(-bl * 1.2)
+		p.press("t"); await wait(0.6)
+	G.blvl = 20; p.dress()
+	# stage leap: a long full-bar gathering, then a breakthrough
+	G.lvl = 21; G.cult = G.need(); G.full_t = 2000.0; G.fatigue = 0.0
+	var lv0 := G.lvl
+	d.level_up()
+	print("leap chance was 50%%: level %d -> %d" % [lv0, G.lvl])
 	# breakthroughs, low and high
 	for rl in [1, 5, 10]:
 		G.lvl = rl * G.MINORS - 1; G.cult = G.need(); p.dress()
@@ -258,6 +275,27 @@ func _ready() -> void:
 	m.hud.toggle_sheet(); m.hud._show_sheet("mast"); await wait(0.3); await shot("sheet_mast"); m.hud.close_dialog()
 	m.hud.settings.fps = false
 	p.god = false
+	# graphics options: each upscaler / resolution, then back to the player's own settings (never saved)
+	var keep: Dictionary = m.hud.settings.duplicate()
+	m.pause(true); m.hud.show_settings(m.hud.show_pause); await wait(0.3); await shot("options")
+	m.hud.show_graphics(m.hud.show_pause); await wait(0.3); await shot("graphics")
+	m.pause(false)
+	tp(p, 0, -60, PI)
+	for combo in [["448", "bilinear", "off"], ["720", "fsr", "fxaa"], ["1080", "fsr2", "off"], ["native", "bilinear", "taa"], ["1080", "bilinear", "msaa"]]:
+		m.hud.settings.res = combo[0]; m.hud.settings.upscale = combo[1]; m.hud.settings.aa = combo[2]
+		m.hud.settings.retro = combo[0] == "448"; m.hud.settings.shadows = "ultra" if combo[0] == "native" else "high"
+		m.hud.apply_settings(); await wait(1.2)
+		await shot("gfx_%s_%s" % [combo[0], combo[1]])
+		print("gfx %s %s %s: scale %.2f gpu ms %.2f" % [combo[0], combo[1], combo[2], get_viewport().scaling_3d_scale, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())])
+	# lighting A/B in the courtyard
+	tp(p, 6, -150, PI); m.cam.pitch = -0.15
+	for lt in ["ps2", "enhanced"]:
+		for k in ["res", "upscale", "aa", "retro", "shadows"]: m.hud.settings[k] = {res = "448", upscale = "bilinear", aa = "off", retro = true, shadows = "high"}[k]
+		m.hud.settings.lighting = lt; m.hud.apply_settings(); await wait(1.5)
+		await shot("look_%s" % lt)
+		print("lighting %s: gpu ms %.2f" % [lt, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())])
+	for k in keep: m.hud.settings[k] = keep[k]
+	m.hud.apply_settings()
 	for f in foes_new: if is_instance_valid(f): f.queue_free()
 	d.calm_foes()
 	# tribulation

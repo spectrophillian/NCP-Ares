@@ -7,6 +7,13 @@ A small wuxia / cultivation action game in Godot 4.8. Rise from Body Tempering t
 
 (Godot 4.8 lives in `~/.local/opt/godot/`, linked as `~/.local/bin/godot`.) The first launch imports assets, which takes a few minutes. After that the world builds in about 8 seconds.
 
+## Options
+Pause → Options: mouse, UI scale (60–125%), master / effects / ambience / music volume, screen shake, fullscreen, FPS meter.
+Options → Graphics: render resolution (448 lines PS2 default, 720p, 1080p, native), upscaler (bilinear, AMD FSR 1.0, FSR 2.2),
+anti-aliasing (FXAA, TAA, MSAA 4×), lighting (PS2 flat or Enhanced: SSAO, SSIL, volumetric light, soft shadows), shadows, view distance, model detail, frame limit, retro PS2 filter, glow, VSync.
+DLSS is not available: Godot has no built-in support, and the one third-party plugin (godot-latency-upscaling) supports Godot 4.7 only.
+Profiling: `godot --path . -- profile` prints frame times at several spots and with each system switched off.
+
 ## Controls
 | | Keyboard / mouse | Gamepad |
 |---|---|---|

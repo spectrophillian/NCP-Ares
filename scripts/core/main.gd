@@ -92,6 +92,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("run="):
 			var tn: Node = load("res://tools/%s.gd" % arg.substr(4)).new(); tn.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(tn)
+	if "profile" in OS.get_cmdline_user_args():
+		var pf: Node = load("res://tools/profile.gd").new(); pf.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(pf)
 	if "autotest" in OS.get_cmdline_user_args():
 		var at: Node = load("res://tools/autotest.gd").new(); at.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(at)
 

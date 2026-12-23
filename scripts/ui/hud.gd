@@ -30,7 +30,18 @@ var bug_was_paused := false
 var _bug := {}                     # what to restore on close
 const BUG_CATS := ["Visual", "Gameplay", "Movement / physics", "Combat", "UI", "Audio", "Performance", "Other"]
 
-var settings := {sens = 1.0, invert = false, volume = 0.8, calm = false, fullscreen = true, fps = false}
+var settings := {sens = 1.0, ui_scale = 1.0, invert = false, volume = 0.8, sfx = 1.0, amb = 1.0, music = 1.0, calm = false, fullscreen = true, fps = false,
+	res = "448", upscale = "bilinear", aa = "off", shadows = "high", view = "normal", detail = "ps2", glow = true, retro = true, lighting = "enhanced", vsync = true, fps_cap = 0}
+const GFX := {
+	res = ["Render resolution", [["448", "448 lines (PS2)"], ["720", "720p"], ["1080", "1080p"], ["native", "Native"]]],
+	upscale = ["Upscaler", [["bilinear", "Bilinear"], ["fsr", "AMD FSR 1.0"], ["fsr2", "AMD FSR 2.2"]]],
+	aa = ["Anti-aliasing", [["off", "Off"], ["fxaa", "FXAA"], ["taa", "TAA"], ["msaa", "MSAA 4×"]]],
+	shadows = ["Shadows", [["off", "Off"], ["low", "Low"], ["high", "High"], ["ultra", "Ultra"]]],
+	lighting = ["Lighting", [["ps2", "PS2 (flat)"], ["enhanced", "Enhanced (AO, bounce, light shafts)"]]],
+	view = ["View distance", [["near", "Near"], ["normal", "Normal"], ["far", "Far"]]],
+	detail = ["Model detail", [["ps2", "PS2 (coarse)"], ["high", "High"], ["full", "Full"]]],
+	fps_cap = ["Frame limit", [[0, "Unlimited"], [30, "30"], [60, "60"], [120, "120"], [144, "144"], [165, "165"]]],
+}
 var paint: Control
 var ui: Control
 var loading: Control
@@ -80,7 +91,8 @@ func _ready() -> void:
 ## Logical canvas: 1080 lines tall (width follows the aspect), rendered at 540.
 func _fit() -> void:
 	var ws := get_viewport().get_visible_rect().size
-	logical = Vector2(roundf(ws.x * 1080.0 / ws.y / 2.0) * 2.0, 1080.0)
+	var lh := roundf(1080.0 / clampf(float(settings.get("ui_scale", 1.0)), 0.6, 1.25) / 2.0) * 2.0   # bigger UI = fewer logical lines
+	logical = Vector2(roundf(ws.x * lh / ws.y / 2.0) * 2.0, lh)
 	lowres.size = Vector2i(logical / 2.0)
 	lowres.size_2d_override = Vector2i(logical)
 
@@ -399,14 +411,49 @@ func show_settings(back: Callable) -> void:
 	var v := _menu_box(760, 0.3 if screen != "title" else 0.56)
 	v.add_child(_label("OPTIONS", serif, 34, GOLD, HORIZONTAL_ALIGNMENT_CENTER))
 	_slider(v, "Mouse sensitivity", 0.3, 2.5, settings.sens, func(x): settings.sens = x; apply_settings())
-	_slider(v, "Volume", 0.0, 1.0, settings.volume, func(x): settings.volume = x; apply_settings())
+	_slider(v, "UI scale  (%d%%)" % roundi(settings.ui_scale * 100.0), 0.6, 1.25, settings.ui_scale, func(x): settings.ui_scale = x)
+	var us := v.get_child(v.get_child_count() - 1).get_child(1) as HSlider
+	us.drag_ended.connect(func(_c): apply_settings(); show_settings(back))   # rebuild once the drag ends, at the new size
+	_slider(v, "Master volume", 0.0, 1.0, settings.volume, func(x): settings.volume = x; apply_settings())
+	_slider(v, "Effects volume", 0.0, 1.0, settings.sfx, func(x): settings.sfx = x; apply_settings())
+	_slider(v, "Ambience volume", 0.0, 1.0, settings.amb, func(x): settings.amb = x; apply_settings())
+	_slider(v, "Music volume", 0.0, 1.0, settings.music, func(x): settings.music = x; apply_settings())
 	_toggle(v, "Invert vertical look", "invert", back)
 	_toggle(v, "Reduce screen shake", "calm", back)
 	_toggle(v, "Fullscreen", "fullscreen", back)
 	_toggle(v, "Show FPS", "fps", back)
+	_btn(v, "GRAPHICS ▸", func(): show_graphics(back))
 	var sp := Control.new(); sp.custom_minimum_size.y = 20; v.add_child(sp)
 	_btn(v, "BACK", func(): Main.I.save_settings(); back.call())
 	_focus_first(v)
+
+func show_graphics(back: Callable) -> void:
+	_clear()
+	var v := _menu_box(860, 0.22 if screen != "title" else 0.4)
+	v.add_child(_label("GRAPHICS", serif, 34, GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+	var again := func(): show_graphics(back)
+	for k in ["res", "upscale", "aa", "lighting", "shadows", "view", "detail", "fps_cap"]:
+		_cycle(v, k, again)
+	_toggle(v, "Retro PS2 filter", "retro", again)
+	_toggle(v, "Glow", "glow", again)
+	_toggle(v, "VSync", "vsync", again)
+	var note := "448 lines with the retro filter is the intended look. Raise the render resolution for a sharper image; FSR upscales it to your screen. FSR 2 replaces TAA."
+	if settings.upscale != "bilinear" and settings.res == "native": note = "FSR has nothing to upscale at native resolution: pick 720p or 1080p to gain speed."
+	v.add_child(_label(note, sans, 16, DIM))
+	_btn(v, "Reset to defaults", func():
+		var d := {res = "448", upscale = "bilinear", aa = "off", shadows = "high", view = "normal", detail = "ps2", glow = true, retro = true, lighting = "enhanced"}
+		for k in d: settings[k] = d[k]
+		apply_settings(); show_graphics(back))
+	_btn(v, "BACK", func(): Main.I.save_settings(); show_settings(back))
+	_focus_first(v)
+
+## A button that steps through a setting's choices (GFX table).
+func _cycle(v: Control, key: String, again: Callable) -> void:
+	var opts: Array = GFX[key][1]
+	var i := 0
+	for j in opts.size(): if opts[j][0] == settings[key]: i = j
+	_btn(v, "%s    ◂ %s ▸" % [GFX[key][0], opts[i][1]], func():
+		settings[key] = opts[(i + 1) % opts.size()][0]; apply_settings(); again.call())
 
 func _slider(v: Control, text: String, lo: float, hi: float, val: float, cb: Callable) -> void:
 	var h := HBoxContainer.new(); v.add_child(h)
@@ -420,10 +467,18 @@ func _toggle(v: Control, text: String, key: String, back: Callable) -> void:
 
 func apply_settings() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, settings.volume)))
+	if lowres: _fit()
+	for b in [["SFX", "sfx", 0.0], ["Amb", "amb", 0.0], ["Music", "music", -6.0]]:
+		var bi := AudioServer.get_bus_index(b[0])
+		if bi >= 0: AudioServer.set_bus_volume_db(bi, b[2] + linear_to_db(maxf(0.0001, settings[b[1]])))
+	for k in Atmosphere.gfx: Atmosphere.gfx[k] = settings[k]
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = int(settings.fps_cap)
 	var m := Main.I
 	if m:
 		m.calm = settings.calm
 		if m.cam: m.cam.sens = 0.0025 * settings.sens; m.cam.invert = settings.invert
+		if m.world and m.world.atmo: m.world.atmo.apply_gfx()
 	var want := DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.get_name() != "headless" and DisplayServer.window_get_mode() != want:
 		DisplayServer.window_set_mode(want)
@@ -1389,7 +1444,10 @@ func _paint_hints(c: Control, S: Vector2, m: Main) -> void:
 	elif p.state == "sit":
 		var mult := m.world.meditation_mult(p.global_position)
 		var s := "Meditating" + ("  ·  qi ×%s" % G.fmt(mult) if mult > 1.0 else "") + ("  ·  refining essence" if G.ess > 0.5 else "")
-		if G.full(): s += "  ·  qi full: press B"
+		if G.full():
+			s += "  ·  qi full: press B"
+			if G.leap_chance() > 0.0 and not G.major_next(): s += "  ·  stage-leap chance %d%%" % roundi(G.leap_chance() * 100.0)
+			elif G.fatigue <= 20.0: s += "  ·  keep gathering to build a stage-leap chance"
 		elif G.bfull(): s += "  ·  body full: press B"
 		_txt(c, serif, Vector2(cx, y), s, 21, JADE, HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
 		if p.zone_note != "": _txt(c, sans, Vector2(cx, y + 26), p.zone_note, 16, DIM, HORIZONTAL_ALIGNMENT_CENTER, -1, 4)

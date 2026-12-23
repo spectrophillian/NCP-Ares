@@ -388,6 +388,10 @@ var gear := {sword = -1, robe = -1, pendant = -1, ring = -1, weights = -1}
 var weapon := "jian"          # the equipped blade
 var weapons := {jian = true}  # blades owned
 var sheathed := false
+var full_t := 0.0   # seconds spent meditating with a full qi bar (raises the chance to leap a stage; not saved)
+const AUTO_BREAK_PER_SEC := 0.0005   # 0.05% a second, while meditating on a full bar, to break through by itself
+func leap_chance() -> float:
+	return clampf((full_t - 60.0) / 1800.0, 0.0, 0.5)   # starts after a minute, 50% at 31 minutes
 var mast := {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0}   # mastery xp
 var herbs := {}        # "ginseng:2" -> count
 var elixirs := {}      # "breach:3" -> count  (recipe:grade)

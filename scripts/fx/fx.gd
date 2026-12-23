@@ -222,9 +222,10 @@ static func ascend(at: Vector3, col: Color, tier: int, big: bool) -> void:
 		I.get_tree().create_timer(0.18 * (i + 1)).timeout.connect(func(): ring(at, col.lerp(Color.WHITE, 0.2 * i), 8.0 + t * 2.0 + i * 3.0, 0.6, 5.0))
 	# a vast turning seal on the ground
 	if t >= 2.5:
-		var kinds := ["bagua"]
-		if t >= 5.0: kinds.append("runes")
-		if t >= 7.0: kinds.append("star12")
+		var body := col.is_equal_approx(Color("ffb070"))
+		var kinds := ["mountain" if body else "bagua"]
+		if t >= 5.0: kinds.append("chain" if body else "lotus")
+		if t >= 7.0: kinds.append("sun2" if body else "star12")
 		for i in kinds.size():
 			var R := 3.2 + t * 0.4 + i * 1.8
 			var d := Taiji.disc(kinds[i], R, col, 0.7, 1.1)
@@ -234,7 +235,7 @@ static func ascend(at: Vector3, col: Color, tier: int, big: bool) -> void:
 				n.rotation.y = sp * k * 4.0
 				n.scale = Vector3.ONE * maxf(0.01, 1.0 - pow(1.0 - minf(k * 3.0, 1.0), 3.0))
 				(n.material_override as StandardMaterial3D).albedo_color.a = 0.7 * (1.0 - smoothstep(0.55, 1.0, k)))
-		var tj := Taiji.disc("taiji", 1.6 + t * 0.25, col, 1.0)
+		var tj := Taiji.disc("earth" if body else "taiji", 1.6 + t * 0.25, col, 1.0)
 		tj.position = at + Vector3(0, 0.08, 0)
 		I._track(tj, 2.4, func(n: MeshInstance3D, k: float):
 			n.rotation.y = -k * 9.0

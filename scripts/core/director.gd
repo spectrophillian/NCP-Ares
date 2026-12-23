@@ -376,6 +376,11 @@ func end_trib(success: bool) -> void:
 func level_up() -> void:
 	var p := player()
 	G.cult = 0.0; G.ess = 0.0; G.lvl += 1
+	# long gathering on a full bar may leap a stage (never past a tribulation)
+	var leapt := false
+	if G.leap_chance() > 0.0 and G.lvl % G.MINORS != 0 and not G.major_next() and G.lvl < G.LAST and randf() < G.leap_chance():
+		G.lvl += 1; leapt = true
+	G.full_t = 0.0
 	p.hp = p.max_hp(); p.qi = p.max_qi()
 	var r: Dictionary = G.realm_data()
 	var big := G.lvl % G.MINORS == 0
@@ -388,6 +393,9 @@ func level_up() -> void:
 	if big:
 		p.dress()
 		Main.I.hud.banner(r.n, r.art, 5.0)
+	elif leapt:
+		Main.I.hud.banner("Stage Leap!", "Your long gathering surges past a stage: %s %s" % [r.n, G.stage_name()], 3.2)
+		Fx.ascend(p.global_position, r.aura.lerp(Color.WHITE, 0.3), G.realm() + 2, false)
 	else:
 		Main.I.hud.banner("Breakthrough", "%s %s" % [r.n, G.stage_name()], 2.6)
 	G.changed.emit(); G.save()

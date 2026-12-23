@@ -26,13 +26,19 @@ func look(dx: float, dy: float) -> void:
 	yaw -= dx * sens
 	pitch = clampf(pitch - dy * sens * (-1.0 if invert else 1.0), -1.15, 0.6)
 
+## Meditating or training you may pull far back to take in the whole seal; standing up eases back in.
+func max_dist() -> float:
+	var m := Main.I
+	return 24.0 if m and m.player and m.player.state in ["sit", "train", "breach"] else 12.0
+
 func zoom(d: float) -> void:
-	dist = clampf(dist + d, 2.8, 12.0)
+	dist = clampf(dist + d, 2.8, max_dist())
 
 func _process(dt: float) -> void:
 	var m := Main.I
 	if m == null or m.player == null: return
 	var p := m.player
+	if dist > max_dist(): dist = move_toward(dist, max_dist(), dt * 18.0)
 	if get_tree().paused and m.mode != "dialog": return   # pause menu: hold still
 	var talking := m.mode == "dialog" and talk_to != null and is_instance_valid(talk_to)
 	if talking:

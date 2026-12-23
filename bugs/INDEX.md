@@ -24,3 +24,4 @@ Status is `open` until fixed. One folder per report.
 - [x] `20261222-223011` [Other] much is unclear, add simple tutorials in the way of a guidebook
 - [x] `20261222-223135` [Visual] teahouse is partially floating and the other part is buries inside the hill, make it connect properl
 - [x] `20261222-224347` [Visual] the clothes do not work right on female characters. — fixed: panelled skirts (each panel follows its own leg), per-path outfits, garment faces and shading corrected
+- [x] `20261223-005038` [Visual] this pillar in front of me needs to go, just the one behind the gate — fixed: the ring pillar inside the summit gate is gone

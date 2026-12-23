@@ -13,6 +13,7 @@ var _mats := {}    # material cache for foliage overrides
 var _hulls := {}   # mesh -> convex collision shape
 var rng := RandomNumberGenerator.new()
 var grass: GrassField
+const NEAR_LEAF := 70.0   # broadleaf trees keep their full leaf cards within this range
 var macro_tex: Texture2D
 
 func _ready() -> void:
@@ -34,16 +35,25 @@ func tree(kind: String, pos: Vector3, scale := 1.0, tint := Color.WHITE, tint_am
 	if not _proto.has(key): _proto[key] = load("res://assets/models/%s/%s.gltf" % [key.substr(0, key.length() - 2), key])
 	var t: Node3D = _proto[key].instantiate()
 	t.position = pos; t.rotation.y = rng.randf() * TAU; t.scale = Vector3.ONE * scale
+	var leafy := kind == "broad" or kind == "blossom"
 	for mi in t.find_children("*", "MeshInstance3D", true, false):
 		var m: MeshInstance3D = mi
 		m.visibility_range_end = 650.0; m.visibility_range_end_margin = 60.0; m.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		m.lod_bias = 6.0    # the project's coarse LOD threshold strips leaf cards off broadleaf trees
-		for s in m.mesh.get_surface_count():
-			var mat := m.mesh.surface_get_material(s) as BaseMaterial3D
+		for si in m.mesh.get_surface_count():
+			var mat := m.mesh.surface_get_material(si) as BaseMaterial3D
 			if mat == null: continue
 			var nm := mat.resource_name.to_lower()
 			if "twig" in nm or "leaves" in nm or "leaf" in nm:
-				m.set_surface_override_material(s, _foliage_mat(mat, tint, tint_amount, 1.0 if kind == "broad" or kind == "blossom" else 0.6))
+				m.set_surface_override_material(si, _foliage_mat(mat, tint, tint_amount, 1.0 if leafy else 0.6))
+		# the scans are ~200k triangles: let distance pick the LOD. Conifers hold their shape at coarse LODs;
+		# broadleaf leaf cards vanish there, so close up a full-detail copy takes over (HLOD by visibility range)
+		m.lod_bias = 1.5
+		if leafy:
+			var near := m.duplicate() as MeshInstance3D
+			near.lod_bias = 6.0; near.visibility_range_begin = 0.0; near.visibility_range_end = NEAR_LEAF
+			near.visibility_range_end_margin = 8.0; near.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			m.get_parent().add_child(near)
+			m.visibility_range_begin = NEAR_LEAF; m.visibility_range_begin_margin = 8.0
 	add_child(t)
 	var body := StaticBody3D.new(); var cs := CollisionShape3D.new(); var c := CylinderShape3D.new()
 	c.radius = 0.45 * scale; c.height = 6.0; cs.shape = c; cs.position = Vector3(0, 3, 0); body.add_child(cs); t.add_child(body)

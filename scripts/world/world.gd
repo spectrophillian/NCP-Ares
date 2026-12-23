@@ -21,6 +21,7 @@ func at(x: float, z: float, dy := 0.0) -> Vector3: return Vector3(x, Terrain.h(x
 
 func build(progress: Callable) -> void:
 	progress.call(0.05, "Raising the mountains")
+	Taiji.prewarm()   # cultivation seal textures, on a worker thread
 	await get_tree().process_frame
 	Terrain.generate()
 	Mats.setup_globals()
@@ -48,6 +49,7 @@ func build(progress: Callable) -> void:
 	flora.populate()
 	_zones()
 	progress.call(0.9, "Lighting the lanterns")
+	atmo.apply_gfx()   # view distance reaches the trees and grass placed above
 	await get_tree().process_frame
 
 func _terrain_mat() -> ShaderMaterial:
@@ -453,6 +455,7 @@ func _summit() -> void:
 	var st := Mats.pbr("monastery_stone_floor", 3.0, Color("b9b3a7"))
 	b.box(Vector3(56, 1.2, 56), c + Vector3(0, -0.5, 0), st, 0.785, true)
 	for k in 12:
+		if k == 9: continue   # this one stood right inside the gate (bug 20261223-005038)
 		var a := k * TAU / 12.0
 		var p := c + Vector3(cos(a) * 25.0, 0, sin(a) * 25.0)
 		var hh := 6.5 if k % 3 else 9.0

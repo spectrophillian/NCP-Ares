@@ -425,8 +425,8 @@ func _step_taiji(dt: float) -> void:
 	var body := state == "train"
 	var active := state in ["sit", "breach", "train"] and not air
 	if active:
-		if body: taiji.build(G.brealm(), Color("ffb070"))
-		else: taiji.build(G.realm(), G.realm_data().aura)
+		if body: taiji.build("body", G.brealm(), Color("ffb070"))
+		else: taiji.build("qi", G.realm(), G.realm_data().aura)
 	var zm := 1.0
 	if active and Main.I and Main.I.world: zm = Main.I.world.training_at(global_position).mult if body else Main.I.world.meditation_mult(global_position)
 	taiji.step(dt, active, global_position, zm)
@@ -552,6 +552,12 @@ func _physics_process(dt: float) -> void:
 				G.cult = minf(G.need(), G.cult + x + G.qi_rate() * mult * dt)
 				G.ess = minf(G.ess, G.need() - G.cult)
 			if G.lvl < G.LAST: G.add_mast("qi", dt * (1.0 + 0.25 * log(mult) / log(2.0)))
+			# a full bar keeps gathering: the longer, the likelier a stage is leapt; now and then it breaks through unbidden
+			if G.full() and G.fatigue <= 20.0 and not Main.I.director.trib:
+				G.full_t += dt
+				if randf() < G.AUTO_BREAK_PER_SEC * dt:
+					Main.I.hud.banner("Spontaneous Breakthrough", "The gathered qi bursts its banks of its own accord.", 2.4)
+					Main.I.director.break_through()
 			if randf() < dt * (34.0 if mult > 1.0 else 16.0):
 				var a := randf() * TAU; var r := randf_range(1.6, 3.6)
 				Fx.motes(global_position + Vector3(sin(a) * r, randf_range(0.2, 2.2), cos(a) * r), G.realm_data().aura, 1, 0.12, 0.9, 0.3)

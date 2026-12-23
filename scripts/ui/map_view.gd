@@ -38,10 +38,12 @@ func _ready() -> void:
 	if relief == null: relief = ImageTexture.create_from_image(_bake())
 	var pc := PanelContainer.new(); pc.add_theme_stylebox_override("panel", hud.frame_sb)
 	pc.set_anchors_preset(Control.PRESET_CENTER); pc.grow_horizontal = Control.GROW_DIRECTION_BOTH; pc.grow_vertical = Control.GROW_DIRECTION_BOTH
-	pc.offset_left = -760; pc.offset_right = 760; pc.offset_top = -470; pc.offset_bottom = 470
+	var L: Vector2 = hud.logical
+	var ph := minf(940.0, L.y - 40.0); var pw := minf(1520.0, L.x - 40.0)
+	pc.offset_left = -pw * 0.5; pc.offset_right = pw * 0.5; pc.offset_top = -ph * 0.5; pc.offset_bottom = ph * 0.5
 	add_child(pc)
 	var root := HBoxContainer.new(); root.add_theme_constant_override("separation", 20); pc.add_child(root)
-	_canvas = Control.new(); _canvas.custom_minimum_size = Vector2(1040, 880); _canvas.clip_contents = true
+	_canvas = Control.new(); _canvas.custom_minimum_size = Vector2(minf(1040.0, pw - 460.0), ph - 60.0); _canvas.clip_contents = true
 	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
 	_canvas.draw.connect(_draw_map); _canvas.gui_input.connect(_map_input)
 	root.add_child(_canvas)

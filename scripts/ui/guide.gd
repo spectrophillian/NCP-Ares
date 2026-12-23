@@ -33,7 +33,9 @@ const PAGES := [
 	["break", "Breakthroughs and tribulation", [
 		"A full qi bar lets you break through (B) to the next stage. Better rings and some elixirs speed it up.",
 		"The last stage of every realm calls a Heavenly Tribulation: lightning falls on glowing circles around you. Keep moving and survive every strike to enter the next realm.",
-		"A Thunder Ward pill, bought from Alchemist Lu, makes the next tribulation's lightning weaker."]],
+		"A Thunder Ward pill, bought from Alchemist Lu, makes the next tribulation's lightning weaker.",
+		"Keep meditating on a full bar: each second there is a small chance (0.05%) the breakthrough happens by itself, and after a minute a stage-leap chance starts to build (up to 50%). A leap skips a stage, but never a tribulation.",
+		"A seal turns beneath you while you cultivate: qi seals for meditation, body seals for training. It gains a ring and grows with every realm. Scroll out to see it whole."]],
 	["combat", "Combat", [
 		"Left mouse attacks (combos), right mouse guards. Guarding just before a hit parries it and reflects bolts.",
 		"Shift dodges; hold it to sprint. F (or middle mouse) locks on.",
