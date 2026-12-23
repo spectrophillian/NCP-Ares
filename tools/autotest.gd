@@ -618,7 +618,7 @@ func _ready() -> void:
 	# batch D2: the Floating Isles and waystones
 	var lv_keep := G.lvl; var b_keep := G.blvl
 	G.lvl = 7 * 9 + 2; G.blvl = 7 * 9
-	Isles.update(m.world)
+	Isles.update(m.world, 99)
 	print("isles live: ", Isles.live.keys(), "  qi zones %d, train zones %d, spawn zones %d" % [m.world.arrays.size(), m.world.train_zones.size(), m.world.spawn_zones.size()])
 	var isle_r: int = 7
 	var ic := Isles.spot(isle_r)
@@ -638,8 +638,28 @@ func _ready() -> void:
 	for pk in m.world.pickups: if is_instance_valid(pk) and pk.kind == "waystone" and pk.id == "sect": ws0 = pk
 	print("waystones: %d" % wsn)
 	m.hud.open_waystone(ws0); await wait(0.3); await shot("waystone_menu"); m.hud.close_dialog()
+	# eepy batch 11: a floating isle (realm 8): solid underneath, dressed, bridged to its hunting isle
+	G.lvl = 8 * 9 + 1; G.blvl = 8 * 9; Isles.update(m.world, 99); await wait(0.3)
+	var fc := Isles.spot(8); var fh := Isles.hunt_spot(8)
+	var ray := PhysicsRayQueryParameters3D.create(fc + Vector3(10.0, -16.0, 0.0), fc + Vector3(10.0, -3.0, 0.0))
+	var hit := p.get_world_3d().direct_space_state.intersect_ray(ray)
+	print("isle underside solid: %s (hit at %.1f m below the top)" % [not hit.is_empty(), fc.y - hit.position.y if hit else 0.0])
+	tp(p, fc.x - 36.0, fc.z + 30.0, 0.0); p.global_position.y = fc.y + 14.0; p.ride = true; p.ride_y = p.global_position.y
+	m.cam.yaw = atan2(-36.0 - 23.0, 30.0) ; m.cam.pitch = -0.3
+	p.yaw = m.cam.yaw - PI
+	await wait(1.5); await shot("isle_floating")
+	p.ride = false; p.global_position = fc + Vector3(18.0, 1.0, 0.0); p.velocity = Vector3.ZERO; await wait(0.5)
+	p.yaw = PI * 0.5; m.cam.yaw = p.yaw + PI
+	Input.action_press("move_f")
+	for k in 40:
+		await wait(0.2)
+		m.cam.yaw = atan2(fh.x - p.global_position.x, fh.z - p.global_position.z) + PI
+		if p.global_position.x > fh.x - 16.0: break
+	Input.action_release("move_f")
+	await shot("isle_bridge")
+	print("bridge walk: from x %.0f to x %.0f (hunting isle from %.0f), y %.1f (isle tops %.1f / %.1f)" % [fc.x + 18.0, p.global_position.x, fh.x - 22.0, p.global_position.y, fc.y, fh.y])
 	G.lvl = lv_keep; G.blvl = b_keep; G.ways = {}
-	Isles.update(m.world); await wait(0.2)
+	Isles.update(m.world, 99); await wait(0.2)
 	print("isles after returning to own realm: ", Isles.live.keys())
 	p.god = false
 	# batch D3: the path halls

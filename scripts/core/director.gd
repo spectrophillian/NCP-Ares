@@ -94,15 +94,20 @@ func _spawn_in(z: Dictionary) -> void:
 func _step_spawns(dt: float) -> void:
 	if trib: return
 	var p := player()
+	var alive_in := {}   # one pass over the foes, not one per zone
+	for e in foes:
+		if is_instance_valid(e) and e.alive(): alive_in[e.zone] = int(alive_in.get(e.zone, 0)) + 1
+	var spawned := false   # at most one foe a frame: a body is costly to build, and zones fall due together
 	for z in world().spawn_zones:
-		var alive := 0
-		for e in foes:
-			if is_instance_valid(e) and e.alive() and e.zone == z.id: alive += 1
-		if alive >= z.max: zone_t[z.id] = 0.0; continue
+		if int(alive_in.get(z.id, 0)) >= z.max: zone_t[z.id] = 0.0; continue
+		# a ground far from you lies dormant (no point building bodies nobody sees); come near and it fills
+		# straight up, a foe a frame, so it is always full when you arrive
+		var zy: float = z.get("y", p.global_position.y)
+		var dz: float = Vector3(p.global_position.x - z.pos.x, p.global_position.y - zy, p.global_position.z - z.pos.y).length() - z.r
+		if dz > SLEEP_R + 40.0: zone_t[z.id] = FOE_RESPAWN + 1.0; continue
 		zone_t[z.id] = zone_t.get(z.id, 0.0) + dt
-		var far: bool = Vector2(p.global_position.x - z.pos.x, p.global_position.z - z.pos.y).length() > z.r + 30.0
-		if zone_t[z.id] > FOE_RESPAWN:
-			zone_t[z.id] = 0.0; _spawn_in(z)
+		if zone_t[z.id] > FOE_RESPAWN and not spawned:
+			zone_t[z.id] = 0.0 if dz < SLEEP_R * 0.5 else FOE_RESPAWN + 1.0; _spawn_in(z); spawned = true
 	_arena_storm(dt, p)
 	if G.lvl >= G.BOSS_LVL and not G.won and (boss == null or not is_instance_valid(boss)):
 		boss_t += dt

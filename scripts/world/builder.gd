@@ -8,6 +8,7 @@ var lights := []     # [Vector3, Color, energy, range]
 var root: Node3D
 
 func _init(parent: Node3D, name := "Build") -> void:
+	if parent == null: return   # a scratch builder (see roof): geometry only, never committed
 	root = Node3D.new(); root.name = name; parent.add_child(root)
 
 func _st(mat: Material) -> SurfaceTool:
@@ -33,8 +34,17 @@ func cyl(r_top: float, r_bot: float, h: float, pos: Vector3, mat: Material, side
 	var c := CylinderMesh.new(); c.top_radius = r_top; c.bottom_radius = r_bot; c.height = h; c.radial_segments = sides; c.rings = 1
 	mesh(c, mat, xf(pos))
 	if collide:
-		var s := CylinderShape3D.new(); s.radius = maxf(r_top, r_bot); s.height = h
-		shapes.append([s, xf(pos)])
+		if absf(r_top - r_bot) < 0.01:
+			var s := CylinderShape3D.new(); s.radius = r_top; s.height = h
+			shapes.append([s, xf(pos)])
+		else:   # tapered (a cone, a rock's underside): a convex hull of its two rims, so the slope is solid where it shows
+			var pts := PackedVector3Array()
+			var n := mini(sides, 16)
+			for k in n:
+				var a := k * TAU / n
+				pts.append(Vector3(cos(a) * r_top, h * 0.5, sin(a) * r_top)); pts.append(Vector3(cos(a) * r_bot, -h * 0.5, sin(a) * r_bot))
+			var cv := ConvexPolygonShape3D.new(); cv.points = pts
+			shapes.append([cv, xf(pos)])
 
 func sphere(r: float, pos: Vector3, mat: Material, scl := Vector3.ONE) -> void:
 	var s := SphereMesh.new(); s.radius = r; s.height = r * 2; s.radial_segments = 16; s.rings = 8
@@ -66,7 +76,23 @@ func commit(shadows := true) -> Node3D:
 # ───────────── roofs ─────────────
 ## Hip-and-gable roof with concave slopes, lifted corners and real barrel-tile corrugation.
 ## Centered at `pos` (eave line height), half extents hw x hd, rise h. Ridge runs along local X.
+## A curved tiled roof. Generating one is slow (a fine vertex grid, ridges, eave boards: ~20 ms), so each size is
+## built once at the origin, cached, and then only copied into place.
+static var _roof_cache := {}
 func roof(pos: Vector3, yaw: float, hw: float, hd: float, h: float, ridge := 0.55, collide := true) -> void:
+	var key := "%.2f|%.2f|%.2f|%.3f" % [hw, hd, h, ridge]
+	if not _roof_cache.has(key):
+		var sb = get_script().new(null)
+		sb._roof_raw(Vector3.ZERO, 0.0, hw, hd, h, ridge, true)
+		var parts := []
+		for mat in sb.tools: parts.append([mat, (sb.tools[mat] as SurfaceTool).commit()])
+		_roof_cache[key] = {parts = parts, shape = sb.shapes[0][0]}
+	var rc: Dictionary = _roof_cache[key]
+	var X := Transform3D(Basis(Vector3.UP, yaw), pos)
+	for part in rc.parts: mesh(part[1], part[0], X)
+	if collide: shapes.append([rc.shape, X])
+
+func _roof_raw(pos: Vector3, yaw: float, hw: float, hd: float, h: float, ridge := 0.55, collide := true) -> void:
 	var tile := Mats.roof(); var under := Mats.pbr("wood_floor_worn", 2.0, Color("6a4e3a"), -1.0, "under", true); var trim := Mats.lacquer()
 	var nu := int(hw * 2.0 / 0.14) + 1; var nv := int(hd * 2.0 / 0.35) + 1
 	nu = mini(nu, 260); nv = mini(nv, 60)
@@ -311,7 +337,7 @@ func wall(a: Vector3, b: Vector3, h := 2.8) -> void:
 	var mid := (a + b) * 0.5; var len := a.distance_to(b); var yaw := atan2(b.x - a.x, b.z - a.z) + PI * 0.5
 	box(Vector3(len, h, 0.6), mid + Vector3(0, h * 0.5 - 0.5, 0), Mats.plaster(), yaw)
 	box(Vector3(len, 0.5, 0.6), mid + Vector3(0, 0.25 - 0.5, 0), Mats.wall_stone(), yaw, false)
-	roof(mid + Vector3(0, h - 0.45, 0), yaw, len * 0.5 + 0.2, 0.75, 0.38, 0.97, false)
+	roof(mid + Vector3(0, h - 0.45, 0), yaw, snappedf(len * 0.5 + 0.2, 0.5), 0.75, 0.38, 0.97, false)   # sizes snapped so the roof cache serves them
 
 func bridge(a: Vector3, b: Vector3, w := 5.0, arch := 3.2) -> void:
 	var n := 24; var mat := Mats.stone()

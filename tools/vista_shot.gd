@@ -18,6 +18,7 @@ func _ready() -> void:
 	m.start(true)
 	await wait(1.0)
 	G.lvl = 30; G.blvl = 30
+	m.hud.visible = false   # nothing over the view
 	var p := m.player
 	p.god = true
 	var atmo = m.world.atmo
@@ -29,7 +30,7 @@ func _ready() -> void:
 		if want.size() and not (v.kind in want): continue
 		var c := Vistas.ground(v); var o: Vector2 = (v.pos as Vector2).normalized()
 		var yaw := atan2(o.x, o.y)
-		for view in [[70.0, 16.0, -0.05, "far", 0.0], [42.0, 12.0, -0.02, "side", 0.7]]:
+		for view in [[70.0, 16.0, -0.05, "far", 0.0], [42.0, 12.0, -0.02, "side", 0.7], [34.0, 14.0, -0.18, "front", 0.05]]:
 			p.state = "move"; p.hp = p.max_hp()
 			var d2 := o.rotated(view[4])
 			var at := Vector3(c.x - d2.x * view[0], 0, c.z - d2.y * view[0])

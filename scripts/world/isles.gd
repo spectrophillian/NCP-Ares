@@ -44,14 +44,17 @@ static func kinds(r: int) -> Array:
 static func clear() -> void:
 	live = {}
 
-## Called every couple of seconds: build the isles in the window around your realm, drop the rest.
-static func update(w: World) -> void:
+## Called every second: build the isles in the window around your realm, drop the rest. An isle takes a few
+## dozen milliseconds to build, so only `budget` are built per call, nearest to you first.
+static func update(w: World, budget := 1) -> void:
 	var top := maxi(G.realm(), G.brealm())
 	var lo := maxi(FIRST, top - BEHIND); var hi := mini(G.NREALMS - 1, maxi(FIRST + AHEAD, top + AHEAD))
 	for r in live.keys():
 		if r < lo or r > hi: _drop(w, r)
-	for r in range(lo, hi + 1):
-		if not live.has(r): _build(w, r)
+	var want := range(lo, hi + 1).filter(func(r): return not live.has(r))
+	var at: Vector3 = Main.I.player.global_position if Main.I and Main.I.player else Vector3.ZERO
+	want.sort_custom(func(a, b): return spot(a).distance_to(at) < spot(b).distance_to(at))
+	for r in want.slice(0, budget): _build(w, r)
 
 static func _drop(w: World, r: int) -> void:
 	var d: Dictionary = live[r]
@@ -65,10 +68,56 @@ static func _drop(w: World, r: int) -> void:
 	(d.root as Node).queue_free()
 	live.erase(r)
 
-static func _rock(b: Builder, c: Vector3, rad: float, rock: Material, top: Material) -> void:
+## A floating rock: a paved top on a jagged, tapering underside, every part of it solid (bug: you could fly up
+## through the bottoms). Boulders ring the rim and smaller crags and shards hang beneath.
+static func _rock(b: Builder, c: Vector3, rad: float, rock: Material, top: Material, seed := 0) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = seed
 	b.cyl(rad, rad * 0.92, 2.0, c + Vector3(0, -1.0, 0), top, 28, true)
-	b.cyl(rad * 0.92, rad * 0.55, rad * 0.45, c + Vector3(0, -2.0 - rad * 0.225, 0), rock, 14, false)
-	b.cyl(rad * 0.55, 0.6, rad * 0.6, c + Vector3(0, -2.0 - rad * 0.45 - rad * 0.3, 0), rock, 10, false)
+	b.cyl(rad * 0.92, rad * 0.55, rad * 0.45, c + Vector3(0, -2.0 - rad * 0.225, 0), rock, 14, true)
+	b.cyl(rad * 0.55, 0.6, rad * 0.6, c + Vector3(0, -2.0 - rad * 0.45 - rad * 0.3, 0), rock, 10, true)
+	for k in 5:   # lesser crags under the edge, each its own tapering spur
+		var a := k * TAU / 5.0 + rng.randf_range(-0.4, 0.4)
+		var d := rad * rng.randf_range(0.45, 0.7); var rr := rad * rng.randf_range(0.22, 0.32); var hh := rad * rng.randf_range(0.5, 0.9)
+		b.cyl(rr, 0.4, hh, c + Vector3(cos(a) * d, -2.0 - hh * 0.5, sin(a) * d), rock, 8, true)
+	for k in 14:   # boulders on the rim
+		var a := k * TAU / 14.0 + rng.randf_range(-0.1, 0.1)
+		Vistas._ell(b, c + Vector3(cos(a) * rad * 0.97, -0.2, sin(a) * rad * 0.97), Basis(Vector3.UP, -a), Vector3(rng.randf_range(1.2, 2.2), rng.randf_range(0.8, 1.4), rng.randf_range(1.0, 1.8)), rock)
+	for k in 4:   # loose shards drifting under it
+		var a := rng.randf() * TAU; var d := rad * rng.randf_range(0.6, 1.2)
+		b.cyl(rng.randf_range(0.8, 1.6), 0.2, rng.randf_range(2.0, 4.0), c + Vector3(cos(a) * d, -rad * rng.randf_range(0.5, 1.1), sin(a) * d), rock, 6, false)
+
+## The cultivation isle's buildings: a meditation hall, a pavilion, pines, lanterns, rim posts and a gate at the
+## bridge. Kept clear of the array (+8, -4) and the training ring (-10, +6).
+static func _dress_cult(w: World, b: Builder, c: Vector3, col: Color) -> void:
+	b.hall(c + Vector3(-5.0, 0.0, -15.5), 0.0, 4.5, 3.0, 4.2, 1, false, true)
+	b.pavilion(c + Vector3(3.0, 0.0, 15.0), 3.0, 3.0)
+	b.paifang(c + Vector3(17.0, 0.0, 0.0), PI * 0.5, 12.0, 6.5, false)   # wide enough that the middle bay passes the bridge path
+	for k in 24:   # low posts on the rim, open where the bridge leaves
+		var a := k * TAU / 24.0
+		if absf(angle_difference(a, 0.0)) < 0.3: continue
+		var pp := c + Vector3(cos(a) * 22.6, 0.0, sin(a) * 22.6)
+		b.box(Vector3(0.4, 1.0, 0.4), pp + Vector3(0, 0.5, 0), Mats.wall_stone(), -a, true)
+		if k % 4 == 1: b.lantern_post(pp + Vector3(-cos(a), 0, -sin(a)) * 1.2)
+	b.brazier(c + Vector3(14.0, 0.0, -14.0), col)
+	if w.flora:
+		for tp: Vector3 in [Vector3(-17.0, 0.0, 12.0), Vector3(15.0, 0.0, 13.0), Vector3(-17.0, 0.0, -6.0)]:
+			var tr := w.flora.tree("pine", c + tp, 0.55)
+			if tr: tr.reparent(b.root)   # goes when the isle goes
+
+## The hunting isle: a ruined outpost, broken walls and braziers round an open killing floor.
+static func _dress_hunt(b: Builder, hc: Vector3, seed: int) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = seed
+	for k in 7:
+		var a0 := k * TAU / 7.0 + 0.3; var a1 := a0 + rng.randf_range(0.35, 0.6)
+		if absf(angle_difference((a0 + a1) * 0.5, PI)) < 0.5: continue   # the bridge comes in from the west
+		b.wall(hc + Vector3(cos(a0), 0, sin(a0)) * 18.0, hc + Vector3(cos(a1), 0, sin(a1)) * 18.0, rng.randf_range(1.6, 3.0))
+	for k in 5:
+		var a := k * TAU / 5.0 + 0.6
+		var pp := hc + Vector3(cos(a), 0, sin(a)) * rng.randf_range(10.0, 15.0)
+		b.box(Vector3(1.0, rng.randf_range(2.0, 4.5), 1.0), pp + Vector3(0, 1.2, 0), Mats.wall_stone(), a, true, 0.0, rng.randf_range(-0.25, 0.25))   # broken pillars
+	for k in 3:
+		var a := k * TAU / 3.0 + 1.0
+		b.brazier(hc + Vector3(cos(a), 0, sin(a)) * 19.5, Color("ff6a3a"))
 
 static func _build(w: World, r: int) -> void:
 	var c := spot(r)
@@ -80,16 +129,12 @@ static func _build(w: World, r: int) -> void:
 	var hc := hunt_spot(r)
 	if not ground:
 		var rock := Mats.pbr("cliff_side", 2.0, Color("9a948a")); var top := Mats.pbr("monastery_stone_floor", 3.0, Color("c8c2b6"))
-		_rock(b, c, 24.0, rock, top)
-		_rock(b, hc, 22.0, rock, top)   # the hunting isle, a bridge away
-		# a stone bridge between the two
-		var a0 := c + Vector3(23.0, -0.05, 0); var a1 := hc + Vector3(-21.0, -0.05, 0)
-		var mid := (a0 + a1) * 0.5; var ln := a0.distance_to(a1)
-		var bb := BoxShape3D.new(); bb.size = Vector3(ln + 2.0, 0.4, 4.0)
-		var tilt := atan2(a1.y - a0.y, a1.x - a0.x)
-		var bm := BoxMesh.new(); bm.size = bb.size
-		b.mesh(bm, Mats.wall_stone(), Transform3D(Basis(Vector3.BACK, tilt), mid - Vector3(0, 0.2, 0)))
-		b.shapes.append([bb, Transform3D(Basis(Vector3.BACK, tilt), mid - Vector3(0, 0.2, 0))])
+		_rock(b, c, 24.0, rock, top, r * 2)
+		_rock(b, hc, 22.0, rock, top, r * 2 + 1)   # the hunting isle, a bridge away
+		# an arched stone bridge with railings between the two, landing on each paved top
+		b.bridge(c + Vector3(21.5, 0.02, 0), hc + Vector3(-19.5, 0.02, 0), 4.6, 2.2)   # flush with both tops: there is no step-up
+		_dress_cult(w, b, c, col)
+		_dress_hunt(b, hc, r)
 	# training ring posts on the rock (the valley's version plants them in the terrain)
 	var tp := c + Vector3(-10.0, 0, 6.0)
 	var cap := Mats.glow(Color("ffb070"), 2.0)

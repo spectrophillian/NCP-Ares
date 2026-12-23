@@ -634,8 +634,8 @@ func _cultivation_sites() -> void:
 	var b := Builder.new(self, "Terrace")
 	var rock := Mats.pbr("cliff_side", 2.0, Color("9a948a"))
 	b.cyl(10.5, 10.0, 2.4, tp + Vector3(0, -1.2, 0), Mats.wall_stone(), 20, true)
-	b.cyl(10.0, 3.0, 9.0, tp + Vector3(0, -6.9, 0), rock, 14, false)
-	b.cyl(3.0, 0.4, 6.0, tp + Vector3(0, -14.4, 0), rock, 10, false)
+	b.cyl(10.0, 3.0, 9.0, tp + Vector3(0, -6.9, 0), rock, 14, true)   # solid underneath too
+	b.cyl(3.0, 0.4, 6.0, tp + Vector3(0, -14.4, 0), rock, 10, true)
 	for k in 8:
 		var a := k * TAU / 8.0
 		b.box(Vector3(0.9, 3.6, 0.9), tp + Vector3(cos(a) * 9.3, 1.8, sin(a) * 9.3), Mats.wall_stone(), a, true)

@@ -145,19 +145,81 @@ static func _wall(b: Builder, c: Vector3, B: Basis) -> void:
 		b.roof(p + Vector3(0, 9.0, 0), atan2(B.z.x, B.z.z), 3.6, 3.6, 2.4, 0.5, false)
 		b.light(p + Vector3(0, 10.5, 0), Color("ffa040"), 1.2, 14.0)
 
-## A sage carved into the cliff: seated, hands folded, taller than any hall.
+## A sage carved into the cliff: seated on a lotus in an arched niche, hands folded in the lap, taller than any
+## hall. Built from rounded forms (ellipsoids, tapered limbs) inside a craggy, broken cliff.
 static func _colossus(b: Builder, c: Vector3, B: Basis) -> void:
-	var rock := Mats.pbr("cliff_side", 4.0, Color("6a7060"))                     # dark, mossy cliff
-	var carve := Mats.plain(Color("c07a52"), 0.9, 0.0, "sage")   # warm red sandstone
+	var rock := Mats.pbr("cliff_side", 4.0, Color("d8d0b8"))                     # weathered, mossy cliff
+	var dark := Mats.pbr("cliff_side", 3.0, Color("6a6458"))                     # the shadowed niche
+	var carve := Mats.plain(Color("c07a52"), 0.9, 0.0, "sage")                    # warm red sandstone
+	var gold := Mats.plain(Color("b8904a"), 0.6, 0.3, "sage_halo")
 	var yw := atan2(B.z.x, B.z.z)
-	var cc := c + B * Vector3(0, 0, -44.0)
-	b.box(Vector3(56.0, 54.0, 14.0), Vector3(cc.x, c.y + 24.0, cc.z), rock, yw, true)
+	var rng := RandomNumberGenerator.new(); rng.seed = 7
 	var s := c + B * Vector3(0, 0, -30.0)
-	b.box(Vector3(22.0, 6.0, 9.0), s + Vector3(0, 3.0, 0), carve, yw, true)            # crossed legs
-	b.cyl(6.5, 8.5, 16.0, s + Vector3(0, 14.0, -1.0), carve, 12, false)                # robed body
-	b.box(Vector3(17.0, 3.0, 6.0), s + Vector3(0, 21.0, -1.0), carve, yw, false)       # shoulders
-	b.sphere(4.2, s + Vector3(0, 27.5, -0.5), carve, Vector3(1.0, 1.15, 1.0))          # head
-	b.cyl(1.6, 2.4, 3.0, s + Vector3(0, 32.5, -0.5), carve, 10, false)                 # topknot crown
-	b.box(Vector3(7.0, 2.4, 4.0), s + B * Vector3(0, 8.2, 3.5), carve, yw, false)      # folded hands
-	for sx in [-1.0, 1.0]: b.cyl(1.4, 2.0, 12.0, s + B * Vector3(sx * 8.5, 14.0, 0.5), carve, 8, false)   # arms
+	var L := func(v: Vector3) -> Vector3: return s + B * v   # local: x right, y up, +z out of the cliff
+	# the cliff: broken blocks behind and around an arched niche, boulders at its foot
+	b.box(Vector3(60.0, 44.0, 12.0), L.call(Vector3(0, 20.0, -20.0)), rock, yw, true)
+	for i in 8:   # a broken skyline instead of a flat top
+		var x := -30.0 + i * 8.5 + rng.randf_range(-2.0, 2.0)
+		var hh := rng.randf_range(8.0, 22.0) * (1.0 - absf(x) / 60.0)
+		b.box(Vector3(rng.randf_range(8.0, 12.0), hh, rng.randf_range(9.0, 13.0)), L.call(Vector3(x, 42.0 + hh * 0.5, rng.randf_range(-22.0, -16.0))), rock, yw + rng.randf_range(-0.25, 0.25), false, rng.randf_range(-0.15, 0.15), rng.randf_range(-0.3, 0.3))
+	for i in 22:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var x := side * rng.randf_range(19.0, 34.0); var y := rng.randf_range(0.0, 50.0)
+		var sz := Vector3(rng.randf_range(8.0, 16.0), rng.randf_range(10.0, 22.0), rng.randf_range(8.0, 14.0))
+		b.box(sz, L.call(Vector3(x, y, rng.randf_range(-16.0, -6.0))), rock, yw + rng.randf_range(-0.3, 0.3), i < 12, rng.randf_range(-0.2, 0.2), rng.randf_range(-0.25, 0.25))
+	for i in 9:   # the brow overhanging the niche
+		var x := rng.randf_range(-22.0, 22.0)
+		b.box(Vector3(rng.randf_range(10.0, 16.0), rng.randf_range(6.0, 10.0), rng.randf_range(10.0, 14.0)), L.call(Vector3(x, rng.randf_range(44.0, 54.0), rng.randf_range(-12.0, -6.0))), rock, yw + rng.randf_range(-0.3, 0.3), false, rng.randf_range(-0.2, 0.2), rng.randf_range(-0.3, 0.3))
+	b.box(Vector3(34.0, 38.0, 3.0), L.call(Vector3(0, 19.0, -12.5)), dark, yw, false)                  # niche back
+	_ell(b, L.call(Vector3(0, 38.0, -12.0)), B, Vector3(17.0, 9.0, 2.0), dark)                          # its arched top
+	for i in 10:
+		var x := rng.randf_range(-36.0, 36.0)
+		if absf(x) < 16.0: x = signf(x) * 16.0 + x * 0.3
+		_ell(b, L.call(Vector3(x, 1.0, rng.randf_range(-6.0, 2.0))), B, Vector3(rng.randf_range(2.5, 5.0), rng.randf_range(2.0, 3.5), rng.randf_range(2.5, 4.5)), rock)
+	# lotus pedestal
+	b.cyl(13.0, 13.6, 3.0, L.call(Vector3(0, 1.5, 0)), carve, 32, true)
+	for k in 18:
+		var a := k * TAU / 18.0
+		var pp := Vector3(sin(a) * 13.2, 2.6, cos(a) * 13.2)
+		var pb := B * Basis.from_euler(Vector3(-0.55, a, 0))
+		b.mesh(_sph(), carve, Transform3D(pb * Basis.from_scale(Vector3(2.5, 1.0, 3.4)), L.call(pp)))
+	# seated figure
+	_ell(b, L.call(Vector3(0, 5.6, 1.5)), B, Vector3(12.5, 3.6, 7.0), carve)                          # crossed legs and lap
+	for sx in [-1.0, 1.0]: _ell(b, L.call(Vector3(sx * 8.8, 5.0, 3.6)), B, Vector3(4.2, 2.8, 4.2), carve)   # knees
+	_ell(b, L.call(Vector3(0, 9.5, -0.5)), B, Vector3(8.6, 6.0, 6.2), carve)                           # robe over the hips
+	_limb(b, L.call(Vector3(0, 8.0, -1.0)), L.call(Vector3(0, 19.5, -1.0)), 8.0, 6.4, carve, 24)        # torso
+	_ell(b, L.call(Vector3(0, 17.0, 0.2)), B, Vector3(6.8, 5.6, 4.6), carve)                           # chest
+	_ell(b, L.call(Vector3(0, 20.4, -0.8)), B, Vector3(9.6, 2.6, 4.8), carve)                          # sloping shoulders
+	for sx in [-1.0, 1.0]:
+		var sh: Vector3 = L.call(Vector3(sx * 8.4, 19.6, -0.6)); var el: Vector3 = L.call(Vector3(sx * 9.6, 11.0, 2.2)); var hd: Vector3 = L.call(Vector3(sx * 2.6, 8.8, 4.6))
+		_limb(b, sh, el, 2.6, 2.2, carve); _ell(b, el, B, Vector3(2.4, 2.4, 2.4), carve); _limb(b, el, hd, 2.2, 1.8, carve)
+		_limb(b, L.call(Vector3(sx * 6.0, 19.0, 1.8)), L.call(Vector3(sx * 4.5, 9.0, 4.2)), 0.5, 0.4, carve, 8)   # a fold of the robe
+	_ell(b, L.call(Vector3(0, 8.8, 5.0)), B, Vector3(4.4, 1.8, 2.8), carve)                            # hands folded in the lap
+	_limb(b, L.call(Vector3(0, 21.0, -0.6)), L.call(Vector3(0, 24.0, -0.4)), 2.2, 2.0, carve, 16)      # neck
+	_ell(b, L.call(Vector3(0, 27.2, 0.0)), B, Vector3(3.9, 4.7, 4.1), carve)                           # head
+	for sx in [-1.0, 1.0]: _ell(b, L.call(Vector3(sx * 4.0, 26.4, -0.3)), B, Vector3(0.8, 2.7, 1.3), carve)   # long ears
+	_ell(b, L.call(Vector3(0, 31.6, -0.3)), B, Vector3(2.2, 2.2, 2.2), carve)                          # topknot
+	_ell(b, L.call(Vector3(0, 28.2, 3.7)), B, Vector3(0.6, 1.1, 0.8), carve)                           # nose
+	# halo behind the head
+	var tor := TorusMesh.new(); tor.inner_radius = 8.2; tor.outer_radius = 9.4; tor.rings = 40; tor.ring_segments = 8
+	b.mesh(tor, gold, Transform3D(B * Basis(Vector3.RIGHT, PI * 0.5), L.call(Vector3(0, 27.5, -6.0))))
+	var disc := CylinderMesh.new(); disc.top_radius = 8.3; disc.bottom_radius = 8.3; disc.height = 0.4; disc.radial_segments = 40
+	b.mesh(disc, dark, Transform3D(B * Basis(Vector3.RIGHT, PI * 0.5), L.call(Vector3(0, 27.5, -6.4))))
+	b.light(L.call(Vector3(0, 30.0, 10.0)), Color("ffc890"), 1.4, 30.0)
 	for sx in [-1.0, 1.0]: b.brazier(c + B * Vector3(sx * 12.0, 0, -26.0), Color("ffc070"))
+
+static var _sphere: SphereMesh
+static func _sph() -> SphereMesh:
+	if _sphere == null:
+		_sphere = SphereMesh.new(); _sphere.radius = 1.0; _sphere.height = 2.0; _sphere.radial_segments = 20; _sphere.rings = 10
+	return _sphere
+## An ellipsoid with half-extents e, turned with the basis B.
+static func _ell(b: Builder, p: Vector3, B: Basis, e: Vector3, mat: Material) -> void:
+	b.mesh(_sph(), mat, Transform3D(B * Basis.from_scale(e), p))
+## A tapered round limb from a to z.
+static func _limb(b: Builder, a: Vector3, z: Vector3, r_a: float, r_z: float, mat: Material, sides := 14) -> void:
+	var dir := z - a
+	var y := dir.normalized()
+	var x := y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
+	var cm := CylinderMesh.new(); cm.top_radius = r_z; cm.bottom_radius = r_a; cm.height = dir.length(); cm.radial_segments = sides; cm.rings = 1
+	b.mesh(cm, mat, Transform3D(Basis(x, y, x.cross(y)), (a + z) * 0.5))

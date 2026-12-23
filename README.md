@@ -268,3 +268,10 @@ F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_us
 - Every cultivation and training ground carries a floating sign with its name, multiplier and the realm it asks for (hidden once you stand in it). Qi grounds and training grounds never overlap; on the isles each has its own sign.
 - Breaking through has its own look: on the qi ladder you stand and rise off the ground inside a tightening spiral of qi under a pillar of light; on the body ladder you crouch and shake as red sparks burst from you. The meditation lotus and disc stay for meditating.
 - Menus: Options grouped into Display and text / Controls / Sound / Comfort, in two columns; the pause menu grouped; the Cultivation sheet split into Qi, Body, Strength, Possessions, Path and Manuals. New "Bold text" option (on by default) thickens the pixel font; UI scale goes up to 150%.
+
+## Eepy batch 11: isles, the Carved Sage, performance
+- Floating isles: jagged undersides with hanging crags and drifting shards, boulders round the rim; each cultivation isle has a meditation hall, a pavilion, pines, lanterns, rim posts, a brazier and a gate; each hunting isle a ruined outpost with broken walls, pillars and braziers. An arched, railed stone bridge joins the two, flush with both tops.
+- The isles (and the Cloud Sea Terrace) are solid all the way down: you can no longer fly up through their undersides.
+- The Cliff of the Carved Sage: a craggy, broken cliff with an arched niche, and a seated sage made of rounded forms (lotus pedestal, crossed legs, folded hands, long ears, topknot, a halo).
+- Performance: at most one foe is built per frame (zones used to respawn together and stutter); hunting grounds far from you lie dormant and refill as you approach; live foes are counted in one pass; curved roofs are built once per size and reused, and an isle now builds in ~70 ms instead of ~360 ms, one per second, nearest first. On a test flight, frames over 25 ms fell from 120 to 50.
+- Tools: `run=hitch` (frame-time hunt along a route), `run=isle_cost` (what an isle costs to build).
