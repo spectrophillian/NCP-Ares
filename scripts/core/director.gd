@@ -60,11 +60,21 @@ func populate() -> void:
 	for z in world().spawn_zones:
 		for i in z.max: _spawn_in(z)
 
+## True when a spot lies in or near a qi zone or training ground: nothing spawns there on its own
+## (only foes drawn by cultivation qi come close).
+func near_cultivation(x: float, z: float) -> bool:
+	var w := world()
+	for a in w.arrays:
+		if Vector2(x - a.pos.x, z - a.pos.z).length() < a.r + 14.0: return true
+	for t in w.train_zones:
+		if Vector2(x - t.pos.x, z - t.pos.z).length() < t.r + 14.0: return true
+	return false
+
 func _spawn_in(z: Dictionary) -> void:
-	for i in 20:
-		var a := randf() * TAU; var rr := randf_range(0.0, z.r)
+	for i in 40:
+		var a := randf() * TAU; var rr := randf_range(0.0, z.r * (1.0 + i / 20.0))   # widen the search if the middle is off limits
 		var x: float = z.pos.x + sin(a) * rr; var zz: float = z.pos.y + cos(a) * rr
-		if Terrain.h(x, zz) < 1.0: continue
+		if Terrain.h(x, zz) < 1.0 or near_cultivation(x, zz): continue
 		var lv: int = clampi(G.lvl + z.lv + randi_range(-1, 1), z.get("min", 0), G.LAST)
 		var kind: String = z.kinds[randi() % z.kinds.size()]
 		# elites: rarer, tougher foes that carry technique manuals; one of each per zone at a time
@@ -92,7 +102,7 @@ func _step_spawns(dt: float) -> void:
 		boss_t += dt
 		if boss_t > (2.0 if not elite_dead.has("boss") else BOSS_RESPAWN):
 			var c := Terrain.SUMMIT
-			boss = spawn("boss", Vector3(c.x, Terrain.SUMMIT_H + 0.5, c.y + 8.0), G.BOSS_LVL + 2, "summit")
+			boss = spawn("boss", Vector3(c.x, Terrain.SUMMIT_H + 0.5, c.y + 8.0), G.BOSS_LVL + 4, "summit")
 			boss_engaged = false
 
 func engage_boss() -> void:
@@ -501,6 +511,8 @@ func _physics_process(dt: float) -> void:
 	if Main.I == null or Main.I.mode != "play": return
 	foes = foes.filter(func(e): return is_instance_valid(e))
 	_step_assistants(dt)
+	_beacon_t -= dt
+	if _beacon_t <= 0.0: _beacon_t = 1.0; world().update_beacons()
 	_lod_t -= dt
 	if _lod_t <= 0.0: _lod_t = 0.5; _step_lod()
 	_step_spawns(dt)
@@ -513,6 +525,7 @@ func _physics_process(dt: float) -> void:
 
 
 var _asst := 0.0
+var _beacon_t := 0.0
 ## Harvesting assistants: gather from a random ready herb patch at the crew's pace.
 func _step_assistants(dt: float) -> void:
 	if G.assistants <= 0: return

@@ -140,12 +140,19 @@ static func build(world: World) -> void:
 			var yaw := -a - PI * 0.5   # face the square
 			var hw := rng.randf_range(2.6, 3.8); var hd := rng.randf_range(2.2, 2.9); var hh := rng.randf_range(2.6, 3.2)
 			_house(b, world.at(p.x, p.y), yaw, hw, hd, hh, wood, rng.randf() < 0.5)
+			var toward := (c - p).normalized()   # a lantern over every door
+			b.lantern_hang(world.at(p.x, p.y) + Vector3(toward.x, 0, toward.y) * (hd + 0.45) + Vector3(0, hh * 0.8, 0))
 		# the square: a well, a lantern post or two and a shrine tree stump
 		var sq := world.at(c.x, c.y)
 		b.cyl(1.1, 1.2, 0.9, sq + Vector3(-4, 0.45, -3), Mats.stone(), 12)
 		b.cyl(0.08, 0.08, 2.2, sq + Vector3(-4.9, 1.1, -3), wood, 6, false); b.cyl(0.08, 0.08, 2.2, sq + Vector3(-3.1, 1.1, -3), wood, 6, false)
 		b.roof(sq + Vector3(-4, 2.3, -3), 0.0, 1.3, 0.9, 0.5, 0.2, false)
 		b.lantern_post(sq + Vector3(6, 0, 5)); b.lantern_post(sq + Vector3(-6, 0, 6))
+		b.beacon(world.at(c.x + 8.0, c.y - 7.0))     # the town's beacon tower, seen from across the lands
+		for k in 4:   # braziers on the edge of town, between the houses
+			var ba := (k + 0.5) * TAU / 4.0 + 0.3
+			var bp := c + Vector2(cos(ba), sin(ba)) * 29.0
+			b.brazier(world.at(bp.x, bp.y))
 		if tw.kind == "market":
 			for k in 6:   # market stalls with cloth awnings
 				var a := PI * 0.15 + k * 0.35
@@ -215,6 +222,12 @@ static func _rival(world: World, k: String, robe: Color, trim: Color) -> void:
 	b.pagoda(cp + Basis(Vector3.UP, face) * Vector3(-18.0, 0, -4.0), 5, 5.0)
 	b.platform(cp + Basis(Vector3.UP, face) * Vector3(0, 0, 8.0), face, 8.0, 8.0, 0.6, Mats.stone())
 	b.lantern_post(cp + Basis(Vector3.UP, face) * Vector3(5, 0, 18)); b.lantern_post(cp + Basis(Vector3.UP, face) * Vector3(-5, 0, 18))
+	var fire := Color("ff4030") if k == "blood" else Color("ffa040")
+	b.beacon(cp + Basis(Vector3.UP, face) * Vector3(12.0, 0, -2.0), fire)
+	b.beacon(cp + Basis(Vector3.UP, face) * Vector3(-12.0, 0, -2.0), fire)
+	for s: float in [-1.0, 1.0]:
+		var gq := gp + Vector2(cos(face), -sin(face)) * s * 7.0
+		b.brazier(world.at(gq.x, gq.y) + Basis(Vector3.UP, face) * Vector3(0, 0, 2.5), fire)
 	b.light(cp + Vector3(0, 4.0, 0), Color("ff5a3a") if k == "blood" else Color("ffb040"), 2.6, 22.0)
 	b.commit()
 	# banners in the sect colours

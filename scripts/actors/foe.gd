@@ -28,7 +28,7 @@ const TYPES := {
 		tech = [["blink", 5.0, 14.0, 0.3]], drops = {gear = 0.05}},
 	fang = {n = "Iron Fang Brother", hp = 62.0, dmg = 15.0, spd = 4.8, mv = "chop", xp = 18.0, reach = 2.5, stones = 5,
 		tech = [["slam", 4.0, 11.0, 0.35]], drops = {heavy = 0.06, gear = 0.05}},
-	boss = {n = "The Crimson Elder", hp = 420.0, dmg = 11.0, spd = 5.4, mv = "swing", xp = 60.0, reach = 3.4, stones = 60},
+	boss = {n = "The Crimson Elder", hp = 4000.0, dmg = 20.0, spd = 6.2, mv = "swing", xp = 60.0, reach = 3.6, stones = 60, pressure = true},
 }
 const MOVES := {chop = [0.55, 0.3, 0.8], lunge = [0.5, 0.42, 1.0], bolt = [0.7, 0.25, 1.3], swing = [0.42, 0.28, 0.4], fan = [0.7, 0.3, 0.7], slam = [0.95, 0.3, 1.0],
 	blink = [0.45, 0.12, 0.1], burst = [0.9, 0.25, 0.9], nova = [1.15, 0.3, 1.0]}
@@ -162,6 +162,7 @@ func parried() -> void:
 
 func hurt(amount: float, from: Vector3, knock: float, heavy: bool, crit: bool) -> void:
 	if not alive(): return
+	if type == "boss": amount *= 0.7   # his body is tempered past yours
 	hp -= amount; flash = 1.0; awake = true
 	if s == "idle": s = "chase"
 	var dirv := global_position - from; dirv.y = 0; dirv = dirv.normalized() if dirv.length() > 0.01 else -fwd()
@@ -177,6 +178,24 @@ func hurt(amount: float, from: Vector3, knock: float, heavy: bool, crit: bool) -
 func _warn(k: float) -> void:
 	if rig: rig.set_param("warn", k)
 	elif fox_mat: fox_mat.emission = Color("ff5030").lerp(Color("6fb8ff"), 1.0 - k); fox_mat.emission_energy_multiplier = k * 2.0
+
+var _phase := 0
+## The Crimson Elder fights in three phases: at 2/3 and 1/3 health he calls his blood disciples and his rage grows.
+func _boss_phases(p: Player) -> void:
+	var want := 0 if hp > max_hp * 0.66 else (1 if hp > max_hp * 0.33 else 2)
+	if want <= _phase: return
+	_phase = want
+	dmg *= 1.35
+	Main.I.hud.banner("The Crimson Elder", ["", "Blood answers blood. His disciples come.", "He burns his own core. Every blow could kill."][_phase], 2.6)
+	Sfx.play("gong", -2.0, 0.6, 0.0); Fx.kick(0.5, 0.4)
+	Fx.burst(chest(0.6), Color("c01830"), 40, 7.0, 0.35, 0.9, 0.0); Fx.ring(global_position, Color("c01830"), 9.0, 0.6)
+	if rig: rig.set_param("aura_col", Color("ff2030")); rig.set_param("aura", 0.5 * _phase)
+	for i in 2 + _phase:
+		var a := TAU * i / (2 + _phase)
+		var at := global_position + Vector3(cos(a) * 6.0, 0.0, sin(a) * 6.0)
+		at.y = Terrain.h(at.x, at.z) + 0.4
+		var m: Foe = Main.I.director.spawn("blood", at, lv - 2, "summit")
+		m.awake = true; m.s = "chase"
 
 func begin(move: String) -> void:
 	mv = move; s = "wind"; t = 0.0; hit = false
@@ -257,12 +276,17 @@ func _physics_process(dt: float) -> void:
 			Main.I.director.boss_engaged = false
 			Fx.say(chest(2.4), "The Crimson Elder returns to the summit", Color("ffb0a0"), 20)
 		if isb:
+			_boss_phases(p)
+			if d < 9.0:   # his killing intent presses on you
+				p.slow_t = maxf(p.slow_t, 0.25)
 			if cdn < 0.0:
 				var c := randf()
-				if d < f.reach: n_chain = 0; begin("swing")
-				elif d > 7.0 and c < 0.45: begin("fan")
-				elif d > 4.0 and c < 0.8: begin("slam")
-				else: cdn = 0.5
+				if d < f.reach and c < 0.25: begin("nova")
+				elif d < f.reach: n_chain = 0; begin("swing")
+				elif d > 12.0 and c < 0.35: begin("blink")
+				elif d > 7.0 and c < 0.6: begin("fan")
+				elif d > 4.0 and c < 0.9: begin("slam")
+				else: cdn = 0.3
 			if d > 2.6: want = u * f.spd
 		elif f.mv == "bolt":
 			var k := 1.0 if d > 12.0 else (-1.0 if d < 7.0 else 0.0)

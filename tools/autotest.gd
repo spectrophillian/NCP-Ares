@@ -415,6 +415,40 @@ func _ready() -> void:
 	G.lvl = 20; G.blvl = 20; p.dress()
 	m.hud.settings.fps = false
 	p.god = false
+	# batch E: no spawns by cultivation grounds, the Cloud Sea Terrace counts as land, pace, Qi Sense, the Crimson Elder
+	var bad := 0; var tot := 0
+	for i in 200:
+		var spz: Dictionary = m.world.spawn_zones.pick_random()
+		var nfoes0: int = m.director.foes.size()
+		m.director._spawn_in(spz)
+		if m.director.foes.size() > nfoes0:
+			tot += 1
+			var nf: Foe = m.director.foes[-1]
+			if m.director.near_cultivation(nf.global_position.x, nf.global_position.z): bad += 1
+			nf.queue_free(); m.director.foes.pop_back()
+	print("spawn test: %d spawned, %d near a cultivation ground" % [tot, bad])
+	tp(p, 120, -150, 0.0); p.global_position.y = 99.0; p.ride = true; p.ride_y = 99.0
+	await wait(0.3)
+	print("terrace ground under rider: %.1f (terrain %.1f)" % [p.ground_y(), Terrain.h(120, -150)])
+	p.ride = false; await wait(0.8)
+	print("landed on terrace: y %.1f, on floor %s" % [p.global_position.y, p.is_on_floor()])
+	G.pace = 0.5; print("pace 50%%: run factor %.3f (gained ×%.2f)" % [p._pace(false), G.move_mult()]); G.pace = 1.0
+	G.techs["sense"] = true; G.sense_on = true; m.world.update_beacons()
+	print("qi sense beacons: qi %s, body %s; best qi %s, best training %s" % [m.world._beacons[0].visible, m.world._beacons[1].visible, m.world.best_qi_zone().get("name", "-"), m.world.best_train_zone().get("name", "-")])
+	G.sense_on = false; m.world.update_beacons(); print("sense off: beacon visible %s" % m.world._beacons[0].visible); G.sense_on = true
+	var cs := Terrain.SUMMIT
+	var eld: Foe = m.director.spawn("boss", Vector3(cs.x, Terrain.SUMMIT_H + 0.5, cs.y + 8.0), G.BOSS_LVL + 4, "summit")
+	print("Crimson Elder: hp %s, dmg %s" % [G.fmt(eld.max_hp), G.fmt(eld.dmg)])
+	tp(p, cs.x, cs.y - 4.0, 0.0); p.god = true; await wait(0.6)
+	eld.hurt(eld.max_hp * 0.5, p.global_position, 0.0, false, false); await wait(0.4)
+	var near_b := 0
+	for f in m.director.foes: if is_instance_valid(f) and f.alive() and f.type == "blood" and f.zone == "summit": near_b += 1
+	print("Elder phase after half his health: %d, blood disciples called: %d" % [eld._phase, near_b])
+	await shot("elder_phase")
+	for f in m.director.foes: if is_instance_valid(f) and f.zone == "summit": f.queue_free()
+	m.director.foes = m.director.foes.filter(func(f): return is_instance_valid(f) and f.zone != "summit")
+	m.director.boss_engaged = false; p.god = false
+	await wait(0.2)
 	# batch C: permanent stat pills, timed soft elixirs, harvesting assistants
 	var hp0: float = G.max_hp(); var q0: float = G.max_qi(); var s0: float = G.power()
 	for rid in ["vital", "qisea", "tiger"]:
@@ -447,6 +481,15 @@ func _ready() -> void:
 		await wait(1.0)
 		await shot("time_%s" % hour[0])
 		print("time %s: clock %s, day_k %.2f, sun energy %.2f" % [hour[0], atm.clock_text(), atm.day_k, atm.sun.light_energy])
+	# far lights at night: a town seen from 300 m, and the valley from the sect gate
+	var town0: Dictionary = Terrain.settlements()[1]
+	var from: Vector2 = town0.pos - (town0.pos as Vector2).normalized() * 300.0
+	tp(p, from.x, from.y, atan2(town0.pos.x - from.x, town0.pos.y - from.y))
+	p.global_position.y += 110.0; p.ride = true; p.ride_y = p.global_position.y; m.cam.pitch = -0.3
+	await wait(1.2); await shot("far_lights_town")
+	tp(p, 0.0, Terrain.STAIR_TOP.y + 30.0, 0.0); p.global_position.y += 90.0; p.ride_y = p.global_position.y; m.cam.pitch = -0.3
+	await wait(1.2); await shot("far_lights_valley")
+	p.ride = false
 	G.time += fposmod(0.3 - atm.clock_phase(), 1.0) * atm.DAY_LEN
 	for wk in ["foggy", "rain", "downpour", "thunder"]:
 		atm.set_weather(wk); for k in atm.wx: atm.wx[k] = atm.WEATHER[wk][k]

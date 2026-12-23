@@ -19,7 +19,7 @@ const KEYS := {
 	move_f = [KEY_W, KEY_UP], move_b = [KEY_S, KEY_DOWN], move_l = [KEY_A, KEY_LEFT], move_r = [KEY_D, KEY_RIGHT],
 	jump = [KEY_SPACE], descend = [KEY_CTRL], dash = [KEY_SHIFT], atk = [], guard = [], lock = [KEY_F], interact = [KEY_F],
 	q = [KEY_Q], e = [KEY_E], r = [KEY_R], c = [KEY_C], t = [KEY_T], b = [KEY_B],
-	pill1 = [KEY_1], pill2 = [KEY_2], pill3 = [KEY_3], pill4 = [KEY_4], heavy = [KEY_Z], burst = [KEY_X], refine = [KEY_V], pressure = [KEY_G], pause = [KEY_ESCAPE], sheet = [KEY_TAB], inv = [KEY_I], sheathe = [KEY_Y], map = [KEY_M],
+	pill1 = [KEY_1], pill2 = [KEY_2], pill3 = [KEY_3], pill4 = [KEY_4], heavy = [KEY_Z], burst = [KEY_X], refine = [KEY_V], pressure = [KEY_G], pause = [KEY_ESCAPE], sheet = [KEY_TAB], inv = [KEY_I], sheathe = [KEY_Y], map = [KEY_M], sense = [KEY_K], pace_down = [KEY_MINUS], pace_up = [KEY_EQUAL],
 	look_l = [], look_r = [], look_u = [], look_d = [],
 }
 const PAD := {
@@ -215,6 +215,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev.is_action_pressed("interact") and player.interact_target:
 		player.press("interact"); return
 	if ev.is_action_pressed("map"): hud.toggle_map(); get_viewport().set_input_as_handled(); return
+	if ev.is_action_pressed("sense"):
+		if not G.techs.has("sense"): hud.toast("You have not learnt Qi Sense (Rogue Disciples carry the manual)", Color(1, 1, 1, 0.7)); return
+		G.sense_on = not G.sense_on; Sfx.play("click", -6.0, 1.3 if G.sense_on else 0.8)
+		hud.toast("Qi Sense " + ("on: the best qi and training grounds for you glow" if G.sense_on else "off"), Color("8fe9cb")); return
+	if ev.is_action_pressed("pace_down") or ev.is_action_pressed("pace_up"):
+		G.pace = clampf(G.pace + (0.1 if ev.is_action_pressed("pace_up") else -0.1), 0.2, 1.0)
+		hud.toast("Pace %d%% of your speed" % roundi(G.pace * 100.0), Color("f6eddb")); return
 	for a in ["atk", "jump", "dash", "lock", "q", "e", "r", "c", "t", "b", "pill1", "pill2", "pill3", "pill4", "heavy", "burst", "refine", "pressure", "sheathe"]:
 		if ev.is_action_pressed(a): player.press(a); return
 	if ev.is_action_pressed("sheet"): hud.toggle_sheet()

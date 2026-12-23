@@ -59,6 +59,7 @@ func commit(shadows := true) -> Node3D:
 		var o := OmniLight3D.new(); o.position = l[0]; o.light_color = l[1]; o.light_energy = l[2]; o.omni_range = l[3]
 		o.shadow_enabled = false; o.light_volumetric_fog_energy = 2.0; o.distance_fade_enabled = true; o.distance_fade_begin = 90.0; o.distance_fade_length = 30.0
 		root.add_child(o)
+		if l[2] >= 1.0: Glow.add(root.transform * (l[0] as Vector3), l[1], clampf(l[2] * 0.6, 0.6, 3.0))
 	tools.clear(); shapes.clear(); lights.clear()
 	return root
 
@@ -228,6 +229,23 @@ func lantern_hang(p: Vector3) -> void:
 	box(Vector3(0.36, 0.06, 0.36), p + Vector3(0, 0.38, 0), Mats.gold(), 0, false)
 	box(Vector3(0.05, 0.3, 0.05), p + Vector3(0, -0.5, 0), Mats.plain(Color("c93a22")), 0, false)
 	light(p, Color("ff9a5c"), 1.2, 7.0)
+
+## A stone watchtower with a fire basket on top: the beacon of a town, seen from far off.
+func beacon(p: Vector3, col := Color("ffa040")) -> void:
+	box(Vector3(1.6, 0.6, 1.6), p + Vector3(0, 0.3, 0), Mats.stone(), 0, true)
+	cyl(0.5, 0.65, 6.0, p + Vector3(0, 3.5, 0), Mats.stone(), 8, true)
+	cyl(0.95, 0.6, 0.7, p + Vector3(0, 6.85, 0), Mats.plain(Color("3a2a1e")), 10, false)
+	sphere(0.6, p + Vector3(0, 7.35, 0), Mats.glow(col, 4.0, 1.0, false), Vector3(1, 1.5, 1))
+	sphere(0.35, p + Vector3(0, 8.0, 0), Mats.glow(col.lerp(Color("fff0a0"), 0.5), 5.0, 1.0, false), Vector3(1, 1.6, 1))
+	light(p + Vector3(0, 7.6, 0), col, 3.0, 26.0)
+	Glow.add(p + Vector3(0, 7.8, 0), col, 4.0)
+
+## A brazier on a short stand: a fire bowl lighting a square or a gate.
+func brazier(p: Vector3, col := Color("ff9a40")) -> void:
+	cyl(0.12, 0.18, 1.2, p + Vector3(0, 0.6, 0), Mats.plain(Color("2a2420")), 6, true)
+	cyl(0.55, 0.3, 0.4, p + Vector3(0, 1.35, 0), Mats.plain(Color("3a2a1e")), 10, false)
+	sphere(0.35, p + Vector3(0, 1.7, 0), Mats.glow(col, 3.5, 1.0, false), Vector3(1, 1.4, 1))
+	light(p + Vector3(0, 1.9, 0), col, 2.0, 14.0)
 
 func lantern_post(p: Vector3) -> void:
 	cyl(0.45, 0.55, 0.3, p + Vector3(0, 0.15, 0), Mats.stone(), 8, false)

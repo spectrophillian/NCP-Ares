@@ -186,6 +186,7 @@ func _process(dt: float) -> void:
 	var a := ph * TAU
 	var up := sin(a)                                   # > 0 by day
 	day_k = smoothstep(-0.08, 0.18, up)
+	Glow.set_night(1.0 - day_k, clampf((wx.fog - 0.8) * 0.5 + wx.rain * 0.6, 0.0, 1.0))
 	var arc := a if up >= 0.0 else a - PI
 	var lp := Vector3(cos(arc) * 0.85, maxf(0.2, absf(sin(arc)) * 0.8), 0.4).normalized()
 	sun.look_at_from_position(Vector3.ZERO, -lp, Vector3.UP)

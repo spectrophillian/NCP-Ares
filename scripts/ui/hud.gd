@@ -1264,9 +1264,9 @@ func _paint_world_marks(c: Control, m: Main) -> void:
 		var gap: int = e.lv - G.lvl
 		var rc := Color(1, 1, 1, 0.85) if absi(gap) < 3 else (Color("ff6a4a") if gap > 0 else Color(0.7, 0.8, 0.7, 0.7))
 		_txt(c, sans_b, Vector2(sp.x, sp.y - 8), str(Foe.TYPES[e.type].n), 15, Color(1, 0.95, 0.85, 0.95), HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
-		if G.techs.has("sense"): _txt(c, sans, Vector2(sp.x + w * 0.5 + 6, sp.y + 6), G.fmt(e.hp), 13, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_LEFT, -1, 3)
+		if G.sense(): _txt(c, sans, Vector2(sp.x + w * 0.5 + 6, sp.y + 6), G.fmt(e.hp), 13, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_LEFT, -1, 3)
 		if not full: continue
-		var hidden: bool = e.lv / G.MINORS > G.realm() and not G.techs.has("sense")
+		var hidden: bool = e.lv / G.MINORS > G.realm() and not G.sense()
 		_txt(c, sans, Vector2(sp.x, sp.y + 24), "Qi: beyond your sight" if hidden else "Qi: %s" % foe_rank(e.lv), 13, rc, HORIZONTAL_ALIGNMENT_CENTER, -1, 3)
 		if not hidden: _txt(c, sans, Vector2(sp.x, sp.y + 39), "Body: %s" % foe_body(e.lv), 13, Color(rc.r, rc.g * 0.9, rc.b * 0.75, rc.a), HORIZONTAL_ALIGNMENT_CENTER, -1, 3)
 	if p.lock and is_instance_valid(p.lock):
@@ -1317,9 +1317,14 @@ func _paint_compass(c: Control, S: Vector2, m: Main) -> void:
 	var places := [["宗", "Azure Cloud Sect", Terrain.SECT, PAPER], ["寨", "Black Ridge Camp", Terrain.CAMP, Color("e5a07a")], ["林", "Eastern Pines", Terrain.FOREST, Color("a8dca0")],
 		["祠", "Sunken Shrine", Terrain.SHRINE, Color("e07a9a")], ["巅", "Summit", Terrain.SUMMIT, GOLD], ["茶", "Tea House", Vector2(30, 75), Color("d8c8a8")],
 		["练", "Scorched Ridge", Vector2(-223, 279), Color("ff8a5a")], ["霜", "Frost Pass", Vector2(54, 295), Color("dff4ff")], ["守", "Guard Post", Vector2(18, 36), Color("9ab0d0")]]
-	if G.techs.has("sense"):   # Qi Sense: qi pools and training grounds show on the compass
-		for z in m.world.arrays: places.append(["气", z.name, Vector2(z.pos.x, z.pos.z), JADE if G.realm() >= z.req else Color(1, 1, 1, 0.35)])
-		for z in m.world.train_zones: places.append(["练", z.name, Vector2(z.pos.x, z.pos.z), Color("ffb070") if G.brealm() >= z.req else Color(1, 1, 1, 0.35)])
+	if G.sense():   # Qi Sense: qi pools and training grounds show on the compass, the best ones for you bright
+		var bq: Dictionary = m.world.best_qi_zone(); var bt: Dictionary = m.world.best_train_zone()
+		for z in m.world.arrays:
+			if z == bq: places.append(["★气", "Best qi: " + z.name, Vector2(z.pos.x, z.pos.z), Color("9fffe0")])
+			else: places.append(["气", z.name, Vector2(z.pos.x, z.pos.z), Color(JADE, 0.6) if G.realm() >= z.req else Color(1, 1, 1, 0.3)])
+		for z in m.world.train_zones:
+			if z == bt: places.append(["★练", "Best training: " + z.name, Vector2(z.pos.x, z.pos.z), Color("ffd090")])
+			else: places.append(["练", z.name, Vector2(z.pos.x, z.pos.z), Color("ffb070", 0.6) if G.brealm() >= z.req else Color(1, 1, 1, 0.3)])
 	var goal := ""
 	if G.mission_ready() or not G.met_elder: goal = "Azure Cloud Sect"
 	elif G.mission != "": goal = {bandits = "Black Ridge Camp", foxes = "Eastern Pines", demons = "Sunken Shrine", ridge = "Scorched Ridge", frost = "Frost Pass"}.get(G.mission, "")

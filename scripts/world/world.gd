@@ -25,6 +25,7 @@ func build(progress: Callable) -> void:
 	Taiji.prewarm()   # cultivation seal textures, on a worker thread
 	await get_tree().process_frame
 	var tg := Time.get_ticks_msec()
+	Glow.points = []
 	Terrain.generate()
 	print("terrain generated in %d ms" % (Time.get_ticks_msec() - tg))
 	Mats.setup_globals()
@@ -58,6 +59,8 @@ func build(progress: Callable) -> void:
 	flora.populate()
 	_zones()
 	progress.call(0.9, "Lighting the lanterns")
+	_more_lights()
+	Glow.build(self)
 	atmo.apply_gfx()   # view distance reaches the trees and grass placed above
 	await get_tree().process_frame
 
@@ -166,6 +169,7 @@ func _sect() -> void:
 		b.mesh(bm, stone, bxf)
 		var bs := BoxShape3D.new(); bs.size = Vector3(0.45, 3.0, Vector2(run, rise).length()); b.shapes.append([bs, bxf])
 	b.paifang(at(0, Terrain.STAIR_BOT.y + 4.0), 0.0, 13.0, 8.5)
+	for sx: float in [-1.0, 1.0]: b.beacon(at(sx * 10.0, Terrain.STAIR_BOT.y + 6.0), Color("ffc060"))   # the sect gate fires
 	b.paifang(top + Vector3(0, 0, -3), 0.0, 12.0, 8.0)
 	var cy := Terrain.SECT_H
 	_sect_floor(b, cy)
@@ -409,6 +413,7 @@ func _camp() -> void:
 	b.box(Vector3(4.0, 0.25, 4.0), wt + Vector3(0, 6.0, 0), log, 0.0, true)
 	b.roof(wt + Vector3(0, 7.6, 0), 0.0, 2.8, 2.8, 1.2, 0.1, false)
 	b.light(c + Vector3(0, 1.0, 0), Color("ff8a3a"), 3.0, 14.0)
+	b.brazier(wt + Vector3(0, 6.12, 0), Color("ff7a30"))   # a watch fire on the tower
 	b.commit()
 	var props := Flora.new(); add_child(props)
 	var pit: Mesh = props.meshes_of("stone_fire_pit")[0]
@@ -424,6 +429,24 @@ func _camp() -> void:
 		var pm := MeshInstance3D.new(); pm.mesh = m; pm.position = p; pm.rotation.y = rng.randf() * TAU; add_child(pm)
 
 # ───────────── Sunken Shrine ─────────────
+## Braziers and beacons at the valley's other lived-in places: the tea house crossroads, the guard post,
+## the shrine (ghost fire) and the summit (blood fire).
+func _more_lights() -> void:
+	var b := Builder.new(self, "Lights")
+	b.brazier(at(9.0, 64.0)); b.brazier(at(3.0, 68.5))
+	for sx: float in [-1.0, 1.0]: b.brazier(at(18.0 + sx * 6.0, 42.0))
+	b.beacon(at(26.0, 30.0), Color("ffb060"))
+	var sh := Terrain.SHRINE
+	for k in 4:
+		var a := k * TAU / 4.0 + 0.4
+		b.brazier(at(sh.x + cos(a) * 18.0, sh.y + sin(a) * 18.0), Color("b070ff"))
+	var su := Terrain.SUMMIT
+	for k in 8:
+		var a := k * TAU / 8.0 + 0.2
+		var p := Vector3(su.x + cos(a) * 30.0, Terrain.SUMMIT_H, su.y + sin(a) * 30.0)
+		b.brazier(p, Color("ff3020"))
+	b.commit(false)
+
 func _shrine() -> void:
 	var b := Builder.new(self, "Shrine")
 	var c := at(Terrain.SHRINE.x, Terrain.SHRINE.y)
@@ -627,6 +650,36 @@ func _zones() -> void:
 		{id = "ridge", pos = Vector2(-223, 279), r = 26.0, kinds = ["blood", "bandit", "demon"], max = 3, lv = 3, min = 27, elite = ["ember"], elite_p = 0.35},
 		{id = "pass", pos = Vector2(54, 295), r = 22.0, kinds = ["fox", "demon"], max = 3, lv = 4, min = 45, elite = ["frost"], elite_p = 0.35},
 	] + Outlands.zones()
+
+## The richest qi zone you can draw on, and the harshest training ground you can bear (Qi Sense).
+func best_qi_zone() -> Dictionary:
+	var best := {}
+	for a in arrays:
+		if G.realm() >= a.req and (best.is_empty() or a.mult > best.mult): best = a
+	return best
+func best_train_zone() -> Dictionary:
+	var best := {}
+	for z in train_zones:
+		if G.brealm() >= z.req and (best.is_empty() or z.mult > best.mult): best = z
+	return best
+
+var _beacons := []
+## Pillars of light over the best zones while Qi Sense is on.
+func update_beacons() -> void:
+	if _beacons.is_empty():
+		for col in [Color("7fffd8"), Color("ffc070")]:
+			var mi := MeshInstance3D.new(); var cm := CylinderMesh.new()
+			cm.top_radius = 1.6; cm.bottom_radius = 2.6; cm.height = 140.0; cm.radial_segments = 12; cm.cap_top = false; cm.cap_bottom = false
+			var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			mat.cull_mode = BaseMaterial3D.CULL_DISABLED; mat.albedo_color = Color(col, 0.22); mat.no_depth_test = false
+			mi.mesh = cm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi); _beacons.append(mi)
+	var zs := [best_qi_zone(), best_train_zone()]
+	for i in 2:
+		var z: Dictionary = zs[i]
+		_beacons[i].visible = G.sense() and not z.is_empty()
+		if _beacons[i].visible: _beacons[i].global_position = z.pos + Vector3(0, 70.0, 0)
 
 func meditation_mult(p: Vector3) -> float:
 	var a := qi_zone_at(p)

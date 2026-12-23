@@ -400,6 +400,25 @@ func _shadow_step() -> void:
 	Sfx.play("cast", -6.0, 1.6)
 	state = "move"; t = 0.0
 
+## Your chosen pace (- / =) only trims speed you have gained: the base walk and flight are never cut.
+func _pace(riding: bool) -> float:
+	var gained := flight_mult() if riding else G.move_mult()
+	if gained <= 1.0: return 1.0
+	return (1.0 + (gained - 1.0) * G.pace) / gained
+
+## The ground below you: the terrain, or anything built over it (the Cloud Sea Terrace, roofs, bridges).
+var _gy_f := -1; var _gy := 0.0
+func ground_y() -> float:
+	var f := Engine.get_physics_frames()
+	if f == _gy_f: return _gy
+	_gy_f = f
+	_gy = Terrain.h(global_position.x, global_position.z)
+	if global_position.y - _gy > 1.5 and is_inside_tree():
+		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.3, 0), Vector3(global_position.x, _gy, global_position.z), 1, [get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty(): _gy = maxf(_gy, hit.position.y)
+	return _gy
+
 func ground_y_at(p: Vector3) -> float:
 	return Terrain.h(p.x, p.z)
 
@@ -598,6 +617,9 @@ func _physics_process(dt: float) -> void:
 		"move":
 			var sp := (24.0 if ride_fast else 13.0) * (0.85 if cloud else 1.0) * flight_mult() if ride else ((SWIM_SPRINT if sprint else SWIM_SPEED) if swimming else (2.2 if block else (11.0 if sprint else 7.0) * G.move_mult()))
 			sp *= (0.5 if slow_t > 0.0 else 1.0) * (1.25 if G.refine_t > 0.0 else 1.0) * (G.buff("speed") if not ride else 1.0)
+			sp *= _pace(ride)
+			var tr = Main.I.director.trib
+			if tr != null and tr.wrath: sp *= 0.1   # Heaven's Wrath: the heavens pin you down
 			want = wish * sp
 			var near: Node3D = lock if lock else (Main.I.director.nearest_foe(global_position, 9.0) if block else null)
 			if block and near: face(dir_to(near), 18.0, dt)

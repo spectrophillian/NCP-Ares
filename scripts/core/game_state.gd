@@ -415,7 +415,7 @@ const GRADE_MULT := [1.3, 1.6, 2.0, 2.6, 3.4, 4.5]
 
 # Techniques: learnt from manuals that certain foes carry. Each has a requirement before it can be used.
 const TECHS := {
-	sense = {n = "Qi Sense", g = "感", key = "", d = "See foes' ranks and health, and sense qi and training grounds on the compass. Foes of a higher realm stay hidden.", from = "Rogue Disciples"},
+	sense = {n = "Qi Sense", g = "感", key = "", d = "See foes' ranks and health, and sense qi and training grounds on the compass, the best ones for your level marked ★ with a pillar of light (K switches it on and off). Foes of a higher realm stay hidden.", from = "Rogue Disciples"},
 	heavy = {n = "Iron Mountain Fist", g = "拳", key = "Z", qi = 10.0, cd = 6.0, d = "A slow, crushing blow for four times your strike.", from = "Valley Guards", req = "1 body breakthrough"},
 	burst = {n = "Dantian Burst", g = "爆", key = "X", qi = 30.0, cd = 12.0, d = "Release all your qi at once. Range and damage grow with the qi spent.", from = "Iron Tiger Wu", req = "3 qi breakthroughs"},
 	refine = {n = "Blood-Boiling Art", g = "沸", key = "V", cd = 25.0, d = "Burn 30% of your qi: for 10 s strike, speed and toughness surge (more with a stronger body).", from = "Shadow Assassins", req = "Skin Tempering complete"},
@@ -436,10 +436,11 @@ const MASTERIES := {
 	fist = {n = "Bare Hands", g = "拳", per = 0.015, d = "unarmed damage and speed", how = "Fight with your blade sheathed, or train (T)."},
 	qi = {n = "Qi Gathering", g = "气", per = 0.01, d = "qi gathered in meditation", how = "Meditate (C) and break through."},
 	body = {n = "Body Training", g = "练", per = 0.01, d = "body points from training", how = "Train your body (T)."},
-	alchemy = {n = "Alchemy", g = "丹", per = 0.03, d = "pill potency (higher grades) and success, and +1% herb gathering speed per level", how = "Concoct pills at the cauldron. From Master (50) on, a pill may come out a grade higher."},
+	alchemy = {n = "Alchemy", g = "丹", per = 0.03, d = "pill potency (higher grades) and success", how = "Concoct pills at the cauldron. From Master (50) on, a pill may come out a grade higher."},
+	gather = {n = "Herb Gathering", g = "采", per = 0.03, d = "herb gathering speed, older herbs and double finds", how = "Gather herbs by hand (F at a glowing patch)."},
 }
-const MAST_RANKS := [[0, "Novice"], [10, "Adept"], [25, "Expert"], [50, "Master"], [75, "Grandmaster"], [100, "Perfected"]]
-const MAST_MAX := 100
+const MAST_RANKS := [[0, "Novice"], [10, "Adept"], [25, "Expert"], [50, "Master"], [75, "Grandmaster"], [100, "Perfected"], [150, "Sage"], [200, "Saint"], [250, "Immortal"], [300, "Transcendent"]]
+const MAST_MAX := 300
 
 var gear := {sword = -1, robe = -1, pendant = -1, ring = -1, weights = -1}
 var weapon := "jian"          # the equipped blade
@@ -519,11 +520,16 @@ func weapon_name() -> String:
 	return gear_name("sword", t).replace("Jian", WEAPONS[weapon].n)
 
 ## Land speed: every body realm adds 4% (Undying Body runs ×1.44).
+## Running speed from the body: +0.6% per body stage (×1.64 at the top of the ladder).
 func move_mult() -> float:
-	return 1.0 + 0.04 * brealm()
+	return 1.0 + 0.006 * blvl
+var pace := 1.0        # the share of your gained speed you choose to use (- and = keys), 0.2 to 1
+var sense_on := true   # Qi Sense switched on (K)
+func sense() -> bool:
+	return sense_on and techs.has("sense")
 
 func harvest_lvl() -> int:
-	return 1 + int(sqrt(harvest_xp * 2.0))
+	return 1 + mast_lvl("gather")
 func alch_lvl() -> int:
 	return 1 + mast_lvl("alchemy")
 func herb_key(id: String, age: int) -> String:
@@ -568,7 +574,7 @@ func concoct(rid: String, best: bool) -> Dictionary:
 		if herbs[k] <= 0: herbs.erase(k)
 	var gr := grade_of(potency(picked))
 	var ok := gr >= 0 and randf() < minf(0.98, 0.6 + 0.012 * alch_lvl())
-	var lucky := ok and gr < GRADES.size() - 1 and mast_lvl("alchemy") >= 50 and randf() < (mast_lvl("alchemy") - 40) / 150.0
+	var lucky := ok and gr < GRADES.size() - 1 and mast_lvl("alchemy") >= 50 and randf() < minf(0.85, (mast_lvl("alchemy") - 40) / 150.0)
 	if lucky: gr += 1
 	alch_xp += maxi(1, gr + 1)
 	add_mast("alchemy", 4.0 * (maxi(gr, 0) + 2))
@@ -716,7 +722,7 @@ func to_dict() -> Dictionary:
 		kills = kills, time = time, won = won, sat = sat, stones = stones, merit = merit,
 		pills = pills, manuals = manuals, mission = mission, mission_n = mission_n, missions_done = missions_done, female = female, met_elder = met_elder,
 		gear = gear, herbs = herbs, elixirs = elixirs, buffs = buffs, techs = techs, harvest_xp = harvest_xp, alch_xp = alch_xp, chest_t = chest_t, seen = seen,
-		weapon = weapon, weapons = weapons, sheathed = sheathed, mast = mast, perm = perm, perm_n = perm_n, assistants = assistants, hq_on = hq_on, hq_n = hq_n}
+		weapon = weapon, weapons = weapons, sheathed = sheathed, mast = mast, perm = perm, perm_n = perm_n, pace = pace, sense_on = sense_on, assistants = assistants, hq_on = hq_on, hq_n = hq_n}
 
 func save() -> void:
 	if slot == "": return
@@ -759,6 +765,7 @@ func load_game() -> bool:
 	lvl = clampi(lvl, 0, LAST); blvl = clampi(blvl, 0, BLAST)
 	if not METHODS.has(method): method = "still"
 	if not d.has("mast"): mast.alchemy = alch_xp * 6.0   # alchemy xp from before masteries
+	if not d.has("mast") or not d.mast.has("gather"): mast.gather = harvest_xp * 10.0   # harvesting from before it was a mastery
 	if not WEAPONS.has(weapon) or weapon == "fist" or not weapons.has(weapon): weapon = "jian"
 	changed.emit()
 	return true
@@ -774,9 +781,9 @@ func reset() -> void:
 	gear = {sword = -1, robe = -1, pendant = -1, ring = -1, weights = -1}; herbs = {}; elixirs = {}; buffs = []; techs = {}
 	harvest_xp = 0; alch_xp = 0; chest_t = {}; refine_t = 0.0; seen = {}
 	weapon = "jian"; weapons = {jian = true}; sheathed = false
-	mast = {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0}
+	mast = {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0, gather = 0.0}
 	perm = {hp = 1.0, qi = 1.0, str = 1.0}; perm_n = {hp = 0, qi = 0, str = 0}
-	assistants = 0; hq_on = false; hq_n = 0
+	assistants = 0; hq_on = false; hq_n = 0; pace = 1.0; sense_on = true
 	changed.emit()
 
 func wipe() -> void:
