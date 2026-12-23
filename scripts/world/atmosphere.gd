@@ -12,6 +12,11 @@ var fog_base := 0.0034
 const FOG := Color("8e968f")
 const SUN_COL := Color("e8dcc4")
 var _post: CanvasLayer
+var _full: ColorRect          # the filter over the whole window
+var _sub: SubViewport         # or: 3D and filter at the picture's own size,
+var _shown: TextureRect       # shown here
+var _small := false
+var _cam_rid := RID()
 var _post_mat: ShaderMaterial
 var _hurt := 0.0
 
@@ -98,23 +103,59 @@ func _ready() -> void:
 func _present() -> void:
 	if _post == null:
 		_post = CanvasLayer.new(); _post.layer = 1
-		var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_post_mat = ShaderMaterial.new(); _post_mat.shader = load("res://shaders/ps2.gdshader"); r.material = _post_mat
-		_post.add_child(r); add_child(_post)
+		_post_mat = ShaderMaterial.new(); _post_mat.shader = load("res://shaders/ps2.gdshader")
+		_full = ColorRect.new(); _full.material = _post_mat
+		# the small view: 3D and filter at the picture's own size, enlarged in one go (see apply_gfx)
+		_sub = SubViewport.new(); _sub.gui_disable_input = true; _sub.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		var cl := CanvasLayer.new(); var r := ColorRect.new(); r.material = _post_mat; cl.add_child(r); _sub.add_child(cl); add_child(_sub)
+		_shown = TextureRect.new(); _shown.texture = _sub.get_texture(); _shown.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; _shown.stretch_mode = TextureRect.STRETCH_SCALE
+		for c: Control in [_full, r, _shown]: c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_post.add_child(_full); _post.add_child(_shown); add_child(_post)
+		RenderingServer.viewport_set_measure_render_time(_sub.get_viewport_rid(), true)
 	apply_gfx()
+
+func _exit_tree() -> void:
+	get_viewport().disable_3d = false
+
+## The small view has no camera of its own: it looks through whichever camera the game is using.
+func _follow_camera() -> void:
+	if not _small: return
+	var c := get_viewport().get_camera_3d(); var id := c.get_camera_rid() if c else RID()
+	if id != _cam_rid: _cam_rid = id; RenderingServer.viewport_attach_camera(_sub.get_viewport_rid(), id)
+
+## GPU time of the last frame, in ms: the 3D picture plus the window it is shown in.
+func gpu_ms() -> float:
+	return RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()) + (RenderingServer.viewport_get_measured_render_time_gpu(_sub.get_viewport_rid()) if _small else 0.0)
+
+func cpu_ms() -> float:
+	return RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + (RenderingServer.viewport_get_measured_render_time_cpu(_sub.get_viewport_rid()) if _small else 0.0)
 
 ## Render resolution, upscaler (bilinear, FSR 1.0, FSR 2.2), anti-aliasing, shadows, view distance,
 ## model detail, glow and the retro filter. The default is the PS2 look: 448 lines, coarse LODs.
 func apply_gfx() -> void:
-	var vp := get_viewport()
-	var h := maxf(vp.get_visible_rect().size.y, 1.0)
+	var win := get_viewport() as Window
+	var h := maxf(win.size.y, 1.0)   # real pixels: the visible rect is in stretched units, 1080 high on every screen, so a 4K window drew 896 lines for "448"
 	var lines: float = {"448": 448.0, "720": 720.0, "1080": 1080.0}.get(gfx.res, h)
 	lines = minf(lines, h)
 	var fsr2: bool = gfx.upscale == "fsr2"
+	# The filter snaps the picture to `lines` rows of hard-edged pixels anyway. So draw, grade and filter it at that size and
+	# enlarge it once, instead of doing glow, tone mapping, a screen copy and the filter for every pixel of the window.
+	_small = gfx.retro and gfx.upscale == "bilinear" and gfx.aa != "fxaa" and lines < h
+	win.disable_3d = _small; _full.visible = not _small; _shown.visible = _small
+	_sub.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _small else SubViewport.UPDATE_DISABLED
+	var vp: Viewport = win
+	if _small:
+		vp = _sub; _sub.size = Vector2i(maxi(16, roundi(lines * win.size.x / h)), int(lines))   # a minimised window can be 0 wide
+		for k in ["positional_shadow_atlas_size", "positional_shadow_atlas_16_bits", "positional_shadow_atlas_quad_0", "positional_shadow_atlas_quad_1",
+			"positional_shadow_atlas_quad_2", "positional_shadow_atlas_quad_3", "use_debanding", "use_occlusion_culling"]: _sub.set(k, win.get(k))
+		_cam_rid = RID(); _follow_camera()
 	vp.scaling_3d_mode = {"bilinear": Viewport.SCALING_3D_MODE_BILINEAR, "fsr": Viewport.SCALING_3D_MODE_FSR, "fsr2": Viewport.SCALING_3D_MODE_FSR2}.get(gfx.upscale, Viewport.SCALING_3D_MODE_BILINEAR)
-	vp.scaling_3d_scale = clampf(lines / h, 0.25, 1.0)
+	vp.scaling_3d_scale = 1.0 if _small else clampf(lines / h, 0.25, 1.0)
 	vp.fsr_sharpness = 0.4
-	vp.mesh_lod_threshold = 28.0 if gfx.detail == "ps2" else (8.0 if gfx.detail == "high" else 1.0)
+	# meant for a window of 1080 lines. It counts the view's own pixels, so scale it with them: otherwise a 4K screen draws
+	# about twice the triangles for the same 448-line picture
+	vp.mesh_lod_threshold = (28.0 if gfx.detail == "ps2" else (8.0 if gfx.detail == "high" else 1.0)) * (vp.size.y / 1080.0 if _small else maxf(1.0, h / 1080.0))
 	vp.texture_mipmap_bias = 0.0 if not fsr2 else log(lines / h) / log(2.0)
 	vp.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED if gfx.retro else Viewport.ANISOTROPY_8X
 	vp.use_taa = gfx.aa == "taa" and not fsr2      # FSR 2 brings its own temporal AA
@@ -162,7 +203,15 @@ func apply_gfx() -> void:
 func flash(k := 1.0) -> void:
 	_flash = maxf(_flash, k)
 
+## The sun, sky and fog move in steps this long. Any change to them makes the engine rebuild the sky's light map (2-3 ms on
+## a laptop GPU), and the clouds drift less than one 448-line pixel a step. Lightning still updates every frame.
+const SKY_STEP := 0.05
+var _sky_clock := 0.0
+var _sky_t := 1.0
+var _lit := false
+
 func _process(dt: float) -> void:
+	_follow_camera()
 	storm = move_toward(storm, storm_target, dt * 0.45)
 	weather_t -= dt
 	if forced != "":
@@ -183,6 +232,10 @@ func _process(dt: float) -> void:
 	_hurt = move_toward(_hurt, want, dt * 2.0)
 	if _post_mat: _post_mat.set_shader_parameter("hurt", _hurt)
 	_flash = maxf(0.0, _flash - dt * 4.5)
+	_sky_t += dt; _sky_clock += dt
+	if _sky_t < SKY_STEP and _flash <= 0.0 and not _lit: return
+	_sky_t = 0.0; _lit = _flash > 0.0
+	sky_mat.set_shader_parameter("clock", _sky_clock)
 	var st := smoothstep(0.0, 1.0, storm)               # the tribulation's storm
 	var s := maxf(st, wx.dark)                         # how dark and stormy the sky is overall
 	var rain := maxf(st, wx.rain)

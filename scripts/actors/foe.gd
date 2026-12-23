@@ -217,7 +217,10 @@ func hurt(amount: float, from: Vector3, knock: float, heavy: bool, crit: bool) -
 		play("Death01", 0.08, 1.2, true)
 		Main.I.director.on_foe_killed(self)
 
+var _warn_shown := -1.0
 func _warn(k: float) -> void:
+	if k == _warn_shown: return
+	_warn_shown = k
 	if rig: rig.set_param("warn", k)
 	elif fox_mat: fox_mat.emission = Color("ff5030").lerp(Color("6fb8ff"), 1.0 - k); fox_mat.emission_energy_multiplier = k * 2.0
 
@@ -273,6 +276,10 @@ func _try_tech(d: float) -> bool:
 			begin(tc[0]); return true
 	tech_wait = 1.2
 	return false
+
+var _near := []          # foes within a few metres, looked up four times a second
+var _near_t := randf() * 0.25
+var _still := false
 
 func _physics_process(dt: float) -> void:
 	if Main.I == null or Main.I.mode != "play": return
@@ -434,8 +441,13 @@ func _physics_process(dt: float) -> void:
 			else: play("Sword_Idle" if awake else "Idle", 0.3)
 	# separation from other foes and the player
 	if not dead:
-		for o in get_tree().get_nodes_in_group("foes"):
-			if o == self or o.dead: continue
+		_near_t -= dt
+		if _near_t <= 0.0:   # who is close enough to matter before the next look (a lunge covers 4 m in that time)
+			_near_t = 0.25; _near.clear()
+			for o in Main.I.director.foes:
+				if is_instance_valid(o) and o != self and global_position.distance_squared_to(o.global_position) < 49.0: _near.append(o)
+		for o in _near:
+			if not is_instance_valid(o) or o.dead: continue
 			var sep: Vector3 = global_position - o.global_position; sep.y = 0
 			var l := sep.length()
 			if l < 1.3 and l > 0.01: want += sep / l * (1.3 - l) * 6.0
@@ -449,7 +461,8 @@ func _physics_process(dt: float) -> void:
 	if is_on_floor() and velocity.y <= 0.0: velocity.y = -1.0
 	else: velocity.y -= GRAV * dt
 	if dead: velocity.x *= 0.3; velocity.z *= 0.3
-	move_and_slide()
+	if velocity.x * velocity.x + velocity.z * velocity.z > 0.0004 or velocity.y != -1.0 or not _still or _near_t == 0.25: move_and_slide()   # standing still, four looks a second at the ground are enough
+	_still = is_on_floor() and velocity.x * velocity.x + velocity.z * velocity.z <= 0.0004
 	if rig: rig.position.y = hop
 	elif fox: fox.position.y = hop
 	if fox:

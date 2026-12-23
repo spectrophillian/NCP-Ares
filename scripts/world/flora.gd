@@ -8,12 +8,11 @@ const TREES := {
 	broad = ["island_tree_01_0", "island_tree_02_0", "tree_small_02_0"],
 	blossom = ["jacaranda_tree_0"],
 }
-var _proto := {}   # key -> PackedScene
+var _proto := {}   # key -> ArrayMesh
 var _mats := {}    # material cache for foliage overrides
 var _hulls := {}   # mesh -> convex collision shape
 var rng := RandomNumberGenerator.new()
 var grass: GrassField
-const NEAR_LEAF := 70.0   # broadleaf trees keep their full leaf cards within this range
 var macro_tex: Texture2D
 
 func _ready() -> void:
@@ -32,32 +31,30 @@ func _foliage_mat(src: BaseMaterial3D, tint: Color, amount: float, sway: float) 
 ## Instance a tree, swapping leaf materials for the wind/tint shader.
 func tree(kind: String, pos: Vector3, scale := 1.0, tint := Color.WHITE, tint_amount := 0.0) -> Node3D:
 	var key: String = TREES[kind][rng.randi() % TREES[kind].size()]
-	if not _proto.has(key): _proto[key] = load("res://assets/models/%s/%s.gltf" % [key.substr(0, key.length() - 2), key])
-	var t: Node3D = _proto[key].instantiate()
+	if not _proto.has(key): _proto[key] = load("res://assets/models/trees/%s.res" % key)
+	# the scans are ~200-350k triangles. tools/bake_trees.gd gave them distance levels that thin out leaves and needles
+	# while keeping the crown full, so one instance serves every range (it used to take a second, denser copy up close)
+	var t := MeshInstance3D.new(); t.mesh = _proto[key]
 	t.position = pos; t.rotation.y = rng.randf() * TAU; t.scale = Vector3.ONE * scale
-	var leafy := kind == "broad" or kind == "blossom"
-	for mi in t.find_children("*", "MeshInstance3D", true, false):
-		var m: MeshInstance3D = mi
-		m.visibility_range_end = 650.0; m.visibility_range_end_margin = 60.0; m.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		for si in m.mesh.get_surface_count():
-			var mat := m.mesh.surface_get_material(si) as BaseMaterial3D
-			if mat == null: continue
-			var nm := mat.resource_name.to_lower()
-			if "twig" in nm or "leaves" in nm or "leaf" in nm:
-				m.set_surface_override_material(si, _foliage_mat(mat, tint, tint_amount, 1.0 if leafy else 0.6))
-		# the scans are ~200k triangles: let distance pick the LOD. Conifers hold their shape at coarse LODs;
-		# broadleaf leaf cards vanish there, so close up a full-detail copy takes over (HLOD by visibility range)
-		m.lod_bias = 1.5
-		if leafy:
-			var near := m.duplicate() as MeshInstance3D
-			near.lod_bias = 6.0; near.visibility_range_begin = 0.0; near.visibility_range_end = NEAR_LEAF
-			near.visibility_range_end_margin = 8.0; near.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-			m.get_parent().add_child(near)
-			m.visibility_range_begin = NEAR_LEAF; m.visibility_range_begin_margin = 8.0
+	t.visibility_range_end = 650.0; t.visibility_range_end_margin = 60.0; t.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	for si in t.mesh.get_surface_count():
+		var mat := t.mesh.surface_get_material(si) as BaseMaterial3D
+		var nm := mat.resource_name.to_lower()
+		if "twig" in nm or "leaves" in nm or "leaf" in nm:
+			t.set_surface_override_material(si, _foliage_mat(mat, tint, tint_amount, 1.0 if kind == "broad" or kind == "blossom" else 0.6))
+	t.add_to_group("tree")
 	add_child(t)
 	var body := StaticBody3D.new(); var cs := CollisionShape3D.new(); var c := CylinderShape3D.new()
 	c.radius = 0.45 * scale; c.height = 6.0; cs.shape = c; cs.position = Vector3(0, 3, 0); body.add_child(cs); t.add_child(body)
 	return t
+
+## A meadow or forest-floor plant's meshes, as thinned out by tools/bake_trees.gd.
+func plants(name: String, max_tris := 0) -> Array:
+	var out := []; var n := 0
+	while ResourceLoader.exists("res://assets/models/trees/%s_%02d.res" % [name, n]):
+		var m: Mesh = load("res://assets/models/trees/%s_%02d.res" % [name, n]); n += 1
+		if max_tris == 0 or int(m.get_meta("source_tris")) <= max_tris: out.append(m)
+	return out
 
 ## Pull the individual meshes (with materials) out of a Poly Haven glTF so they can be instanced.
 func meshes_of(name: String, max_tris := 0) -> Array:
@@ -223,8 +220,8 @@ func populate() -> void:
 		rock_sized(cliffs, x, z, size, 0.7)
 
 	# undergrowth: ferns in the forest, shrubs, grass clumps and flowers in meadows
-	var sets := {fern = meshes_of("fern_02"), shrub = meshes_of("shrub_02") + meshes_of("shrub_04", 12000), clump = meshes_of("grass_medium_01") + meshes_of("grass_medium_02"),
-		flower = meshes_of("dandelion_01", 6000) + meshes_of("celandine_01", 6000)}
+	var sets := {fern = plants("fern_02"), shrub = plants("shrub_02") + plants("shrub_04", 12000), clump = plants("grass_medium_01") + plants("grass_medium_02"),
+		flower = plants("dandelion_01", 6000) + plants("celandine_01", 6000)}
 	var buckets := {}
 	for kind in sets:
 		for m in sets[kind]: buckets[m] = []
@@ -248,12 +245,12 @@ func populate() -> void:
 		var arr: Array = sets[kind]; var m: Mesh = arr[rng.randi() % arr.size()]
 		var s := rng.randf_range(0.7, 1.4) * (1.6 if kind == "shrub" else 1.0)
 		buckets[m].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(x, Terrain.h(x, z) - 0.05, z)))
-	# split into 128 m tiles: a MultiMesh's visibility range is measured from the centre of its bounds,
-	# so one valley-wide batch only ever showed near the valley's middle
+	# split into 64 m tiles: a MultiMesh's visibility range is measured from the centre of its bounds, so one valley-wide
+	# batch only ever showed near the valley's middle; and a tile is drawn at one level of detail, by its nearest edge
 	for m in buckets:
 		var tiles := {}
 		for xf: Transform3D in buckets[m]:
-			var key := Vector2i(floori(xf.origin.x / 128.0), floori(xf.origin.z / 128.0))
+			var key := Vector2i(floori(xf.origin.x / 64.0), floori(xf.origin.z / 64.0))
 			if not tiles.has(key): tiles[key] = []
 			tiles[key].append(xf)
 		for key in tiles: scatter_mm(m, tiles[key], 150.0, false)
@@ -274,6 +271,7 @@ class GrassField extends Node3D:
 	var mat: ShaderMaterial
 	var _queue: Array[Vector2i] = []
 	var density := 1.0
+	var _at := Vector2i(99999, 0)
 
 	func _ready() -> void:
 		blade = _blade_mesh()
@@ -346,6 +344,8 @@ class GrassField extends Node3D:
 		var pl = get_tree().get_first_node_in_group("player")
 		mat.set_shader_parameter("player", pl.global_position if pl else p)
 		var cc := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+		if cc == _at and _queue.is_empty(): return   # same cell, all built
+		_at = cc
 		var want := {}
 		for dz in range(-RADIUS, RADIUS + 1):
 			for dx in range(-RADIUS, RADIUS + 1):

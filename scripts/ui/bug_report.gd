@@ -56,8 +56,7 @@ static func _state() -> String:
 	s += "- foes alive: %d; nearest:\n" % foes.size()
 	for e in foes.slice(0, 6):
 		s += "  - %s lv%d at %s, %.1f m, hp %d/%d, awake %s, state `%s`\n" % [e.type, e.lv, _v(e.global_position), e.global_position.distance_to(p.global_position), e.hp, e.max_hp, str(e.awake), e.s]
-	var vp := m.get_viewport().get_viewport_rid()
-	s += "- fps %d, gpu %.1f ms, window %s, %s\n" % [Engine.get_frames_per_second(), RenderingServer.viewport_get_measured_render_time_gpu(vp), str(DisplayServer.window_get_size()), RenderingServer.get_video_adapter_name()]
+	s += "- fps %d, gpu %.1f ms, window %s, %s\n" % [Engine.get_frames_per_second(), m.world.atmo.gpu_ms() if m.world and m.world.atmo else 0.0, str(DisplayServer.window_get_size()), RenderingServer.get_video_adapter_name()]
 	return s
 
 static func _log_tail(n: int) -> String:

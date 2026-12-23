@@ -1,14 +1,13 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_disabled;
 
-// Tree leaves/twigs, PS2-style: alpha-scissored cards, muted colour, wind sway, tint for autumn variants.
+// Tree leaves/twigs, PS2-style: leaf geometry, muted colour, wind sway, tint for autumn variants.
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float tint_amount = 0.0;
 uniform float sway = 1.0;
 uniform float wind = 1.0;
-uniform float alpha_cut = 0.42;
 
 varying float vary;
 
@@ -25,12 +24,9 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 a = texture(albedo_tex, UV);
-	// small mips average the leaf alpha away, so sparse canopies vanish at range: boost alpha per mip level
-	float lod = textureQueryLod(albedo_tex, UV).y;
-	a.a *= 1.0 + max(lod, 0.0) * 0.35;
-	if (a.a < alpha_cut) discard;
-	vec3 c = a.rgb;
+	// no alpha test: the leaves are cut out as geometry and their textures are JPEGs (a `discard` here never fired,
+	// but it stopped the GPU from skipping hidden pixels)
+	vec3 c = texture(albedo_tex, UV).rgb;
 	float lum = dot(c, vec3(0.3, 0.59, 0.11));
 	c = mix(c, tint * lum * 2.2, tint_amount);
 	c *= 0.8 + vary * 0.2;

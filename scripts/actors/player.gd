@@ -893,13 +893,27 @@ func _physics_process(dt: float) -> void:
 		board.rotation = Vector3(PI * 0.5, yaw, 0)
 		_board_base = Vector3(0, 0.05, 0) - Basis(Vector3.UP, yaw) * Vector3(0, 0, 1.75)
 		if randf() < 0.5: Fx.motes(global_position + Vector3(0, 0.1, 0), Color("9fe9ff"), 1, 0.2, 0.5, 0.0)
-	if G.realm() > 0 and randf() < dt * (2.0 + G.realm() * 4.0):
-		Fx.motes(global_position + Vector3(randf_range(-0.5, 0.5), randf_range(0.1, 1.2), randf_range(-0.5, 0.5)), G.realm_data().aura, 1, 0.07, 0.9, 1.1)
+	_step_aura()
 	sync_rig(dt)
 	rig.visible = not (inv > 0.33 and inv < 1.9 and state != "slam" and state != "dead" and fmod(t * 30.0, 1.0) > 0.7)
 	_interact_scan()
 
+## Motes of the realm's colour rising round you, more with every realm up to one a tick.
+var _aura: GPUParticles3D
+var _aura_of := -1
+func _step_aura() -> void:
+	var r := G.realm()
+	if r > 0 and r != _aura_of:
+		_aura_of = r
+		if _aura == null:
+			_aura = Fx.stream(self, 0.07, 0.9)
+			var m := _aura.process_material as ParticleProcessMaterial
+			m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(0.5, 0.55, 0.5)
+		Fx.set_stream(_aura, minf(60.0, 2.0 + r * 4.0), 1.1, [G.realm_data().aura])
+	if _aura: _aura.global_position = global_position + Vector3(0, 0.65, 0); _aura.emitting = r > 0
+
 func _idle_visual(dt: float) -> void:
+	if _aura: _aura.emitting = false
 	if rig:
 		lotus.influence = move_toward(lotus.influence, 1.0 if state == "sit" else 0.0, dt * 3.0)
 		sync_rig(dt)
