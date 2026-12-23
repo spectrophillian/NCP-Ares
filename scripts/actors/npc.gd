@@ -29,7 +29,7 @@ const ROLES := {
 	alchemist = ["丹", "Alchemy", Color("8ff0d2")], archivist = ["书", "Methods · Manuals", Color("9fc8ff")],
 	smith = ["铁", "Smith", Color("ffb070")], merchant = ["市", "Shop", Color("ffd35a")],
 	keeper = ["茶", "Tea", Color("d8c8a8")], gate = ["?", "Advice", Color("e8e0d0")],
-	herbmaster = ["!", "Hire assistants", Color("a8f0a0")], courier = ["行", "Fast travel", Color("c8b0ff")],
+	herbmaster = ["!", "Hire assistants", Color("a8f0a0")], gambler = ["赌", "Dice · Stone gambling", Color("ffcf4a")], courier = ["行", "Fast travel", Color("c8b0ff")],
 	righteous_master = ["!", "Righteous Hall", Color("f0f0ff")], beast_master = ["!", "Beast Hall", Color("ffb040")], demonic_master = ["!", "Demonic Hall", Color("e05070")],
 }
 var marker: Node3D

@@ -450,19 +450,20 @@ const HERBS := {
 const AFF := {earth = {n = "Earth", col = Color("c8a060")}, heaven = {n = "Heaven", col = Color("cfe6ff")}, yin = {n = "Yin", col = Color("b070e0")}, yang = {n = "Yang", col = Color("ff7a3a")}}
 const AGES := ["1-year", "10-year", "100-year", "1,000-year", "10,000-year", "100,000-year", "1,000,000-year", "10,000,000-year", "100,000,000-year"]
 
-# Alchemy: four herbs in, one elixir out. Grade from the herbs' total potency (10 per age step) and mastery.
+# Alchemy: four named herbs in, one elixir out (each pill has its own recipe). Grade from the herbs' total potency
+# (10 per age step) and mastery.
 const RECIPES := {
-	breach = {n = "Barrier-Breaking Pill", g = "破", need = ["earth", "earth", "earth", "earth"], stat = "bt", dur = 600.0, d = "breakthrough speed"},
-	breath = {n = "Heaven's Breath Pill", g = "天", need = ["heaven", "heaven", "earth", "earth"], stat = "qi", dur = 600.0, d = "qi gathering"},
-	marrow = {n = "Iron Marrow Pill", g = "髓", need = ["yang", "yang", "yang", "yang"], stat = "body", dur = 600.0, d = "body training"},
-	tide = {n = "Blood Tide Pill", g = "血", need = ["yin", "yin", "yang", "yang"], stat = "war", dur = 300.0, d = "strike and health"},
-	serene = {n = "Serene Heart Pill", g = "宁", need = ["yin", "yin", "yin", "yin"], stat = "calm", dur = 600.0, d = "clears fatigue and halves new fatigue"},
-	swift = {n = "Swift Wind Pill", g = "风", need = ["heaven", "heaven", "yang", "yang"], stat = "speed", dur = 300.0, d = "movement speed", soft = 0.2},
-	stone = {n = "Stone Skin Pill", g = "石", need = ["earth", "earth", "earth", "yin"], stat = "def", dur = 300.0, d = "toughness (damage taken divided)", soft = 0.4},
+	breach = {n = "Barrier-Breaking Pill", g = "破", need = ["ginseng", "ginseng", "stoneroot", "stoneroot"], stat = "bt", dur = 600.0, d = "breakthrough speed"},
+	breath = {n = "Heaven's Breath Pill", g = "天", need = ["moonpetal", "moonpetal", "ginseng", "ginseng"], stat = "qi", dur = 600.0, d = "qi gathering"},
+	marrow = {n = "Iron Marrow Pill", g = "髓", need = ["lingzhi", "lingzhi", "flameorchid", "flameorchid"], stat = "body", dur = 600.0, d = "body training"},
+	tide = {n = "Blood Tide Pill", g = "血", need = ["bloodlotus", "bloodlotus", "lingzhi", "lingzhi"], stat = "war", dur = 300.0, d = "strike and health"},
+	serene = {n = "Serene Heart Pill", g = "宁", need = ["ghostgrass", "ghostgrass", "ghostgrass", "moonpetal"], stat = "calm", dur = 600.0, d = "clears fatigue and halves new fatigue"},
+	swift = {n = "Swift Wind Pill", g = "风", need = ["starberry", "starberry", "lingzhi", "moonpetal"], stat = "speed", dur = 300.0, d = "movement speed", soft = 0.2},
+	stone = {n = "Stone Skin Pill", g = "石", need = ["stoneroot", "stoneroot", "stoneroot", "ghostgrass"], stat = "def", dur = 300.0, d = "toughness (damage taken divided)", soft = 0.4},
 	# stat pills: timed, and their strength and duration grow with herb age and alchemy mastery (the pill's quality)
-	vital = {n = "Ox-Blood Vitality Pill", g = "元", need = ["yang", "yang", "earth", "earth"], stat = "hp", scaled = true, dur = 120.0, d = "max health"},
-	qisea = {n = "Qi Sea Pill", g = "海", need = ["heaven", "heaven", "heaven", "yin"], stat = "maxqi", scaled = true, dur = 120.0, d = "max qi"},
-	tiger = {n = "Tiger Fang Pill", g = "虎", need = ["yang", "yang", "yin", "earth"], stat = "str", scaled = true, dur = 120.0, d = "strike damage"},
+	vital = {n = "Ox-Blood Vitality Pill", g = "元", need = ["flameorchid", "ginseng", "ginseng", "bloodlotus"], stat = "hp", scaled = true, dur = 120.0, d = "max health"},
+	qisea = {n = "Qi Sea Pill", g = "海", need = ["starberry", "starberry", "moonpetal", "ghostgrass"], stat = "maxqi", scaled = true, dur = 120.0, d = "max qi"},
+	tiger = {n = "Tiger Fang Pill", g = "虎", need = ["flameorchid", "flameorchid", "bloodlotus", "stoneroot"], stat = "str", scaled = true, dur = 120.0, d = "strike damage"},
 	failed = {n = "Failed Pill", g = "渣", need = [], stat = "qi", dur = 300.0, d = "a little qi gathering"},
 	# blessings of the path halls (not brewed: bought with merit from the hall masters)
 	bless_righteous = {n = "Radiant Virtue Blessing", g = "正", need = [], stat = "bt", dur = 900.0, d = "breakthrough speed"},
@@ -538,6 +539,7 @@ const MASTERIES := {
 	body = {n = "Body Training", g = "练", per = 0.01, d = "body points from training", how = "Train your body (T)."},
 	alchemy = {n = "Alchemy", g = "丹", per = 0.03, d = "pill potency (higher grades) and success", how = "Concoct pills at the cauldron. From Master (50) on, a pill may come out a grade higher."},
 	gather = {n = "Herb Gathering", g = "采", per = 0.03, d = "herb gathering speed, older herbs and double finds", how = "Gather herbs by hand (F at a glowing patch)."},
+	swim = {n = "Swimming", g = "泳", per = 0.01, d = "swimming speed", how = "Swim (faster while sprinting)."},
 }
 const MAST_RANKS := [[0, "Novice"], [10, "Adept"], [25, "Expert"], [50, "Master"], [75, "Grandmaster"], [100, "Perfected"], [150, "Sage"], [200, "Saint"], [250, "Immortal"], [300, "Transcendent"]]
 const MAST_MAX := 300
@@ -547,7 +549,7 @@ var weapon := "jian"          # the equipped blade
 var weapons := {jian = true}  # blades owned
 var sheathed := false
 var full_t := 0.0   # (old stage-leap timer; leaps now come from surplus power, see bt_reach)
-var mast := {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0}   # mastery xp
+var mast := {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0, gather = 0.0, swim = 0.0}   # mastery xp
 var herbs := {}        # "ginseng:2" -> count
 var elixirs := {}      # "breach:3" -> count  (recipe:grade)
 var buffs := []        # [{k, stat, mult, t}]
@@ -634,10 +636,6 @@ func herb_key(id: String, age: int) -> String:
 	return "%s:%d" % [id, age]
 func add_herb(id: String, age: int, n := 1) -> void:
 	var k := herb_key(id, age); herbs[k] = int(herbs.get(k, 0)) + n; changed.emit()
-func herb_count(aff: String) -> int:
-	var n := 0
-	for k in herbs: if HERBS[k.get_slice(":", 0)].aff == aff: n += int(herbs[k])
-	return n
 ## Pick four herbs for a recipe (best or weakest first). Returns [] if you lack them.
 func pick_herbs(rid: String, best: bool) -> Array:
 	var need: Array = RECIPES[rid].need
@@ -649,12 +647,63 @@ func pick_herbs(rid: String, best: bool) -> Array:
 		var cand := []
 		for kk in pool:
 			var k: String = pool[kk]
-			if taken.has(kk) or HERBS[k.get_slice(":", 0)].aff != aff: continue
+			var hid := k.get_slice(":", 0)
+			if taken.has(kk) or (hid != aff if HERBS.has(aff) else HERBS[hid].aff != aff): continue   # a herb by name (or, old style, by nature)
 			cand.append(kk)
 		if cand.is_empty(): return []
 		cand.sort_custom(func(a, b): return int(pool[a].get_slice(":", 1)) > int(pool[b].get_slice(":", 1)) if best else int(pool[a].get_slice(":", 1)) < int(pool[b].get_slice(":", 1)))
 		taken[cand[0]] = true; used.append(pool[cand[0]])
 	return used
+# ── gambling with Gambler Qian at Red Lantern Market: three-dice Big/Small and stone gambling (buy raw spirit
+# ore, cut it open). Stakes grow with your realm; the house keeps a small edge.
+func gamble_stakes() -> Array:
+	var b := maxi(10, roundi(10.0 * stone_scale()))
+	return [b, b * 10, b * 100]
+## Big (11-17) or small (4-10) pay 1:1, any triple loses them; "triple" pays 30:1.
+func dice(bet: String, stake: int) -> Dictionary:
+	if stones < stake: return {ok = false}
+	var d := [randi_range(1, 6), randi_range(1, 6), randi_range(1, 6)]
+	var sum: int = d[0] + d[1] + d[2]
+	var triple: bool = d[0] == d[1] and d[1] == d[2]
+	var win := false; var gain := 0
+	match bet:
+		"big": win = sum >= 11 and not triple; gain = stake
+		"small": win = sum <= 10 and not triple; gain = stake
+		"triple": win = triple; gain = stake * 30
+	stones += gain if win else -stake
+	changed.emit(); save()
+	return {ok = true, dice = d, sum = sum, triple = triple, win = win, net = gain if win else -stake}
+## Cut a rough spirit stone bought at `price`. Most are duds; a few hold a fortune or an ancient herb.
+func cut_stone(price: int) -> Dictionary:
+	if stones < price: return {ok = false}
+	stones -= price
+	var r := randf(); var got := 0; var what := "dud"; var herb := ""
+	if r < 0.57: pass
+	elif r < 0.80: got = roundi(price * randf_range(0.3, 1.2)); what = "chips"
+	elif r < 0.92: got = price * 2; what = "vein"
+	elif r < 0.97: got = price * 5; what = "core"
+	elif r < 0.99:
+		var hid: String = HERBS.keys()[randi() % HERBS.size()]
+		var age := mini(AGES.size() - 1, 3 + randi() % 4 + (1 if price >= gamble_stakes()[2] else 0))
+		add_herb(hid, age); herb = "%s %s" % [AGES[age], HERBS[hid].n]; what = "herb"
+	elif r < 0.998: got = price * 20; what = "heart"
+	else: got = price * 80; what = "jackpot"
+	stones += got
+	changed.emit(); save()
+	return {ok = true, got = got, what = what, herb = herb, net = got - price}
+
+## The recipe's herbs as {herb id: count}.
+func recipe_herbs(rid: String) -> Dictionary:
+	var out := {}
+	for h in RECIPES[rid].need: out[h] = int(out.get(h, 0)) + 1
+	return out
+## How many of a herb (any age) you carry; a nature name (earth, yin...) counts every herb of that nature.
+func herb_count(hid: String) -> int:
+	var n := 0
+	for k in herbs:
+		var h := str(k).get_slice(":", 0)
+		if h == hid or (not HERBS.has(hid) and HERBS[h].aff == hid): n += int(herbs[k])
+	return n
 func potency(picked: Array) -> float:
 	var p := 0.0
 	for k: String in picked: p += 10.0 * (int(k.get_slice(":", 1)) + 1)
@@ -881,7 +930,7 @@ func reset() -> void:
 	gear = {sword = -1, robe = -1, pendant = -1, ring = -1, weights = -1}; herbs = {}; elixirs = {}; buffs = []; techs = {}
 	harvest_xp = 0; alch_xp = 0; chest_t = {}; refine_t = 0.0; seen = {}
 	weapon = "jian"; weapons = {jian = true}; sheathed = false
-	mast = {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0, gather = 0.0}
+	mast = {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0, gather = 0.0, swim = 0.0}
 	perm = {hp = 1.0, qi = 1.0, str = 1.0}; perm_n = {hp = 0, qi = 0, str = 0}
 	assistants = 0; hq_on = false; hq_n = 0; pace = 1.0; sense_on = true; ways = {}
 	changed.emit()

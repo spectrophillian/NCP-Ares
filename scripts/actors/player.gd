@@ -626,7 +626,7 @@ func _physics_process(dt: float) -> void:
 	_step_cultivation(dt)
 	match state:
 		"move":
-			var sp := (24.0 if ride_fast else 13.0) * (0.85 if cloud else 1.0) * flight_mult() if ride else ((SWIM_SPRINT if sprint else SWIM_SPEED) if swimming else (2.2 if block else (11.0 if sprint else 7.0) * G.move_mult()))
+			var sp := (24.0 if ride_fast else 13.0) * (0.85 if cloud else 1.0) * flight_mult() if ride else ((SWIM_SPRINT if sprint else SWIM_SPEED) * G.mast_mult("swim") if swimming else (2.2 if block else (11.0 if sprint else 7.0) * G.move_mult()))
 			sp *= (0.5 if slow_t > 0.0 else 1.0) * (1.25 if G.refine_t > 0.0 else 1.0) * (G.buff("speed") if not ride else 1.0)
 			sp *= _pace(ride)
 			var tr = Main.I.director.trib
@@ -640,6 +640,7 @@ func _physics_process(dt: float) -> void:
 				rig.play("Spell_Simple_Idle", 0.3)
 			elif swimming:
 				grip = 4.5
+				if wish.length() > 0.1: G.add_mast("swim", dt * (1.6 if sprint else 1.0))
 				rig.play("Swim_Fwd" if wish.length() > 0.1 else "Swim_Idle", 0.3, (1.5 if sprint else 1.15) if wish.length() > 0.1 else 1.0)
 			elif air:
 				grip = 5.0

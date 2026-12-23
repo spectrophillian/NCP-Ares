@@ -79,6 +79,10 @@ static func folk_of(world: World) -> Array:
 			out.append({id = "merchant", xf = Transform3D(Basis(Vector3.UP, PI * 0.5), world.at(mp.x, mp.y, 0.05)),
 				look = {mh = "archivist", robe = Color("7a2a1e"), trim = Color("d0a040"), pants = Color("2a1a14"), beard = true, hair = Color("2a221c"), sword = false, hat = "douli"},
 				name = "Peddler Gao", anim = "Idle_Talking"})
+			var gp2: Vector2 = tw.pos + Vector2(-4.0, 3.0)
+			out.append({id = "gambler", xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), world.at(gp2.x, gp2.y, 0.05)),
+				look = {mh = "bandit", robe = Color("2a2a4a"), trim = Color("e0b040"), pants = Color("1a1a2a"), hair = Color("17130f"), sword = false, robe_len = 0.8},
+				name = "Gambler Qian", anim = "Idle_Talking"})
 	return out
 
 ## Which sects weigh on a place, nearest first, with weights that sum to 1 (inverse square of distance).

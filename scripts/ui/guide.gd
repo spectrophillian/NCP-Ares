@@ -81,7 +81,7 @@ const PAGES := [
 	["herbs", "Herbs and alchemy", [
 		"Herbs glow in patches in the wild. Stand by one and press F to gather it.",
 		"Each herb has a nature (Earth, Heaven, Yin, Yang) and an age. Older herbs are rarer and make better pills.",
-		"At Alchemist Lu's cauldron four herbs of the right natures make an elixir: faster breakthroughs, more qi, better training, more strike and health, or calm.",
+		"At Alchemist Lu's cauldron every pill has its own recipe of four named herbs (the cauldron lists them, green when you carry enough): faster breakthroughs, more qi, better training, more strike and health, or calm.",
 		"Only a few elixirs work at once; a stronger body holds more.",
 		"Your Alchemy mastery raises the potency of every pill, and so its grade. See Weapons and masteries."]],
 	["isles", "Floating Isles and waystones", [

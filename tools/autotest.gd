@@ -661,6 +661,30 @@ func _ready() -> void:
 	await shot("boss")
 	await wait(2.0)
 	await shot("boss2")
+	# eepy batch 3: herb-specific pills, swimming mastery, gambling
+	var herbs_was: Dictionary = G.herbs.duplicate(); var stones_was: int = G.stones
+	G.herbs = {"ginseng:3": 2, "stoneroot:2": 1, "moonpetal:4": 2}
+	print("Barrier-Breaking needs %s: picks %s (missing a stoneroot)" % [G.recipe_herbs("breach"), G.pick_herbs("breach", true)])
+	G.herbs["stoneroot:0"] = 1
+	print("  with both stoneroots: %s" % [G.pick_herbs("breach", true)])
+	print("  Heaven's Breath (moonpetal ×2, ginseng ×2): %s" % [G.pick_herbs("breath", true)])
+	m.hud._concoct_page("alchemist", "Alchemist Lu"); await wait(0.3); await shot("cauldron"); m.hud.close_dialog()
+	var swm0: float = G.mast_mult("swim")
+	G.add_mast("swim", 5.0 * 50.0 * 50.0)
+	print("swimming mastery %d: swim speed ×%.2f (was ×%.2f)" % [G.mast_lvl("swim"), G.mast_mult("swim"), swm0])
+	G.stones = 10000000
+	var dn := 0
+	for gi in 400: dn += int(G.dice(["big", "small"][gi % 2], 100).net)
+	print("dice: 400 bets of 100 → net %d (house edge ~3%%)" % dn)
+	var cn := 0; var herbs_got := 0
+	for gi in 400:
+		var cr: Dictionary = G.cut_stone(100); cn += int(cr.net); herbs_got += 1 if cr.what == "herb" else 0
+	print("stone gambling: 400 stones of 100 → net %d, ancient herbs %d" % [cn, herbs_got])
+	m.hud._gamble_page("gambler", "Gambler Qian", "test"); await wait(0.3); await shot("gamble"); m.hud.close_dialog()
+	var gfound := false
+	for n in m.npcs: if is_instance_valid(n) and n.get("id") == "gambler": gfound = true
+	print("Gambler Qian at the market: %s" % gfound)
+	G.herbs = herbs_was; G.stones = stones_was
 	# eepy batch 1: arena storm, boss respawn, Undying Body onward, weather odds, path masters, realm filter
 	print("arena storm: forced %s, weather %s" % [m.world.atmo.forced, m.world.atmo.weather])
 	await shot("arena_storm")

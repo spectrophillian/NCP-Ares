@@ -934,12 +934,38 @@ func _npc_page(id: String, who: String, note := "") -> void:
 			_market_page(id, who, note); return
 		"herbmaster":
 			_herbmaster_page(id, who, note); return
+		"gambler":
+			_gamble_page(id, who, note); return
 		"righteous_master", "demonic_master", "beast_master":
 			_path_master_page(id, who, note); return
 		_:
 			if id.begins_with("folk_"): v = _page(who, Outlands.folk_talk(id))
 			elif id.begins_with("pathdisc_"): v = _page(who, Outlands.path_talk(id))
 			else: v = _page(who, "...")
+	_btn(v, "Farewell", close_dialog)
+	_focus_first(v)
+
+## Gambler Qian: Big/Small dice and stone gambling.
+var _stake_i := 0
+func _gamble_page(id: String, who: String, note := "") -> void:
+	var st: Array = G.gamble_stakes()
+	var stake: int = st[_stake_i]
+	var v := _page(who, (note + "\n\n" if note != "" else "") + "Three dice under the cup, or a rough stone under the knife. Fortune favours the bold, and the house favours itself. You carry %s stones." % G.fmt(G.stones))
+	_btn(v, "Stake: %s stones   (change)" % G.fmt(stake), func(): _stake_i = (_stake_i + 1) % st.size(); _gamble_page(id, who))
+	for bet in [["big", "Bet Big (11–17)    pays 1:1"], ["small", "Bet Small (4–10)    pays 1:1"], ["triple", "Bet a Triple    pays 30:1"]]:
+		_btn(v, bet[1], func():
+			var r := G.dice(bet[0], stake)
+			Sfx.play("coin", -6.0, 1.3 if r.win else 0.8)
+			var face := " ".join(r.dice.map(func(x): return str(x)))
+			_gamble_page(id, who, "The cup lifts: %s = %d%s.  %s %s stones." % [face, r.sum, "  (a triple!)" if r.triple else "", "You win" if r.win else "You lose", G.fmt(absi(r.net))]), G.stones >= stake)
+	_btn(v, "石 Buy a rough spirit stone and cut it    %s stones" % G.fmt(stake), func():
+		var r := G.cut_stone(stake)
+		Sfx.play("hit_heavy", -8.0, 1.4)
+		var msg: String = {dud = "Grey rock all the way through. Nothing.", chips = "A few spirit chips: %s stones." % G.fmt(r.got),
+			vein = "A thin vein of spirit jade! %s stones." % G.fmt(r.got), core = "A spirit core glows inside! %s stones." % G.fmt(r.got),
+			herb = "Sealed in the stone: an ancient %s!" % r.herb, heart = "A Stone Heart, humming with qi! %s stones!" % G.fmt(r.got),
+			jackpot = "The whole market goes quiet. An Immortal's Marrow stone: %s stones!!" % G.fmt(r.got)}[r.what]
+		_gamble_page(id, who, msg), G.stones >= stake)
 	_btn(v, "Farewell", close_dialog)
 	_focus_first(v)
 
@@ -989,21 +1015,26 @@ func _methods_page(id: String, who: String, note := "") -> void:
 	_focus_first(v)
 
 func _concoct_page(id: String, who: String, note := "") -> void:
-	var v := _page(who, (note + "\n\n" if note != "" else "") + "My cauldron, then. Four herbs of the right natures. Older herbs make a higher grade; a careless hand makes a failed pill. Your alchemy mastery: %d (success %d%%)." % [G.alch_lvl(), int(minf(0.97, 0.6 + 0.03 * G.alch_lvl()) * 100)])
+	var v := _page(who, (note + "\n\n" if note != "" else "") + "My cauldron, then. Every pill has its own four herbs, listed below with how many you carry (green: enough, red: missing). Older herbs make a higher grade; a careless hand makes a failed pill. Your alchemy mastery: %d (success %d%%)." % [G.alch_lvl(), int(minf(0.97, 0.6 + 0.03 * G.alch_lvl()) * 100)])
 	for rid in G.RECIPES:
 		if rid == "failed" or G.RECIPES[rid].need.is_empty(): continue
 		var r: Dictionary = G.RECIPES[rid]
-		var need := {}
-		for a in r.need: need[a] = int(need.get(a, 0)) + 1
+		var need: Dictionary = G.recipe_herbs(rid)
 		var nt := []
-		for a in need: nt.append("%s ×%d" % [G.AFF[a].n, need[a]])
+		for h in need:
+			var have := G.herb_count(h)
+			nt.append("[color=#%s]%d× %s (%d)[/color]" % ["9be07a" if have >= need[h] else "ff7a6a", need[h], G.HERBS[h].n, have])
 		var best := G.pick_herbs(rid, true); var weak := G.pick_herbs(rid, false)
+		var rl := RichTextLabel.new(); rl.bbcode_enabled = true; rl.fit_content = true; rl.scroll_active = false
+		rl.add_theme_font_override("normal_font", sans); rl.add_theme_font_size_override("normal_font_size", 18)
+		rl.text = "[color=#%s]%s %s[/color]   needs  %s" % [GOLD.to_html(false), r.g, r.n, "  ·  ".join(nt)]
+		v.add_child(rl)
 		if best.is_empty():
-			_btn(v, "%s %s    needs %s" % [r.g, r.n, ", ".join(nt)], func(): pass, false)
+			_btn(v, "      missing herbs", func(): pass, false)
 			continue
 		var gb := G.grade_of(G.potency(best)); var gw := G.grade_of(G.potency(weak))
 		var eff: String = ("%s ×%.2f for %d min" % [r.d, G.stat_mult(roundi(G.potency(best))), roundi(G.stat_dur(roundi(G.potency(best))) / 60.0)]) if r.get("scaled", false) else r.d
-		_btn(v, "%s %s with your best herbs    %s    (%s)" % [r.g, r.n, (G.GRADES[gb] + " grade") if gb >= 0 else "too weak: will fail", eff], func(): _do_concoct(id, who, rid, true))
+		_btn(v, "      brew with your best herbs    %s    (%s)" % [(G.GRADES[gb] + " grade") if gb >= 0 else "too weak: will fail", eff], func(): _do_concoct(id, who, rid, true))
 		if weak != best:
 			_btn(v, "      ... with your weakest herbs    %s" % ((G.GRADES[gw] + " grade") if gw >= 0 else "too weak: will fail"), func(): _do_concoct(id, who, rid, false))
 	_btn(v, "Back", func(): _npc_page(id, who))
