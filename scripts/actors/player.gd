@@ -15,6 +15,7 @@ const COMBO_FIST := [
 ]
 const ATK_SPEED := 1.25
 const SWIM_SPEED := 6.2
+const FLIGHT_CEIL := 420.0   # absolute height sword and cloud flight can reach
 const ATK_MOVE := 3.2
 const SWIM_SPRINT := 9.0
 
@@ -841,12 +842,14 @@ func _physics_process(dt: float) -> void:
 		var climb := Input.get_action_strength("jump") - Input.get_action_strength("descend")
 		var want_vy := 0.0
 		if absf(climb) > 0.05:
-			want_vy = climb * 9.0
+			want_vy = climb * 16.0 * (1.0 + 0.5 * (flight_mult() - 1.0)) * (1.5 if ride_fast else 1.0)   # fast enough to reach the isles
 			ride_y = global_position.y          # let go and it holds right here
 		else:
 			want_vy = clampf((ride_y - global_position.y) * 4.0, -12.0, 12.0)
-		ride_y = clampf(ride_y, gy + 1.0, gy + 90.0)   # never into the ground, never out of sight
-		if global_position.y > gy + 90.0: want_vy = minf(want_vy, 0.0)
+		# never into the ground; the ceiling is high enough for the Floating Isles (they float up to ~300 m)
+		var ceil_y := maxf(gy + 120.0, FLIGHT_CEIL)
+		ride_y = clampf(ride_y, gy + 1.0, ceil_y)
+		if global_position.y > ceil_y: want_vy = minf(want_vy, 0.0)
 		if global_position.y < gy + 1.0: want_vy = maxf(want_vy, 4.0)
 		if climb < 0.0 and global_position.y - gy < 1.4:
 			ride = false; jumps = 2; Sfx.play("step", -4.0)    # sank to the ground: step off

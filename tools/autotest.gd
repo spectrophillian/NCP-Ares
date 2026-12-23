@@ -459,6 +459,14 @@ func _ready() -> void:
 	var lv_zone := []
 	for spz3 in m.world.spawn_zones: lv_zone.append("%s %s" % [spz3.id, str(spz3.get("lvr", "-"))])
 	print("zone levels: ", ", ".join(lv_zone))
+	# the flight ceiling reaches the Floating Isles: climb from the valley floor for a while
+	tp(p, 60, 30, 0.0); p.ride = true; p.ride_y = p.global_position.y; p.god = true
+	Input.action_press("jump")
+	for ci in 6:
+		await wait(3.0); print("  climb t=%d s: y %.0f ride %s state %s qi %.0f" % [(ci + 1) * 3, p.global_position.y, p.ride, p.state, p.qi])
+	Input.action_release("jump")
+	print("flight climb: reached %.0f m (isles float at %.0f-%.0f m)" % [p.global_position.y, Isles.spot(6).y, 280.0])
+	p.ride = false; p.god = false; tp(p, 60, 30, 0.0); await wait(0.5)
 	# batch D2: the Floating Isles and waystones
 	var lv_keep := G.lvl; var b_keep := G.blvl
 	G.lvl = 7 * 9 + 2; G.blvl = 7 * 9
