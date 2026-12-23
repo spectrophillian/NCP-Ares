@@ -270,7 +270,7 @@ static func path_folk(world: World) -> Array:
 		var robe: Color = ph.robe; var trim: Color = ph.trim
 		var mlook := {mh = {righteous = "archivist", demonic = "disciple_f", beast = "bandit"}[k], female = k == "demonic", robe = robe, trim = trim, pants = robe.darkened(0.4),
 			sword = k != "beast", beard = k != "demonic", hair = Color("d8d4cc") if k == "righteous" else Color("17130f"), crown = true, robe_len = 0.9}
-		out.append({id = "%s_master" % k, xf = Transform3D(Basis(Vector3.UP, face + PI), cp + B * Vector3(0, 0.6, -8.5)), look = mlook, name = PATH_MASTERS[k], anim = "Idle_FoldArms"})
+		out.append({id = "%s_master" % k, xf = Transform3D(Basis(Vector3.UP, face + PI), cp + B * Vector3(0, 1.22, -8.5)), look = mlook, name = PATH_MASTERS[k], anim = "Idle_FoldArms"})
 		var rng := RandomNumberGenerator.new(); rng.seed = hash(k)
 		for j in 5:
 			var p := cp + B * Vector3(rng.randf_range(-10.0, 10.0), 0.05, rng.randf_range(-4.0, 12.0))

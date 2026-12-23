@@ -99,12 +99,42 @@ func _step_spawns(dt: float) -> void:
 		var far: bool = Vector2(p.global_position.x - z.pos.x, p.global_position.z - z.pos.y).length() > z.r + 30.0
 		if zone_t[z.id] > (4.0 if far else float(z.get("respawn", 12.0))):
 			zone_t[z.id] = 0.0; _spawn_in(z)
+	_arena_storm(dt, p)
 	if G.lvl >= G.BOSS_LVL and not G.won and (boss == null or not is_instance_valid(boss)):
 		boss_t += dt
 		if boss_t > (2.0 if not elite_dead.has("boss") else BOSS_RESPAWN):
 			var c := Terrain.SUMMIT
 			boss = spawn("boss", Vector3(c.x, Terrain.SUMMIT_H + 0.5, c.y + 8.0), G.BOSS_LVL + 4, "summit")
 			boss_engaged = false
+
+## The Crimson Elder's arena commands the sky: a thunderstorm while you stand in it, lightning striking the stones.
+var arena_bolt_t := 0.0
+func _arena_storm(dt: float, p: Player) -> void:
+	var atmo = Main.I.world.atmo
+	var c := Terrain.SUMMIT
+	var inside := Vector2(p.global_position.x - c.x, p.global_position.z - c.y).length() < 36.0 and p.global_position.y > Terrain.SUMMIT_H - 6.0
+	if inside:
+		if atmo.forced != "thunder":
+			atmo.forced = "thunder"
+			Main.I.hud.toast("The sky over the summit boils into a storm.", Color("c8d6ff"))
+		arena_bolt_t -= dt
+		if arena_bolt_t <= 0.0:
+			arena_bolt_t = randf_range(0.8, 2.2)
+			var a := randf() * TAU; var r := randf_range(6.0, 30.0)
+			var at := Vector3(c.x + cos(a) * r, Terrain.SUMMIT_H + 0.3, c.y + sin(a) * r)
+			Fx.bolt(at); Fx.ring(at, Color("dff1ff"), 2.4, 0.3); atmo.flash(0.8)
+			Sfx.play("thunder", -4.0, randf_range(0.8, 1.1), 0.0)
+	elif atmo.forced == "thunder":
+		atmo.forced = ""; atmo.weather_t = 30.0
+
+## Debug: bring the Crimson Elder back to the summit right now (fresh, at full health), even after a win.
+func respawn_boss() -> Foe:
+	if boss != null and is_instance_valid(boss): boss.queue_free()
+	G.won = false
+	var c := Terrain.SUMMIT
+	boss = spawn("boss", Vector3(c.x, Terrain.SUMMIT_H + 0.5, c.y + 8.0), G.BOSS_LVL + 4, "summit")
+	boss_engaged = false; boss_t = 0.0
+	return boss
 
 func engage_boss() -> void:
 	boss_engaged = true

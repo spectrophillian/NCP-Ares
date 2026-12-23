@@ -642,6 +642,32 @@ func _ready() -> void:
 	await shot("boss")
 	await wait(2.0)
 	await shot("boss2")
+	# eepy batch 1: arena storm, boss respawn, Undying Body onward, weather odds, path masters, realm filter
+	print("arena storm: forced %s, weather %s" % [m.world.atmo.forced, m.world.atmo.weather])
+	await shot("arena_storm")
+	var bs1: Foe = d.respawn_boss(); await wait(0.5)
+	print("boss respawned: %s at %.0f%% health, won %s" % [is_instance_valid(bs1) and bs1.alive(), 100.0 * bs1.hp / bs1.max_hp, G.won])
+	var bl_was: int = G.blvl
+	G.blvl = 107; G.bpts = G.bneed(); d.body_up()
+	G.add_body(G.body_rate())
+	print("past Undying Body IX: now %s, body xp still grows %s" % [G.body_name(), G.bpts > 0.0])
+	G.blvl = bl_was; G.bpts = 0.0
+	var wc := {}
+	for wi in 4000:
+		m.world.atmo.forced = ""; m.world.atmo._pick_weather(); wc[m.world.atmo.weather] = wc.get(m.world.atmo.weather, 0) + 1
+	print("weather odds /4000: ", wc)
+	for k in Terrain.PATH_HALLS:
+		var mn: Node3D = null
+		for n in m.npcs:
+			if is_instance_valid(n) and n.get("id") == "%s_master" % k: mn = n
+		if mn:
+			var hc: Vector2 = Terrain.PATH_HALLS[k].pos
+			print("%s master stands %.2f m above the hall centre ground" % [k, mn.global_position.y - Terrain.h(hc.x, hc.y)])
+	m.hud.toggle_map(); await wait(0.3)
+	MapView.best_for = 1; await wait(0.2)
+	print("realm filter: %s" % [m.hud.get_tree().root.find_children("*", "MapView", true, false).map(func(x): return x._best_spots(1).map(func(y): return y[0]))])
+	await shot("map_filter")
+	MapView.best_for = -1; m.hud.close_dialog(); await wait(0.2)
 	Input.action_press("guard"); await wait(1.0); await shot("guard"); Input.action_release("guard")
 	m.hud.toggle_sheet(); await wait(0.3); await shot("sheet"); m.hud.close_dialog()
 	m.pause(true); await wait(0.3); await shot("pause"); m.pause(false)

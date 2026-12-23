@@ -16,6 +16,7 @@ const COMBO_FIST := [
 const ATK_SPEED := 1.25
 const SWIM_SPEED := 6.2
 const FLIGHT_CEIL := 420.0   # absolute height sword and cloud flight can reach
+const FATIGUE_RATE := 0.45   # training tires more slowly than it used to (was 1.0)
 const ATK_MOVE := 3.2
 const SWIM_SPRINT := 9.0
 
@@ -226,9 +227,7 @@ func _jump() -> void:
 		rig.play("NinjaJump_Start", 0.05, 1.6, true)
 	elif G.realm() > 1 and qi > 5.0 and state == "move":
 		ride = true; ride_y = global_position.y + 1.0
-		# blade sheathed and a Nascent Soul: soar on a cloud instead of the sword
-		cloud = G.sheathed and G.realm() >= 4
-		if G.sheathed and not cloud: Fx.say(chest(2.2), "Cloud Soaring needs Nascent Soul: the blade carries you", Color("f6eddb"), 16)
+		cloud = false   # always the flying sword
 		Sfx.play("cast", -6.0, 1.3); Fx.ring(global_position, Color("e8f4ff") if cloud else Color("7fe0ff"), 2.2, 0.3)
 
 ## Y: sheathe the blade on the back (and fight bare-handed) or draw it again.
@@ -555,7 +554,7 @@ func _step_cultivation(dt: float) -> void:
 	if zone_note == "":   # hunting grounds: their foe levels, coloured by how they compare to you
 		for hz in w.spawn_zones:
 			if hz.has("lvr") and Vector2(global_position.x - hz.pos.x, global_position.z - hz.pos.y).length() < hz.r + 10.0:
-				zone_note = "Hunting ground  ·  foes Lv %d–%d  ·  %s" % [hz.lvr[0], hz.lvr[1], "easy for you" if hz.lvr[1] < G.lvl - 3 else ("your match" if hz.lvr[0] <= G.lvl + 3 else "beyond you: beware")]
+				zone_note = "Hunting ground  ·  foes %s – %s  ·  %s" % [Hud.foe_rank(hz.lvr[0]), Hud.foe_rank(hz.lvr[1]), "easy for you" if hz.lvr[1] < G.lvl - 3 else ("your match" if hz.lvr[0] <= G.lvl + 3 else "beyond you: beware")]
 				break
 	var qz: Dictionary = w.qi_zone_at(global_position)
 	if qz.name != "":
@@ -778,7 +777,7 @@ func _physics_process(dt: float) -> void:
 				G.add_body(G.body_rate() * z.mult * dt)
 				G.add_mast("body", dt * (1.0 + 0.25 * log(z.mult) / log(2.0)))
 				G.add_mast("fist", dt * 0.25)
-				G.fatigue = minf(100.0, G.fatigue + z.tire * dt * (0.5 if G.buff("calm") > 1.0 else 1.0))
+				G.fatigue = minf(100.0, G.fatigue + z.tire * dt * FATIGUE_RATE * (0.5 if G.buff("calm") > 1.0 else 1.0))
 			if wish.length() > 0.3 or guard_held: _stand()
 			draw_t += dt
 			if draw_t > 18.0:

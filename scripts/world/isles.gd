@@ -101,7 +101,7 @@ static func _build(w: World, r: int) -> void:
 	w.spawn_zones.append(sz)
 	# far signs: the realm and the levels, readable from a long way off
 	for sgn in [[c + Vector3(0, 12.0, 0), "%s Isle\nqi ×%s · body ×%s\nneeds %s" % [rd.n, G.fmt(qi_mult(r)), G.fmt(body_mult(r)), rd.n], col],
-			[hc + Vector3(0, 11.0, 0), "Hunting isle\nfoes Lv %d–%d" % [r * 9, r * 9 + 8], Color("ffb0a0")]]:
+			[hc + Vector3(0, 11.0, 0), "Hunting isle\n%s foes" % G.realm_data(r).n, Color("ffb0a0")]]:
 		var lb := Label3D.new(); lb.text = sgn[1]; lb.position = sgn[0]; lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		lb.font_size = 96; lb.pixel_size = 0.03; lb.modulate = sgn[2]; lb.outline_size = 18; lb.outline_modulate = Color(0, 0, 0, 0.8)
 		lb.no_depth_test = false; lb.fixed_size = false; lb.visibility_range_end = 900.0

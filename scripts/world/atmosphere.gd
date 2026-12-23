@@ -21,13 +21,15 @@ const CLOCK_START := 450.0      # a new game starts mid-morning
 var day_k := 1.0                # 1 in daylight, 0 at night
 # ───── weather: drifts between states every few minutes
 const WEATHER := {
-	clear = {n = "Clear", cover = 0.45, fog = 0.8, rain = 0.0, dark = 0.0, wet = 0.0, thunder = 0.0, w = 3.0},
-	foggy = {n = "Foggy", cover = 0.85, fog = 3.2, rain = 0.0, dark = 0.12, wet = 0.15, thunder = 0.0, w = 1.5},
-	rain = {n = "Rain", cover = 0.9, fog = 1.5, rain = 0.35, dark = 0.3, wet = 0.6, thunder = 0.0, w = 1.5},
-	downpour = {n = "Heavy rain", cover = 0.95, fog = 2.0, rain = 0.8, dark = 0.5, wet = 1.0, thunder = 0.0, w = 1.0},
-	thunder = {n = "Thunderstorm", cover = 0.97, fog = 1.8, rain = 1.0, dark = 0.72, wet = 1.0, thunder = 1.0, w = 0.6},
+	# odds: clear ~74%, any rain ~23%, fog the rarest (~3%)
+	clear = {n = "Clear", cover = 0.45, fog = 0.8, rain = 0.0, dark = 0.0, wet = 0.0, thunder = 0.0, w = 7.0},
+	foggy = {n = "Foggy", cover = 0.85, fog = 3.2, rain = 0.0, dark = 0.12, wet = 0.15, thunder = 0.0, w = 0.3},
+	rain = {n = "Rain", cover = 0.9, fog = 1.5, rain = 0.35, dark = 0.3, wet = 0.6, thunder = 0.0, w = 1.2},
+	downpour = {n = "Heavy rain", cover = 0.95, fog = 2.0, rain = 0.8, dark = 0.5, wet = 1.0, thunder = 0.0, w = 0.6},
+	thunder = {n = "Thunderstorm", cover = 0.97, fog = 1.8, rain = 1.0, dark = 0.72, wet = 1.0, thunder = 1.0, w = 0.4},
 }
 var weather := "clear"
+var forced := ""                # a place that commands the sky (the Crimson Elder's arena): held while set
 var weather_t := 240.0          # seconds until the weather next turns
 var wx := {cover = 0.45, fog = 0.8, rain = 0.0, dark = 0.0, wet = 0.0, thunder = 0.0}   # blended values
 var terrain_mat: ShaderMaterial
@@ -163,7 +165,10 @@ func flash(k := 1.0) -> void:
 func _process(dt: float) -> void:
 	storm = move_toward(storm, storm_target, dt * 0.45)
 	weather_t -= dt
-	if weather_t <= 0.0: _pick_weather()
+	if forced != "":
+		if weather != forced: weather = forced
+		weather_t = maxf(weather_t, 20.0)
+	elif weather_t <= 0.0: _pick_weather()
 	var tw: Dictionary = WEATHER[weather]
 	for k in wx: wx[k] = move_toward(wx[k], tw[k], dt * (0.02 if k == "fog" else 0.03) * maxf(1.0, absf(tw[k] - wx[k]) * 3.0))
 	if wx.thunder > 0.3 and randf() < dt * 0.07 * wx.thunder:   # distant thunderstorm lightning: light and sound only

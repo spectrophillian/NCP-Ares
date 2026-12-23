@@ -228,6 +228,7 @@ func _state() -> void:
 	_b(r, "Toggle", func(): G.met_elder = not G.met_elder)
 	r = _row("Crimson Elder defeated", str(G.won))
 	_b(r, "Toggle", func(): G.won = not G.won)
+	_b(r, "Respawn boss", func(): Main.I.director.respawn_boss(); note = "The Crimson Elder waits on the summit again.")
 	r = _row("Mission", ("%s  %d" % [G.MISSIONS[G.mission].n, G.mission_n]) if G.mission != "" else "none")
 	_b(r, "Clear", func(): G.mission = ""; G.mission_n = 0)
 	_b(r, "Reset completed", func(): G.missions_done = {})

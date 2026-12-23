@@ -7,6 +7,7 @@ extends Control
 static var relief: ImageTexture        # baked once per run from the heightfield
 static var show_herbs := false
 static var show_foes := false
+static var best_for := -1      # the realm filter: -1 off, else the major realm whose best grounds are ringed
 static var zoom := 1.6
 
 var hud
@@ -52,6 +53,7 @@ func _ready() -> void:
 	side.add_child(hud._label("Wheel or + / − to zoom  ·  drag or arrows to pan  ·  C to centre  ·  M or Esc to close", hud.sans, 16, hud.DIM))
 	_btns.herbs = hud._btn(side, "", func(): show_herbs = not show_herbs; _relabel())
 	_btns.foes = hud._btn(side, "", func(): show_foes = not show_foes; _relabel())
+	_btns.best = hud._btn(side, "", func(): _cycle_best(1))
 	_relabel()
 	side.add_child(hud._label("Legend", hud.serif, 24, hud.GOLD))
 	for row in [["◆", "You (arrow shows facing)", hud.GOLD], ["气", "Qi pool: meditate (C) here", hud.JADE], ["练", "Training ground: train (T) here", Color("ffb070")],
@@ -65,6 +67,7 @@ func _ready() -> void:
 func _relabel() -> void:
 	_btns.herbs.text = "✦ Herbs    %s   (1)" % ("SHOWN" if show_herbs else "hidden")
 	_btns.foes.text = "● Foes    %s   (2)" % ("SHOWN" if show_foes else "hidden")
+	_btns.best.text = "★ Best grounds for    %s   (3)" % ("off" if best_for < 0 else G.realm_data(best_for).n)
 	if _canvas: _canvas.queue_redraw()
 
 func _process(dt: float) -> void:
@@ -139,6 +142,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	match ev.keycode:
 		KEY_1: show_herbs = not show_herbs; _relabel()
 		KEY_2: show_foes = not show_foes; _relabel()
+		KEY_3: _cycle_best(-1 if ev.shift_pressed else 1)
 		KEY_EQUAL, KEY_KP_ADD, KEY_PLUS: _zoom(1.25)
 		KEY_MINUS, KEY_KP_SUBTRACT: _zoom(0.8)
 		KEY_LEFT: pan.x -= step; _clamp_pan()
@@ -148,6 +152,42 @@ func _unhandled_input(ev: InputEvent) -> void:
 		KEY_C: pan = Vector2.ZERO
 		_: return
 	get_viewport().set_input_as_handled()
+
+## The realm filter steps through off, your own realm, then every major realm up to a couple past yours.
+func _cycle_best(d: int) -> void:
+	var top := maxi(11, G.realm() + 2)
+	var order := [-1, G.realm()]
+	for r in top + 1:
+		if r != G.realm(): order.append(r)
+	var i := order.find(best_for)
+	best_for = order[posmod(i + d, order.size())]
+	_relabel()
+
+## Best grounds for major realm r (as both qi and body realm): [label, world xz, colour].
+func _best_spots(r: int) -> Array:
+	var w: World = Main.I.world
+	var out := []
+	if r >= Isles.FIRST:   # from here on the Floating Isles are the richest grounds
+		var c := Isles.spot(r)
+		out.append(["Qi and body: %s isle" % G.realm_data(r).n, Vector2(c.x, c.z), hud.JADE])
+		out.append(["Hunting isle", Vector2(c.x + 46.0, c.z), Color("ff8a6a")])
+		return out
+	var bq := {}; var bt := {}
+	for a in w.arrays:
+		if a.req <= r and (not a.has("path") or a.path == G.path) and (bq.is_empty() or a.mult > bq.mult): bq = a
+	for z in w.train_zones:
+		if z.req <= r and (not z.has("path") or z.path == G.path) and (bt.is_empty() or z.mult > bt.mult): bt = z
+	if not bq.is_empty(): out.append(["Best qi pool: %s" % bq.name, Vector2(bq.pos.x, bq.pos.z), hud.JADE])
+	if not bt.is_empty(): out.append(["Best training: %s" % bt.name, Vector2(bt.pos.x, bt.pos.z), Color("ffb070")])
+	var lo := r * G.MINORS; var hi := lo + G.MINORS - 1
+	var bh := {}; var bd := 1e9
+	for z in w.spawn_zones:
+		if not z.has("lvr") or z.has("y"): continue
+		var ov := mini(hi, z.lvr[1]) - maxi(lo, z.lvr[0])
+		var d := absf((z.lvr[0] + z.lvr[1]) * 0.5 - (lo + hi) * 0.5) - ov * 0.5
+		if d < bd: bd = d; bh = z
+	if not bh.is_empty(): out.append(["Best hunting ground", bh.pos, Color("ff8a6a")])
+	return out
 
 # ───────────── marks ─────────────
 ## Every mark: [glyph, name, world xz, colour, note, size]
@@ -169,8 +209,8 @@ func _marks() -> Array:
 		if not z.has("lvr"): continue
 		var lo: int = z.lvr[0]; var hi: int = z.lvr[1]
 		var col := Color("9be07a") if hi < G.lvl - 3 else (Color("f0d060") if lo <= G.lvl + 3 else Color("ff6a4a"))
-		out.append(["⚔", "Lv %d–%d" % [lo, hi], z.pos, col,
-			"Foes here: %s to %s" % [hud.foe_rank(lo), hud.foe_rank(hi)] + ("  ·  easy for you" if hi < G.lvl - 3 else ("  ·  your match" if lo <= G.lvl + 3 else "  ·  beyond you")), 22])
+		out.append(["⚔", "Hunting ground", z.pos, col,
+			"Foes' qi: %s to %s\nFoes' body: %s to %s" % [hud.foe_rank(lo), hud.foe_rank(hi), hud.foe_body(lo), hud.foe_body(hi)] + ("\nEasy for you" if hi < G.lvl - 3 else ("\nYour match" if lo <= G.lvl + 3 else "\nBeyond you")), 22])
 	for z in w.arrays:
 		var ok: bool = G.realm() >= z.req
 		out.append(["气", z.name, Vector2(z.pos.x, z.pos.z), hud.JADE if ok else Color(1, 1, 1, 0.4),
@@ -196,8 +236,8 @@ func _marks() -> Array:
 		for e in Main.I.director.foes:
 			if not is_instance_valid(e) or not e.alive(): continue
 			var boss: bool = e.type == "boss"
-			out.append(["●", "%s  ·  level %d" % [e.type.capitalize(), e.lv], Vector2(e.global_position.x, e.global_position.z),
-				Color("e5341f") if e.awake else Color("e5a07a"), "Awake and hunting" if e.awake else "Unaware of you", 26 if boss else 14])
+			out.append(["●", e.type.capitalize(), Vector2(e.global_position.x, e.global_position.z),
+				Color("e5341f") if e.awake else Color("e5a07a"), "Qi: %s\nBody: %s\n%s" % [hud.foe_rank(e.lv), hud.foe_body(e.lv), "Awake and hunting" if e.awake else "Unaware of you"], 26 if boss else 14])
 	return out
 
 func _hover_at(px: Vector2) -> void:
@@ -226,6 +266,14 @@ func _draw_map() -> void:
 		hud._txt(c, hud.brush if sz >= 20 else hud.sans_b, p + Vector2(0, sz * 0.35), mk[0], sz, mk[3], HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
 		if sz >= 30 or (zoom >= 2.4 and sz >= 26) or (zoom >= 3.5 and sz >= 20):
 			hud._txt(c, hud.sans, p + Vector2(0, sz * 0.35 + 22), mk[1], 15, Color(mk[3], minf(1.0, mk[3].a + 0.2)), HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
+	# the realm filter: pulsing gold rings round the best grounds for the chosen realm
+	if best_for >= 0:
+		for bs in _best_spots(best_for):
+			var bp := _to_px(bs[1])
+			var rr := 20.0 + 4.0 * sin(_t * 4.0)
+			c.draw_arc(bp, rr, 0.0, TAU, 40, Color(bs[2], 0.95), 3.0)
+			c.draw_arc(bp, rr + 6.0, 0.0, TAU, 40, Color(hud.GOLD, 0.6), 2.0)
+			hud._txt(c, hud.sans_b, bp + Vector2(0, -rr - 10.0), "★ " + bs[0], 15, hud.GOLD, HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
 	# mission goal
 	var goal := _goal()
 	if goal != Vector2.INF:

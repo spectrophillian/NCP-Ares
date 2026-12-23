@@ -193,3 +193,11 @@ textures come from `python3 tools/gen_fabric.py`.
 `godot --headless --path . --export-release "Windows Desktop" build/windows/NineCloudPeak.exe` (needs the 4.8 export
 templates in `~/.local/share/godot/export_templates/4.8.stable/`). It leaves out `tools/`, `shots/` and `bugs/`. The
 F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_userdata\Nine Cloud Peak\bugs`.
+
+## Eepy batch 1
+- Weather: clear skies ~74% of the time, rain (any kind) ~23%, fog the rarest (~3%).
+- The Crimson Elder's arena forces a thunderstorm with lightning striking the stones while you stand in it.
+- Foes no longer show levels anywhere: the map shows their qi and body realms (hunting grounds and foe dots). Map key 3 / the ★ button: ring the best qi pool, training ground and hunting ground for any major realm.
+- Training fatigue builds at 45% of the old rate.
+- Flight is always on the sword (no cloud). Path hall masters stand on their hall floor. Debug menu: Respawn boss.
+- The body ladder runs on past Undying Body IX (Starsteel Body and beyond).
