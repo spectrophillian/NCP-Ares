@@ -64,6 +64,26 @@ var _prev_pos := Vector3.ZERO
 var _board_base := Vector3.ZERO
 var was_swimming := false
 var air_dashed := false     # one air dash per jump
+# stamina: every dodge-type move spends it, so they can be used often but not spammed
+const STAM_MAX := 100.0
+const STAM_REGEN := 26.0     # per second, after STAM_DELAY without spending
+const STAM_DELAY := 0.5
+var stamina := STAM_MAX
+var stam_wait := 0.0
+var stam_flash := 0.0        # the HUD bar flashes when a move was refused
+
+## Spend stamina for a move; refuses (with a flash and a word) when there isn't enough.
+func spend_stamina(cost: float) -> bool:
+	if god: return true
+	if stamina < cost:
+		stam_flash = 0.6
+		if stam_flash_t <= 0.0: Fx.say(chest(2.2), "Out of breath", Color("ffe08a"), 18); stam_flash_t = 1.2
+		return false
+	stamina -= cost; stam_wait = STAM_DELAY
+	return true
+var stam_flash_t := 0.0
+func roll_cost() -> float:
+	return 25.0 - 3.0 * G.manuals.step
 var cloud := false          # flying on a cloud (no sword) instead of the blade
 var cloud_fx: Node3D
 var _dash_press := -9.0     # time of the last Shift press (Shadow Step: press again mid-roll)
@@ -157,15 +177,19 @@ func _act() -> void:
 		_dash_press = now
 		# Shadow Step: Shift again mid-roll (Golden Core)
 		if state == "dash" and again and G.realm() >= 3 and qi >= 6.0:
-			_shadow_step(); buf = ""; return
+			if spend_stamina(22.0): _shadow_step()
+			buf = ""; return
 		# Gale Lunge: Shift during a strike (Foundation)
 		if state == "atk" and G.realm() >= 2 and cd.lunge <= 0.0:
-			_lunge(); buf = ""; return
+			if spend_stamina(18.0): _lunge()
+			buf = ""; return
 		# Air Dash: Shift in mid-air, once per jump (Qi Condensation)
 		if air and not ride and G.realm() >= 1 and not air_dashed and state in ["move", "atk"] and global_position.y - ground_y() > 0.8:
-			_air_dash(); buf = ""; return
+			if spend_stamina(20.0): _air_dash()
+			buf = ""; return
 		if (free_to_act() or state in ["atk", "cast", "hurt"]) and cd.dash <= 0.0:
-			_start_dash(); buf = ""
+			if spend_stamina(roll_cost()): _start_dash()
+			buf = ""
 		return
 	if a == "sheathe":
 		buf = ""
@@ -533,8 +557,8 @@ func _step_taiji(dt: float) -> void:
 	var body := state == "train"
 	var active := state in ["sit", "breach", "train"] and not air
 	if active:
-		if body: taiji.build("body", G.brealm(), Color("ffb070"))
-		else: taiji.build("qi", G.realm(), G.realm_data().aura)
+		if body: taiji.build("body", G.brealm(), G.path)
+		else: taiji.build("qi", G.realm(), G.path)
 	var zm := 1.0
 	if active and Main.I and Main.I.world: zm = Main.I.world.training_at(global_position).mult if body else Main.I.world.meditation_mult(global_position)
 	taiji.step(dt, active, global_position, zm)
@@ -545,6 +569,8 @@ func _physics_process(dt: float) -> void:
 	if Main.I == null or Main.I.mode != "play":
 		_idle_visual(dt); return
 	t += dt; inv -= dt; combo_t -= dt
+	stam_wait -= dt; stam_flash -= dt; stam_flash_t -= dt
+	if stam_wait <= 0.0: stamina = minf(STAM_MAX, stamina + STAM_REGEN * dt)
 	if combo_t < 0.0: combo = 0
 	for k in cd: cd[k] = maxf(0.0, cd[k] - dt)
 	if buf != "":

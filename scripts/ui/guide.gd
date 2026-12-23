@@ -55,6 +55,7 @@ const PAGES := [
 		"Foundation: Shift while striking breaks into a Gale Lunge that cuts every foe in its path.",
 		"Golden Core: Shift again during a roll vanishes you a few metres on (Shadow Step, 6 qi).",
 		"Nascent Soul: with your blade sheathed (Y), jump three times to soar on a cloud. A little slower than the sword, and lighter on your qi.",
+		"Every dodge, dash, lunge and shadow step costs stamina (the thin pale bar under your health). It refills quickly once you stop: use them often, but you cannot spam them.",
 		"Tab → Techniques lists every movement art and when it opens."]],
 	["mast", "Weapons and masteries", [
 		"Two blades: the Jian (balanced, quick) and the Dao (slower, wider cuts that bite deeper), sold by Forge-master Bo. Switch in Tab → Masteries.",

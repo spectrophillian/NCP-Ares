@@ -88,7 +88,7 @@ const MANUALS := {
 	mountain = {n = "Collapsing Mountain Manual", g = "山", cost = [4, 8, 12], desc = "Mountain Fall's quake grows wider and harder per level."},
 	swords = {n = "Myriad Swords Canon", g = "剑", cost = [5, 9, 14], desc = "Two more flying swords per level, each striking harder."},
 	body = {n = "Bronze Bone Method", g = "骨", cost = [3, 6, 9], desc = "+12% health and +8% strike damage per level."},
-	step = {n = "Cloud Step Treatise", g = "步", cost = [3, 6, 9], desc = "Dodge recovers faster and costs less stamina per level."},
+	step = {n = "Cloud Step Treatise", g = "步", cost = [3, 6, 9], desc = "Dodges cost 3 less stamina and recover faster per level."},
 }
 
 const MISSIONS := {

@@ -40,6 +40,7 @@ const SIZE := 192
 var family := ""
 var tier := -1
 var col := Color.WHITE
+var style := ""
 var shown := 0.0
 var on := false
 var spin := 1.0
@@ -58,40 +59,51 @@ static func prewarm() -> void:
 		tex("star12"); tex("taiji"))
 
 ## Colours for each slot: qi rings wander around the realm's aura; body rings are forge fire.
-static func palette(kind: String, base: Color, realm: int) -> Array:
+## One major colour per major realm (cycling past the table), in shades only: no rainbow.
+const QI_COLS := [Color("a8b4a8"), Color("6fc8a8"), Color("6fa8e0"), Color("e0b850"), Color("a98be0"), Color("9fd8e0"),
+	Color("6a72d0"), Color("e09a58"), Color("f0e0b0"), Color("7fa0d8"), Color("e07060"), Color("f4f2ea")]
+const BODY_COLS := [Color("c8a880"), Color("d08850"), Color("c09040"), Color("a0a4a8"), Color("d06a40"), Color("b8b070"),
+	Color("c05038"), Color("d8b060"), Color("9a8a78"), Color("e0a070"), Color("b04030"), Color("f0d8a8")]
+
+## The seal's five shades for a realm, styled by the cultivation path:
+## righteous clean and light, beast wild and bright, demonic dark and ominous.
+static func palette(kind: String, realm: int, path: String) -> Array:
+	var base: Color = (BODY_COLS if kind == "body" else QI_COLS)[realm % 12]
 	var out := []
-	if kind == "body":
-		var fire := [Color("ffb070"), Color("ff6a3a"), Color("ffd27a"), Color("e23a2a"), Color("fff0c0")]
-		for i in 5: out.append(fire[i].lerp(Color("ffe6a0") if realm > 8 else fire[i], 0.25 if realm > 8 else 0.0))
-	else:
-		for i in 5:
-			var c := base
-			var shifts := [0.0, 0.09, -0.09, 0.18, 0.5]
-			c.h = fposmod(c.h + shifts[i] * (0.4 + realm * 0.06), 1.0)
-			c.s = clampf(maxf(c.s, 0.35) + 0.1 * (i % 2), 0.0, 1.0)
-			c.v = maxf(c.v, 0.85)
-			out.append(c)
+	var shade := [[1.0, 1.0], [0.85, 0.82], [1.12, 0.7], [0.7, 1.08], [1.0, 0.55]]   # [value, saturation] steps
+	for i in 5:
+		var c := base
+		c.v = clampf(c.v * shade[i][0], 0.0, 1.0); c.s = clampf(c.s * shade[i][1], 0.0, 1.0)
+		match path:
+			"righteous": c = c.lerp(Color.WHITE, 0.45); c.s *= 0.6
+			"beast": c.s = clampf(c.s * 1.6 + 0.15, 0.0, 1.0); c.v = clampf(c.v * 1.15, 0.0, 1.0)
+			"demonic": c = c.lerp(Color("7a0a18"), 0.6).darkened(0.35)
+		out.append(c)
 	return out
 
-func build(kind: String, realm: int, base: Color) -> void:
-	if kind == family and realm == tier and base == col: return
-	family = kind; tier = realm; col = base
+func build(kind: String, realm: int, path: String) -> void:
+	if kind == family and realm == tier and path == style: return
+	family = kind; tier = realm; style = path
 	for l in _layers: l.queue_free()
 	_layers.clear(); _ang.clear(); _defs.clear()
-	var pal := palette(kind, base, realm)
+	var pal := palette(kind, realm, path)
+	var glow: float = {righteous = 1.15, beast = 1.75, demonic = 1.0}.get(path, 1.25 if kind == "body" else 1.35)
 	for L in (BODY if kind == "body" else QI):
-		if realm < L[3]: continue
+		if realm < mini(L[3], 11): continue
 		# kept under the glow threshold so a large seal doesn't bloom the whole screen
-		var mi := Taiji.disc(L[0], L[1], pal[L[4]], 1.0 if _layers.is_empty() else 0.8, 1.25 if kind == "body" else 1.4)
+		var mi := Taiji.disc(L[0], L[1], pal[L[4]], 1.0 if _layers.is_empty() else 0.8, glow, path == "demonic")
 		mi.position.y = 0.035 + _layers.size() * 0.006
 		add_child(mi); _layers.append(mi); _ang.append(randf() * TAU); _defs.append(L)
 
-static func disc(kind: String, radius: float, c: Color, alpha := 1.0, glow := 1.8) -> MeshInstance3D:
+static func disc(kind: String, radius: float, c: Color, alpha := 1.0, glow := 1.8, dark := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(radius * 2.0, radius * 2.0); mi.mesh = pm
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS; m.albedo_texture = tex(kind)
-	if kind in ["taiji", "earth"]:   # the heart is painted ink and light, not just added glow
+	if dark:   # demonic: dark ink burnt into the ground, a dim ember glow
+		m.albedo_color = Color(c, alpha * 0.9)
+		m.emission_enabled = true; m.emission = c.lightened(0.2) * 0.6; m.emission_texture = m.albedo_texture
+	elif kind in ["taiji", "earth"]:   # the heart is painted ink and light, not just added glow
 		m.albedo_color = Color(c.lerp(Color.WHITE, 0.35) * 1.6, alpha)
 	else:
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_color = Color(c * glow, alpha)

@@ -240,6 +240,15 @@ func _ready() -> void:
 		print("taiji realm ", rl, " layers ", p.taiji._layers.size(), " state ", p.state)
 		m.cam.zoom(-rl * 1.2)
 		p.press("c"); await wait(0.6)
+	var path0 := G.path
+	for pth in ["righteous", "beast", "demonic"]:
+		G.path = pth; G.lvl = 6 * G.MINORS; p.dress()
+		tp(p, 60, 30, 0.0); await wait(0.4)
+		p.state = "move"; p.press("c"); await wait(2.5)
+		m.cam.pitch = -0.75; m.cam.zoom(6.0); await wait(0.4)
+		await shot("seal_%s" % pth)
+		m.cam.zoom(-6.0); p.press("c"); await wait(0.5)
+	G.path = path0; p.dress()
 	for bl in [2, 7, 11]:
 		G.blvl = bl * G.MINORS; G.fatigue = 0.0; p.dress()
 		tp(p, 60, 30, 0.0); await wait(0.5)
@@ -336,6 +345,25 @@ func _ready() -> void:
 		print("qi breakthrough from meditating: state %s (want sit), qi %.0f%%" % [p.state, p.qi / p.max_qi() * 100.0])
 		p.press("c"); await wait(0.3)
 	print("flight speed ×%.2f at max qi %s" % [p.flight_mult(), G.fmt(p.max_qi())])
+	# stamina: spam Shift and count the rolls that happen
+	p.god = false; p.stamina = p.STAM_MAX; await wait(0.2)
+	var rolls := 0
+	for i in 10:
+		p.cd.dash = 0.0; p.state = "move"
+		var st_before: float = p.stamina
+		p.press("dash"); await wait(0.08)
+		if p.stamina < st_before: rolls += 1
+	print("stamina: %d of 10 rapid dodges went through, stamina now %.0f" % [rolls, p.stamina])
+	await shot("stamina")
+	await wait(2.5)
+	print("stamina after 2.5 s rest: %.0f" % p.stamina)
+	p.god = true
+	# throat singing bakes on a worker thread
+	var t0 := Time.get_ticks_msec()
+	Sfx.set_throat(true)
+	while not Sfx.bank.has("throat") and Time.get_ticks_msec() - t0 < 20000: await wait(0.2)
+	print("throat singing baked: %s (%.1f s of audio) in %d ms" % [Sfx.bank.has("throat"), (Sfx.bank.throat.data.size() / 2.0 / Sfx.RATE) if Sfx.bank.has("throat") else 0.0, Time.get_ticks_msec() - t0])
+	Sfx.set_throat(false)
 	# shadow step: Shift twice
 	var ss0 := p.global_position; p.qi = p.max_qi()
 	p.press("dash"); await wait(0.12); p.press("dash"); await wait(0.15)

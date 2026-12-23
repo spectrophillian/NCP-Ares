@@ -30,7 +30,7 @@ var bug_was_paused := false
 var _bug := {}                     # what to restore on close
 const BUG_CATS := ["Visual", "Gameplay", "Movement / physics", "Combat", "UI", "Audio", "Performance", "Other"]
 
-var settings := {sens = 1.0, ui_scale = 1.0, invert = false, volume = 0.8, sfx = 1.0, amb = 1.0, music = 1.0, calm = false, fullscreen = true, fps = false,
+var settings := {sens = 1.0, ui_scale = 1.0, invert = false, volume = 0.8, sfx = 1.0, amb = 1.0, music = 1.0, calm = false, fullscreen = true, fps = false, throat = false,
 	res = "448", upscale = "bilinear", aa = "off", shadows = "high", view = "normal", detail = "ps2", glow = true, retro = true, lighting = "enhanced", vsync = true, fps_cap = 0}
 const GFX := {
 	res = ["Render resolution", [["448", "448 lines (PS2)"], ["720", "720p"], ["1080", "1080p"], ["native", "Native"]]],
@@ -422,6 +422,7 @@ func show_settings(back: Callable) -> void:
 	_toggle(v, "Reduce screen shake", "calm", back)
 	_toggle(v, "Fullscreen", "fullscreen", back)
 	_toggle(v, "Show FPS", "fps", back)
+	_toggle(v, "Mongolian throat singing (music)", "throat", back)
 	_btn(v, "GRAPHICS ▸", func(): show_graphics(back))
 	var sp := Control.new(); sp.custom_minimum_size.y = 20; v.add_child(sp)
 	_btn(v, "BACK", func(): Main.I.save_settings(); back.call())
@@ -474,6 +475,7 @@ func apply_settings() -> void:
 	for k in Atmosphere.gfx: Atmosphere.gfx[k] = settings[k]
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = int(settings.fps_cap)
+	Sfx.set_throat(bool(settings.get("throat", false)))
 	var m := Main.I
 	if m:
 		m.calm = settings.calm
@@ -1332,6 +1334,9 @@ func _paint_status(c: Control, S: Vector2, m: Main) -> void:
 	var hk := p.hp / p.max_hp()
 	_bar(c, Rect2(bx, y + 18, bw, 12), hk, Color("c0392b").lerp(Color("e8574a"), 0.5 + 0.5 * sin(t * 8.0)) if hk < 0.3 else Color("c4402e"), Color(0, 0, 0, 0.5), _smooth("hp", hk, 2.5), Color(1, 0.85, 0.7, 0.65))
 	_txt(c, sans, Vector2(bx + bw + 10, y + 30), G.fmt(ceilf(p.hp)), 16, PAPER, HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
+	var sk := p.stamina / p.STAM_MAX
+	var scol := Color("ff8060") if p.stam_flash > 0.0 and fmod(t * 10.0, 1.0) > 0.5 else Color("e8d890").lerp(Color("fff4c8"), 0.0 if sk < 1.0 else 0.4)
+	_bar(c, Rect2(bx, y + 32, bw * 0.6, 4), sk, scol, Color(0, 0, 0, 0.5))
 	var qk := p.qi / p.max_qi()
 	_bar(c, Rect2(bx, y + 40, bw, 8), qk, Color("3fc6a0"), Color(0, 0, 0, 0.5))
 	_txt(c, sans, Vector2(bx + bw + 10, y + 52), "%d" % int(p.qi), 15, JADE, HORIZONTAL_ALIGNMENT_LEFT, -1, 4)

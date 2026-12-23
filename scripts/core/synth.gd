@@ -11,6 +11,9 @@ var _next_bird := 4.0
 var _wind: AudioStreamPlayer
 var _rain: AudioStreamPlayer
 var _rng := RandomNumberGenerator.new()
+var _throat: AudioStreamPlayer
+var _throat_task := -1
+var throat_on := false
 const SCALE := [220.0, 246.94, 293.66, 329.63, 392.0, 440.0, 493.88, 587.33, 659.26]
 
 func _ready() -> void:
@@ -23,6 +26,51 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new(); p.bus = "SFX"; add_child(p); pool.append(p)
 	_wind = AudioStreamPlayer.new(); _wind.stream = bank.wind; _wind.bus = "Amb"; _wind.volume_db = -14.0; add_child(_wind)
 	_rain = AudioStreamPlayer.new(); _rain.stream = bank.rain; _rain.bus = "Amb"; _rain.volume_db = -80.0; add_child(_rain)
+
+## Options toggle: a throat-singing drone joins the music. Baked on a worker thread the first time it is switched on.
+func set_throat(on: bool) -> void:
+	throat_on = on
+	if on and not bank.has("throat") and _throat_task < 0:
+		_throat_task = WorkerThreadPool.add_task(_bake_throat, false, "throat singing")
+	if not on and _throat and _throat.playing: _throat.stop()
+
+func _bake_throat() -> void:
+	var w := _wav(_throat_song(), true)
+	bank.throat = w
+
+## Khoomei-like voice: a buzzing glottal drone on a low G, a broad vowel formant, and a very narrow resonance that
+## picks out one overtone (harmonics 6-12) and glides between them as a melody. Breathed in phrases.
+func _throat_song() -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new(); rng.seed = 77
+	var f0 := 98.0
+	var phrases := [[8, 9, 10, 9, 8, 6], [8, 10, 12, 10, 9, 8], [6, 8, 9, 8, 9, 10], [10, 9, 8, 9, 8, 6]]
+	var phrase_len := 6.4; var gap := 0.7
+	var total := int((phrase_len + gap) * phrases.size() * RATE)
+	var out := PackedFloat32Array(); out.resize(total)
+	var ph := 0.0
+	var lp1 := 0.0; var bp1 := 0.0; var lp2 := 0.0; var bp2 := 0.0
+	var harm := 8.0
+	for i in total:
+		var tt := float(i) / RATE
+		var cyc := phrase_len + gap
+		var pi := int(tt / cyc) % phrases.size()
+		var local := fmod(tt, cyc)
+		var env := clampf(local / 0.35, 0.0, 1.0) * clampf((phrase_len - local) / 0.5, 0.0, 1.0)
+		var notes: Array = phrases[pi]
+		var target: float = notes[mini(notes.size() - 1, int(local / (phrase_len / notes.size())))]
+		harm += (target - harm) * 0.0009   # slow glide between overtones
+		var vib := 1.0 + 0.004 * sin(TAU * 5.2 * tt)
+		ph += f0 * vib / RATE
+		ph -= floorf(ph)
+		var src := (1.0 - ph * 2.0) * (0.6 + 0.4 * float(ph < 0.35)) + (rng.randf() - 0.5) * 0.05   # buzzy saw-pulse + breath
+		# broad vowel formant around 520 Hz
+		var k1 := 2.0 * sin(PI * 520.0 / RATE)
+		lp1 += k1 * bp1; var hp1 := src - lp1 - bp1 * 1.4; bp1 += k1 * hp1
+		# the whistle: a sharp resonance on the chosen harmonic
+		var k2 := 2.0 * sin(PI * minf(f0 * harm, 4000.0) / RATE)
+		lp2 += k2 * bp2; var hp2 := src - lp2 - bp2 * 0.035; bp2 += k2 * hp2
+		out[i] = (lp1 * 0.35 + bp1 * 0.25 + bp2 * 0.05) * env * 0.55
+	return out
 
 func start_ambience() -> void:
 	if not _wind.playing: _wind.play()
@@ -63,6 +111,11 @@ func _process(dt: float) -> void:
 	if not _wind.playing: return
 	_wind.volume_db = lerpf(_wind.volume_db, lerpf(-14.0, -4.0, storm), dt * 2.0)
 	_rain.volume_db = lerpf(_rain.volume_db, lerpf(-60.0, -8.0, storm), dt * 1.5)
+	if throat_on and bank.has("throat"):
+		if _throat == null:
+			_throat = AudioStreamPlayer.new(); _throat.bus = "Music"; add_child(_throat)
+		if not _throat.playing: _throat.stream = bank.throat; _throat.volume_db = -9.0; _throat.play()
+		_throat.volume_db = lerpf(_throat.volume_db, lerpf(-9.0, -20.0, storm), dt)
 	if get_tree().paused: return
 	_next_note -= dt; _next_bird -= dt
 	if music_on and _next_note <= 0.0:
