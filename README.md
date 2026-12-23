@@ -1,6 +1,6 @@
 # Nine Cloud Peak 九霄峰
 
-A small wuxia / cultivation action game in Godot 4.8. Rise from Body Tempering to Golden Core in the Azure Cloud Sect's valley, then face the Crimson Elder on the Summit of Severed Clouds.
+A small wuxia / cultivation action game in Godot 4.8. Rise from Body Tempering to Golden Core in the Azure Cloud Sect's valley, then face the Crimson Elder on the Summit of Severed Clouds. entirely made with ai
 
 ## Run
     godot --path ~/Projects/nine-cloud-peak
