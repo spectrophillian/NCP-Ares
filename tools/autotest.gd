@@ -7,6 +7,9 @@ func shot(n: String) -> void:
 	get_viewport().get_texture().get_image().save_png("res://shots/play_%s.png" % n)
 	print("shot ", n)
 var fast := false   # "fast" arg: game time runs 2.5x so the whole run finishes sooner
+func _dur(sec: float) -> String:
+	return ("%.0f s" % sec) if sec < 120.0 else (("%.1f min" % (sec / 60.0)) if sec < 7200.0 else "%.1f h" % (sec / 3600.0))
+
 func wait(s: float) -> void:
 	await get_tree().create_timer(s, true, false, not fast).timeout
 func tp(p: Player, x: float, z: float, yaw := 0.0) -> void:
@@ -263,11 +266,27 @@ func _ready() -> void:
 		m.cam.zoom(-bl * 1.2)
 		p.press("t"); await wait(0.6)
 	G.blvl = 20; p.dress()
-	# stage leap: a long full-bar gathering, then a breakthrough
-	G.lvl = 21; G.cult = G.need(); G.full_t = 2000.0; G.fatigue = 0.0
+	# eepy batch 2: breakthroughs at any time, by the odds; surplus carries further stages
+	G.lvl = 19; G.fatigue = 0.0; G.buffs = []
+	var nd0: float = G.need()
+	for fr in [0.0, 0.25, 0.5, 0.8, 1.0]:
+		G.cult = nd0 * fr; print("  odds with %.0f%% of the need: %.1f%%" % [fr * 100.0, G.bt_chance(false) * 100.0])
+	G.cult = nd0 * 0.01; var cf: float = G.cult
+	d.break_through()
+	print("failed attempt: level %d (stays 19), gathered %.0f%% left, fatigue %d" % [G.lvl, 100.0 * G.cult / cf, int(G.fatigue)])
+	G.fatigue = 0.0; G.cult = nd0
+	G.gain_cult(nd0); print("overflow: gathering one more need's worth past full gives %.2f needs (want 1.35)" % (G.cult / nd0))
+	G.cult = nd0 * 3.0; print("surplus: max qi ×%.2f, reach %d stages" % [G.surplus_mult(false), G.bt_reach(false)])
+	G.cult = nd0 * 1.6
+	var rch0: int = G.bt_reach(false)
+	G.buffs = [{k = "qisea", stat = "maxqi", mult = 4.0, t = 600.0}]
+	print("Qi Sea pill ×4: reach %d -> %d stages, odds %.0f%%" % [rch0, G.bt_reach(false), G.bt_chance(false) * 100.0])
 	var lv0 := G.lvl
-	d.level_up()
-	print("leap chance was 50%%: level %d -> %d (skipped %d)" % [lv0, G.lvl, G.lvl - lv0 - 1])
+	d.break_through()
+	print("pill-boosted breakthrough: level %d -> %d (leapt %d, stops before the tribulation at %d)" % [lv0, G.lvl, G.lvl - lv0 - 1, (lv0 / 9 + 1) * 9 - 1])
+	G.buffs = []
+	for pl in [0, 9, 27, 54, 80, 107, 108, 500]:
+		print("  pace: stage %d takes %s at the best grounds (×%s, method ×2)" % [pl, _dur(G.target_secs(pl)), G.fmt(G.qi_ref(pl / 9))])
 	await shot("leap")
 	# breakthroughs, low and high
 	for rl in [1, 5, 10]:

@@ -672,10 +672,10 @@ func _sheet_body(v: Control) -> void:
 	v.add_child(_label("%s  %s %s   ·   %s" % [r.z, r.n, G.stage_name(), G.body_name()], serif, 32, GOLD))
 	var lines := ""
 	if G.lvl < G.LAST:
-		lines += "Qi  %s / %s  (+%s essence)  ·  %s per second while meditating  ·  breakthrough %ss\n" % [
-			G.fmt(G.cult), G.fmt(G.need()), G.fmt(G.ess), G.fmt(G.qi_rate()), G.fmt(G.bt_time())]
+		lines += "Qi  %s / %s  (+%s essence)  ·  %s per second while meditating  ·  %s  ·  max qi ×%.2f from surplus\n" % [
+			G.fmt(G.qi_power()), G.fmt(G.need()), G.fmt(G.ess), G.fmt(G.qi_rate()), odds_text(false), G.surplus_mult(false)]
 	if G.blvl < G.BLAST:
-		lines += "Body  %s / %s  ·  %s per second while training (T)  ·  breakthrough %ss\n" % [G.fmt(G.bpts), G.fmt(G.bneed()), G.fmt(G.body_rate()), G.fmt(G.bt_time(true))]
+		lines += "Body  %s / %s  ·  %s per second while training (T)  ·  %s  ·  max health ×%.2f from surplus\n" % [G.fmt(G.body_power()), G.fmt(G.bneed()), G.fmt(G.body_rate()), odds_text(true), G.surplus_mult(true)]
 	lines += "Health %s · Qi %s · Strike %s · Fatigue %d%s\n" % [G.fmt(G.max_hp()), G.fmt(G.max_qi()), G.fmt(G.power()), int(G.fatigue), "  (no breakthroughs above 20)" if G.fatigue > 20.0 else ""]
 	lines += "Spirit stones %s · Sect merit %d · Foes defeated %d · Missions %d\n" % [G.fmt(G.stones), G.merit, G.kills, _missions_done()]
 	v.add_child(_label(lines, sans, 20, PAPER))
@@ -1444,24 +1444,30 @@ func _paint_status(c: Control, S: Vector2, m: Main) -> void:
 	var qk := p.qi / p.max_qi()
 	_bar(c, Rect2(bx, y + 40, bw, 8), qk, Color("3fc6a0"), Color(0, 0, 0, 0.5))
 	_txt(c, sans, Vector2(bx + bw + 10, y + 52), "%d" % int(p.qi), 15, JADE, HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
-	if G.lvl < G.LAST:
-		var ck := G.cult / G.need(); var ek := (G.cult + G.ess) / G.need()
-		var full := G.full()
-		var col := GOLD.lerp(Color.WHITE, 0.3 + 0.3 * sin(t * 6.0)) if full else GOLD
-		_bar(c, Rect2(bx, y + 62, bw, 6), _smooth("cult", ck, 4.0), col, Color(0, 0, 0, 0.5), _smooth("ess", ek, 4.0), Color(0.56, 0.94, 0.82, 0.55))
-	var bk := G.bpts / G.bneed() if G.blvl < G.BLAST else 1.0
-	var bcol := Color("e08a4a").lerp(Color.WHITE, 0.3 + 0.3 * sin(t * 6.0)) if G.bfull() else Color("d07a3a")
-	_bar(c, Rect2(bx, y + 74, bw, 5), _smooth("body", bk, 4.0), bcol, Color(0, 0, 0, 0.5))
-	var txt := "Qi %s/%s" % [G.fmt(G.cult), G.fmt(G.need())] if G.lvl < G.LAST else "Qi at its peak"
+	# no breakthrough bars: what you gathered against the next stage's need, and the odds of a breakthrough now
+	var txt := "Qi %s / %s  ·  %s" % [G.fmt(G.qi_power()), G.fmt(G.need()), odds_text(false)] if G.lvl < G.LAST else "Qi at its peak"
 	if G.ess > 0.5: txt += "  +%s essence" % G.fmt(G.ess)
-	_txt(c, sans, Vector2(bx, y + 102), txt, 16, DIM, HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
-	var bt := "%s  ·  %s/%s" % [G.body_name(), G.fmt(G.bpts), G.fmt(G.bneed())]
-	_txt(c, sans, Vector2(bx, y + 125), bt, 16, Color("e8b890"), HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
+	_txt(c, sans, Vector2(bx, y + 80), txt, 16, odds_col(false, t), HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
+	var bt := "%s  ·  %s / %s  ·  %s" % [G.body_name(), G.fmt(G.body_power()), G.fmt(G.bneed()), odds_text(true)] if G.blvl < G.BLAST else G.body_name()
+	_txt(c, sans, Vector2(bx, y + 103), bt, 16, odds_col(true, t), HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
 	if G.fatigue > 0.5:
 		var fc := Color("ff9070") if G.fatigue > 20.0 else DIM
-		_txt(c, sans, Vector2(bx, y + 148), "Fatigue %d%s" % [int(G.fatigue), "  ·  too tired to breach" if G.fatigue > 20.0 else ""], 15, fc, HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
+		_txt(c, sans, Vector2(bx, y + 126), "Fatigue %d%s" % [int(G.fatigue), "  ·  too tired to breach" if G.fatigue > 20.0 else ""], 15, fc, HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
 	if G.blood_t > 0.0:
-		_txt(c, sans, Vector2(bx + bw, y + 148), "Blood surge ×%.1f  %ds" % [G.blood_mult(), int(G.blood_t)], 15, Color("ff5a6a"), HORIZONTAL_ALIGNMENT_RIGHT, -1, 4)
+		_txt(c, sans, Vector2(bx + bw, y + 126), "Blood surge ×%.1f  %ds" % [G.blood_mult(), int(G.blood_t)], 15, Color("ff5a6a"), HORIZONTAL_ALIGNMENT_RIGHT, -1, 4)
+
+## "breakthrough 37%" or "sure +2 leaps" for the HUD.
+static func odds_text(body: bool) -> String:
+	var ch := G.bt_chance(body)
+	if ch >= 1.0:
+		var n := G.bt_reach(body)
+		return "sure breakthrough" + ("  +%d leap%s" % [n - 1, "" if n == 2 else "s"] if n > 1 else "")
+	return "breakthrough %d%%" % floori(ch * 100.0) if ch >= 0.01 else "breakthrough <1%"
+static func odds_col(body: bool, t: float) -> Color:
+	var ch := G.bt_chance(body)
+	var base := Color("e8b890") if body else Color("e8dcc0")
+	if ch >= 1.0: return base.lerp(Color.WHITE, 0.3 + 0.3 * sin(t * 6.0))
+	return base.lerp(Color(0.6, 0.6, 0.6), 0.5 * (1.0 - ch))
 
 func _paint_arts(c: Control, S: Vector2, m: Main) -> void:
 	var p := m.player
@@ -1479,7 +1485,7 @@ func _paint_arts(c: Control, S: Vector2, m: Main) -> void:
 			poor = p.qi < a.qi
 		if a.k == "c": lit = p.state == "sit"
 		if a.k == "t": lit = p.state == "train"
-		if a.k == "b": lit = (G.full() or G.bfull()) and G.fatigue <= 20.0
+		if a.k == "b": lit = (G.full() or G.bfull()) and G.fatigue <= 20.0   # lit when a breakthrough is sure
 		c.draw_style_box(slot_sb, r)
 		var gc := PAPER
 		if locked: gc = Color(1, 1, 1, 0.18)
@@ -1611,24 +1617,24 @@ func _paint_hints(c: Control, S: Vector2, m: Main) -> void:
 		_txt(c, sans, Vector2(cx, y + 24), "Move to abandon", 15, DIM, HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
 	elif (G.full() or G.bfull()) and not p.state in ["sit", "train"]:
 		var a := 0.7 + 0.3 * sin(t * 4.0)
-		var what := "Your cultivation is full" if G.full() else "Your body is full"
-		var how := "  ·  rest first: fatigue %d" % int(G.fatigue) if G.fatigue > 20.0 else ". Press B to break through" + (" (tribulation)" if G.full() and G.major_next() else "") + ("  ·  costs %s %s" % [G.fmt(p.bt_cost(not G.full())), "health" if not G.full() else "qi"])
+		var what := "A sure qi breakthrough" if G.full() else "A sure body breakthrough"
+		var how := "  ·  rest first: fatigue %d" % int(G.fatigue) if G.fatigue > 20.0 else ". Press B" + (" (tribulation)" if G.full() and G.major_next() else "") + ("  ·  costs %s %s" % [G.fmt(p.bt_cost(not G.full())), "health" if not G.full() else "qi"])
 		_txt(c, serif, Vector2(cx, y), what + how, 22, Color(GOLD.r, GOLD.g, GOLD.b, a), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
 	elif p.state == "sit":
 		var mult := m.world.meditation_mult(p.global_position)
 		var s := "Meditating" + ("  ·  qi ×%s" % G.fmt(mult) if mult > 1.0 else "") + ("  ·  refining essence" if G.ess > 0.5 else "")
-		if G.full():
-			s += "  ·  qi full: press B (costs %s qi)" % G.fmt(p.bt_cost(false))
-			if G.leap_chance() > 0.0 and not G.major_next(): s += "  ·  stage-leap chance %d%%" % roundi(G.leap_chance() * 100.0)
-			elif G.fatigue <= 20.0: s += "  ·  keep gathering to build a stage-leap chance"
-		elif G.bfull(): s += "  ·  body full: press B (costs %s health)" % G.fmt(p.bt_cost(true))
+		if G.lvl < G.LAST:
+			s += "  ·  %s (B)" % odds_text(false)
+			if G.full(): s += "  ·  gathering on (slower) builds leaps and max qi"
 		_txt(c, serif, Vector2(cx, y), s, 21, JADE, HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
 		if p.zone_note != "": _txt(c, sans, Vector2(cx, y + 26), p.zone_note, 16, DIM, HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
 	elif p.state == "train":
 		var z: Dictionary = m.world.training_at(p.global_position)
 		var s := ("Enduring %s  ·  too harsh for your body" % z.name) if z.harm > 0.0 else "Training the body" + ("  ·  %s ×%s" % [z.name, G.fmt(z.mult)] if z.name != "" else "")
 		if G.fatigue >= 100.0: s += "  ·  exhausted: half gains"
-		if G.bfull(): s += "  ·  body full: press B (costs %s health)" % G.fmt(p.bt_cost(true))
+		if G.blvl < G.BLAST:
+			s += "  ·  %s (B%s)" % [odds_text(true), "" if G.bt_chance(true) > G.bt_chance(false) else ", Shift+B"]
+			if G.bfull(): s += "  ·  training on (slower) builds leaps and max health"
 		_txt(c, serif, Vector2(cx, y), s, 21, Color("ff9070") if z.harm > 0.0 else Color("ffc090"), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
 	elif p.ride:
 		_txt(c, serif, Vector2(cx, y), ("Soaring on a cloud" if p.cloud else "Riding the sword") + "  ×%.1f speed (max qi)" % p.flight_mult() + "   Space rise · Ctrl sink · double-tap W for speed · sink to the ground to step off", 20, Color("9fe9ff"), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)

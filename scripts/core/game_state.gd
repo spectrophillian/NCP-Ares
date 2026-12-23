@@ -186,23 +186,71 @@ static func body_need(b: int) -> float:
 	return 60.0 * _ex(b, 1.34, 1.03) * pow(2.6, mini(b, K_TAIL - 1) / 9) * pow(1.3, maxi(0, b - K_TAIL + 1) / 9)
 ## Base seconds of plain meditation / training per stage: grows exponentially with every breakthrough
 ## (gently on the endless ladder, where far richer grounds make up the difference).
+##
+## Pace: a stage takes target_secs() at the best public grounds of its realm with a decent method (×2):
+## 40 s at first, 4.2% longer each stage, ~54 min by the last named stage (Golden Immortal IX); then 80 s a
+## stage on the endless ladder. Poorer grounds are proportionally slower, path halls and pills faster.
+const PACE_K := 2.0
+static func target_secs(l: int) -> float:
+	return 40.0 * pow(1.042, l) if l < K_TAIL else 80.0 * pow(1.0003, l - K_TAIL)
+## The best public qi pool / training ground multiplier for realm r (valley, then the Floating Isles).
+static func qi_ref(r: int) -> float:
+	return [2.0, 4.0, 10.0, 25.0, 25.0, 80.0][r] if r < Isles.FIRST else Isles.qi_mult(r)
+static func body_ref(r: int) -> float:
+	return [1.5, 3.0, 6.0, 15.0, 15.0, 40.0][r] if r < Isles.FIRST else Isles.body_mult(r)
 static func stage_secs(l: int) -> float:
-	return 40.0 * _ex(l, 1.08, 1.004)
+	return target_secs(l) * PACE_K * qi_ref(l / MINORS)
 static func body_secs(b: int) -> float:
-	return 40.0 * _ex(b, 1.07, 1.004)
-## Share of a stage a kill is worth, shrinking at the same rate as stages lengthen (against the old pace).
+	return target_secs(b) * PACE_K * body_ref(b / MINORS)
+## Share of a stage a kill is worth, shrinking as stages lengthen (measured against the old pace, so hunting
+## keeps its worth beside the grounds).
 static func kill_scale(l: int) -> float:
-	return 25.0 * _ex(l, 1.045, 1.0) / stage_secs(l)
+	return 25.0 * _ex(l, 1.045, 1.0) / (40.0 * _ex(l, 1.08, 1.004))
 static func kill_scale_body(b: int) -> float:
-	return 25.0 * _ex(b, 1.045, 1.0) / body_secs(b)
+	return 25.0 * _ex(b, 1.045, 1.0) / (40.0 * _ex(b, 1.07, 1.004))
 func need() -> float:
 	return qi_need(lvl)
 func bneed() -> float:
 	return body_need(blvl)
+## "Full": gathered enough for a sure breakthrough (the bar is gone; you may try any time, see bt_chance).
 func full() -> bool:
-	return lvl < LAST and cult >= need()
+	return lvl < LAST and qi_power() >= need()
 func bfull() -> bool:
-	return blvl < BLAST and bpts >= bneed()
+	return blvl < BLAST and body_power() >= bneed()
+
+# ── breakthroughs: try at any time. The odds are (power / need)^3; power is what you gathered, magnified by
+# Qi Sea (qi) or Vitality (body) pills. Gathering never stops at the need: past it, it goes on at OVERFLOW
+# speed, the surplus raises your max qi / health a little, and at the breakthrough it carries you further stages.
+const OVERFLOW := 0.35
+const BT_FAIL_LOSS := 0.25
+func qi_power() -> float:
+	return cult * buff("maxqi")
+func body_power() -> float:
+	return bpts * buff("hp")
+func bt_chance(body: bool) -> float:
+	if (blvl >= BLAST) if body else (lvl >= LAST): return 0.0
+	var k := (body_power() / bneed()) if body else (qi_power() / need())
+	return 1.0 if k >= 1.0 else clampf(k * k * k, 0.0, 1.0)
+## How many stages a breakthrough now would carry you (1 = just the next; qi stops before a tribulation).
+func bt_reach(body: bool) -> int:
+	var pw := body_power() if body else qi_power()
+	var l := blvl if body else lvl
+	var n := 0
+	while n < 60:
+		var nd := body_need(l) if body else qi_need(l)
+		if pw < nd or l >= (BLAST if body else LAST): break
+		pw -= nd; l += 1; n += 1
+		if not body and l % MINORS == MINORS - 1: break   # the next one is a tribulation
+	return n
+## Max qi / health from gathering past the need: +10% per need's worth of surplus, up to +90%.
+func surplus_mult(body: bool) -> float:
+	var k := (bpts / bneed()) if body else (cult / need())
+	return 1.0 + 0.1 * clampf(k - 1.0, 0.0, 9.0)
+## Gathered qi: full speed up to the need, OVERFLOW speed past it.
+func gain_cult(x: float) -> void:
+	if lvl >= LAST or x <= 0.0: return
+	var room := maxf(0.0, need() - cult)
+	cult += minf(x, room) + maxf(0.0, x - room) * OVERFLOW
 func major_next() -> bool:
 	return lvl % MINORS == MINORS - 1
 
@@ -233,9 +281,9 @@ func stone_mult() -> float:
 	return 1.0
 
 func max_hp(l := -1, b := -1) -> float:
-	return hp_at(blvl if b < 0 else b, lvl if l < 0 else l) * (1.0 + 0.12 * manuals.body) * path_hp() * gear_mult("robe") * buff("hp") * float(perm.hp)
+	return hp_at(blvl if b < 0 else b, lvl if l < 0 else l) * (surplus_mult(true) if b < 0 else 1.0) * (1.0 + 0.12 * manuals.body) * path_hp() * gear_mult("robe") * buff("hp") * float(perm.hp)
 func max_qi(l := -1) -> float:
-	return (60.0 + 12.0 * (lvl if l < 0 else l)) * float(perm.qi) * buff("maxqi")
+	return (60.0 + 12.0 * (lvl if l < 0 else l)) * (surplus_mult(false) if l < 0 else 1.0) * float(perm.qi) * buff("maxqi")
 func power(l := -1) -> float:
 	return dmg_at(lvl if l < 0 else l, blvl) * (1.0 + 0.08 * manuals.body) * path_dmg() * gear_mult("sword") * buff("str") * refine_mult() * float(perm.str)
 
@@ -301,11 +349,13 @@ func pill_price(k: String) -> int:
 	return int(roundf(PILLS[k].price * stone_scale()))
 
 func add_body(x: float) -> void:
-	if blvl < BLAST: bpts = minf(bneed(), bpts + x)
+	if blvl >= BLAST or x <= 0.0: return
+	var room := maxf(0.0, bneed() - bpts)
+	bpts += minf(x, room) + maxf(0.0, x - room) * OVERFLOW
 
 func add_essence(x: float) -> void:
 	if lvl < LAST:
-		ess = minf(maxf(0.0, need() - cult), ess + x)
+		ess += x
 	changed.emit()
 
 const DARK := {
@@ -496,10 +546,7 @@ var gear := {sword = -1, robe = -1, pendant = -1, ring = -1, weights = -1}
 var weapon := "jian"          # the equipped blade
 var weapons := {jian = true}  # blades owned
 var sheathed := false
-var full_t := 0.0   # seconds spent meditating with a full qi bar (raises the chance to leap a stage; not saved)
-const AUTO_BREAK_PER_SEC := 0.0005   # 0.05% a second, while meditating on a full bar, to break through by itself
-func leap_chance() -> float:
-	return clampf((full_t - 60.0) / 1800.0, 0.0, 0.5)   # starts after a minute, 50% at 31 minutes
+var full_t := 0.0   # (old stage-leap timer; leaps now come from surplus power, see bt_reach)
 var mast := {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0}   # mastery xp
 var herbs := {}        # "ginseng:2" -> count
 var elixirs := {}      # "breach:3" -> count  (recipe:grade)

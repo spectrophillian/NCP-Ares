@@ -398,9 +398,8 @@ func _step_orbs(dt: float) -> void:
 # ───────────── cultivation ─────────────
 func break_through() -> void:
 	var p := player()
-	if not G.full() or trib:
-		if not trib and G.lvl < G.LAST: Fx.say(p.chest(2.2), "Not enough cultivation", Color("f6eddb"), 20)
-		return
+	if trib or G.lvl >= G.LAST: return
+	if randf() >= G.bt_chance(false): bt_fail(false); return
 	if not G.major_next(): level_up(); return
 	var ward := int(G.pills.ward) > 0
 	if ward: G.pills.ward -= 1
@@ -432,12 +431,15 @@ func end_trib(success: bool) -> void:
 func level_up() -> void:
 	var p := player()
 	var from_lvl := G.lvl
-	G.cult = 0.0; G.ess = 0.0; G.lvl += 1
-	# long gathering on a full bar may leap stages (never past a tribulation): each further leap at half the odds
+	# the breakthrough spends the need; whatever power is left carries you on, stage after stage, up to the
+	# next tribulation (pills magnify the power, so they can skip whole stretches of the ladder)
+	var boost := G.buff("maxqi")
+	var pw := maxf(0.0, G.qi_power() - G.need())
+	G.lvl += 1
 	var leapt := 0
-	var ch := G.leap_chance()
-	while ch > 0.01 and G.lvl % G.MINORS != 0 and not G.major_next() and G.lvl < G.LAST and randf() < ch:
-		G.lvl += 1; leapt += 1; ch *= 0.5
+	while G.lvl < G.LAST and not G.major_next() and pw >= G.need():
+		pw -= G.need(); G.lvl += 1; leapt += 1
+	G.cult = pw / boost
 	G.full_t = 0.0
 	p.hp = p.max_hp()   # qi stays spent: the breakthrough cost it
 	var r: Dictionary = G.realm_data()
@@ -461,11 +463,31 @@ func level_up() -> void:
 		Main.I.hud.banner("Breakthrough", "%s %s" % [r.n, G.stage_name()], 2.6)
 	G.changed.emit(); G.save()
 
+## A failed breakthrough: a quarter of the gathered qi (or body) scatters, the backlash hurts and tires.
+func bt_fail(body: bool) -> void:
+	var p := player()
+	if body: G.bpts *= 1.0 - G.BT_FAIL_LOSS
+	else: G.cult *= 1.0 - G.BT_FAIL_LOSS
+	G.fatigue = minf(100.0, G.fatigue + 35.0)
+	p.hp = maxf(1.0, p.hp - p.max_hp() * 0.15)
+	Main.I.hud.banner("Breakthrough failed", ("The flesh rebels" if body else "The qi rebels") + ": a quarter of what you gathered scatters. Rest, then try again.", 3.0)
+	Sfx.play("hit_heavy", -2.0, 0.6); Fx.kick(0.5, 0.1)
+	Fx.burst(p.chest(), Color("ff9070") if body else Color("9fe9ff"), 24, 4.0, 0.2, 0.6)
+	G.changed.emit(); G.save()
+
 ## The body ladder's breakthrough: no lightning, but a new body realm remakes the flesh.
 func body_up() -> void:
 	var p := player()
-	if not G.bfull(): return
-	G.bpts = 0.0; G.blvl += 1   # health stays spent: the breakthrough cost it
+	if G.blvl >= G.BLAST: return
+	if randf() >= G.bt_chance(true): bt_fail(true); return
+	var boost := G.buff("hp")
+	var pw := maxf(0.0, G.body_power() - G.bneed())
+	G.blvl += 1   # health stays spent: the breakthrough cost it
+	var bleapt := 0
+	while G.blvl < G.BLAST and pw >= G.bneed() and bleapt < 60:
+		pw -= G.bneed(); G.blvl += 1; bleapt += 1
+	G.bpts = pw / boost
+	if bleapt > 0: Main.I.hud.toast("Body leap: %d more stage%s tempered at once" % [bleapt, "" if bleapt == 1 else "s"], Color("ffb070"))
 	var big := G.blvl % G.MINORS == 0
 	var col := Color("ffb070")
 	Sfx.play("gong", -2.0, 0.8, 0.0); Sfx.play("hit_heavy", -4.0)

@@ -201,3 +201,9 @@ F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_us
 - Training fatigue builds at 45% of the old rate.
 - Flight is always on the sword (no cloud). Path hall masters stand on their hall floor. Debug menu: Respawn boss.
 - The body ladder runs on past Undying Body IX (Starsteel Body and beyond).
+
+## Eepy batch 2: breakthroughs at any time
+- No breakthrough bars. Press B whenever you like: the odds are (gathered ÷ need)³ (50% of the need ≈ 12%), shown on the HUD. Shift+B forces the body ladder. Failing scatters a quarter of what you gathered, hurts and adds 35 fatigue.
+- Gathering never stops: past the need it goes on at 35% speed, the surplus raises max qi / max health (+10% per need's worth, up to +90%), and at the breakthrough the leftover carries you through further stages (qi: up to the next tribulation; body: unlimited).
+- Qi Sea and Vitality pills multiply breakthrough power, so heavy alchemy can skip stretches of the ladder.
+- Pace: a stage takes 40 s at first at the best grounds, 4.2% longer each stage, ~54 min by Golden Immortal IX, then ~80 s a stage on the endless ladder; poorer grounds are proportionally slower. Hunting keeps its old worth.

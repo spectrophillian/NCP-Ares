@@ -305,16 +305,17 @@ func start_gather(pk: Node) -> void:
 func gather_k() -> float:
 	return clampf(t / gather_node.gather_time(), 0.0, 1.0) if state == "gather" and is_instance_valid(gather_node) else 0.0
 
-## B: channel a breakthrough. Qi first when it is full, else the body. Fatigue above 20 refuses.
+## B: try a breakthrough at any time, on whichever ladder has the better odds (qi on a tie; Shift+B: the body).
+## The odds show on the HUD; failing scatters a quarter of what was gathered. Fatigue above 20 refuses.
 func _breach() -> void:
 	var d := Main.I.director
 	if d.trib or air or ride or swimming: return
-	if not G.full() and not G.bfull():
-		Fx.say(chest(2.2), "Your cultivation is not full", Color("f6eddb"), 20); return
+	if G.lvl >= G.LAST and G.blvl >= G.BLAST: return
+	var want_body := Input.is_key_pressed(KEY_SHIFT) or G.bt_chance(true) > G.bt_chance(false) or G.lvl >= G.LAST
 	if G.fatigue > 20.0:
 		Fx.say(chest(2.2), "Too fatigued to break through (%d)" % int(G.fatigue), Color("ffb080"), 20)
 		Main.I.hud.toast("Rest, meditate or take a Calm Spirit Pill (4) to clear fatigue.", Color("ffb080")); return
-	breach_body = not G.full()
+	breach_body = want_body
 	# the breakthrough is paid for: qi for the qi ladder, health for the body
 	var cost := bt_cost(breach_body)
 	if breach_body and hp <= cost + 1.0:
@@ -741,17 +742,8 @@ func _physics_process(dt: float) -> void:
 			if G.lvl < G.LAST:
 				var x := minf(G.ess, G.need() * 0.085 * mult * dt)
 				G.ess -= x
-				G.cult = minf(G.need(), G.cult + x + G.qi_rate() * mult * dt)
-				G.ess = minf(G.ess, G.need() - G.cult)
+				G.gain_cult(x + G.qi_rate() * mult * dt)
 			if G.lvl < G.LAST: G.add_mast("qi", dt * (1.0 + 0.25 * log(mult) / log(2.0)))
-			# a full bar keeps gathering: the longer, the likelier a stage is leapt; now and then it breaks through unbidden
-			if G.full() and G.fatigue <= 20.0 and not Main.I.director.trib:
-				G.full_t += dt
-				if randf() < G.AUTO_BREAK_PER_SEC * dt and qi >= bt_cost(false):
-					Main.I.hud.banner("Spontaneous Breakthrough", "The gathered qi bursts its banks of its own accord.", 2.4)
-					qi -= bt_cost(false)
-					breach_from = "sit"
-					Main.I.director.break_through()
 			if randf() < dt * (34.0 if mult > 1.0 else 16.0):
 				var a := randf() * TAU; var r := randf_range(1.6, 3.6)
 				Fx.motes(global_position + Vector3(sin(a) * r, randf_range(0.2, 2.2), cos(a) * r), G.realm_data().aura, 1, 0.12, 0.9, 0.3)
