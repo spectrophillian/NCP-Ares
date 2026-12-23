@@ -193,11 +193,11 @@ func stone_mult() -> float:
 	return 1.0
 
 func max_hp(l := -1, b := -1) -> float:
-	return hp_at(blvl if b < 0 else b, lvl if l < 0 else l) * (1.0 + 0.12 * manuals.body) * path_hp() * gear_mult("robe") * buff("hp")
+	return hp_at(blvl if b < 0 else b, lvl if l < 0 else l) * (1.0 + 0.12 * manuals.body) * path_hp() * gear_mult("robe") * buff("hp") * float(perm.hp)
 func max_qi(l := -1) -> float:
-	return 60.0 + 12.0 * (lvl if l < 0 else l)
+	return (60.0 + 12.0 * (lvl if l < 0 else l)) * float(perm.qi)
 func power(l := -1) -> float:
-	return dmg_at(lvl if l < 0 else l, blvl) * (1.0 + 0.08 * manuals.body) * path_dmg() * gear_mult("sword") * buff("str") * refine_mult()
+	return dmg_at(lvl if l < 0 else l, blvl) * (1.0 + 0.08 * manuals.body) * path_dmg() * gear_mult("sword") * buff("str") * refine_mult() * float(perm.str)
 
 func serene_mult() -> float:
 	return 1.0 + minf(2.0, serene / 90.0) if path == "righteous" else 1.0
@@ -282,6 +282,7 @@ func on_kill(foe: String) -> void:
 	kills += 1
 	if foe == "guard": rep -= 60.0 * (1 + realm())
 	# technique-users count toward tasks as their kin
+	if hq_on and assistants < 3 and HERB_QUESTS[assistants].kind == "fox" and foe == "fox": hq_progress()
 	foe = {blood = "demon", master = "demon", ember = "demon", rogue = "bandit", tiger = "bandit", assassin = "bandit", frost = "fox"}.get(foe, foe)
 	if dark != "" and DARK[dark].foe == foe and dark_n < DARK[dark].count:
 		dark_n += 1
@@ -367,8 +368,47 @@ const RECIPES := {
 	marrow = {n = "Iron Marrow Pill", g = "髓", need = ["yang", "yang", "yang", "yang"], stat = "body", dur = 600.0, d = "body training"},
 	tide = {n = "Blood Tide Pill", g = "血", need = ["yin", "yin", "yang", "yang"], stat = "war", dur = 300.0, d = "strike and health"},
 	serene = {n = "Serene Heart Pill", g = "宁", need = ["yin", "yin", "yin", "yin"], stat = "calm", dur = 600.0, d = "clears fatigue and halves new fatigue"},
+	swift = {n = "Swift Wind Pill", g = "风", need = ["heaven", "heaven", "yang", "yang"], stat = "speed", dur = 300.0, d = "movement speed", soft = 0.2},
+	stone = {n = "Stone Skin Pill", g = "石", need = ["earth", "earth", "earth", "yin"], stat = "def", dur = 300.0, d = "toughness (damage taken divided)", soft = 0.4},
+	# permanent: each one raises a stat for good; the gain grows with grade (herb age + mastery) and alchemy mastery,
+	# and shrinks a little with every pill of its kind already taken
+	vital = {n = "Ox-Blood Vitality Pill", g = "元", need = ["yang", "yang", "earth", "earth"], stat = "hp", perm = true, dur = 0.0, d = "max health, permanently"},
+	qisea = {n = "Qi Sea Expansion Pill", g = "海", need = ["heaven", "heaven", "heaven", "yin"], stat = "qi", perm = true, dur = 0.0, d = "max qi, permanently"},
+	tiger = {n = "Tiger Fang Pill", g = "虎", need = ["yang", "yang", "yin", "earth"], stat = "str", perm = true, dur = 0.0, d = "strike damage, permanently"},
 	failed = {n = "Failed Pill", g = "渣", need = [], stat = "qi", dur = 300.0, d = "a little qi gathering"},
 }
+var perm := {hp = 1.0, qi = 1.0, str = 1.0}     # permanent multipliers from stat pills
+# harvesting assistants, hired through Herb-mistress Yun's three tasks
+var assistants := 0
+var hq_on := false     # a task is running
+var hq_n := 0          # its progress
+const HERB_QUESTS := [
+	{n = "Learn the fields", text = "Gather twelve herbs with your own hands, anywhere. An assistant must see how it is done.", count = 12, kind = "gather"},
+	{n = "Proof of age", text = "Bring me six herbs of a hundred years or older. Only old roots teach patience.", count = 6, kind = "deliver"},
+	{n = "Clear the fields", text = "Maddened fox spirits trample the herb beds. Drive off fifteen of them.", count = 15, kind = "fox"},
+]
+## Herbs an assistant crew gathers per second: each extra assistant doubles everyone's pace.
+func assistant_rate() -> float:
+	return 0.0 if assistants <= 0 else assistants * pow(2.0, assistants - 1) / 120.0
+var perm_n := {hp = 0, qi = 0, str = 0}         # how many of each were taken
+
+## Permanent gain of one stat pill of grade `gr`, as a fraction (0.012 = +1.2%).
+func perm_gain(stat: String, gr: int) -> float:
+	return 0.01 * GRADE_MULT[gr] * (1.0 + mast_lvl("alchemy") / 100.0) / (1.0 + int(perm_n[stat]) * 0.04)
+
+## The strength of a timed elixir: soft stats (speed, toughness) take only part of the grade's multiplier.
+func elixir_mult(rid: String, gr: int) -> float:
+	if rid == "failed": return 1.1
+	var gm: float = GRADE_MULT[gr]
+	var r: Dictionary = RECIPES[rid]
+	return 1.0 + (gm - 1.0) * float(r.get("soft", 1.0))
+
+## One line saying what an elixir in the inventory does.
+func elixir_text(key: String) -> String:
+	var rid := key.get_slice(":", 0); var gr := int(key.get_slice(":", 1))
+	var r: Dictionary = RECIPES[rid]
+	if r.get("perm", false): return "+%.1f%% %s" % [perm_gain(r.stat, gr) * 100.0, r.d]
+	return "%s ×%.2f for %d min" % [r.d, elixir_mult(rid, gr), int(r.dur / 60.0)]
 const GRADES := ["Low", "Middle", "High", "Expert", "Master", "Peak"]
 const GRADE_MIN := [40, 80, 120, 160, 200, 240]
 const GRADE_MULT := [1.3, 1.6, 2.0, 2.6, 3.4, 4.5]
@@ -536,13 +576,27 @@ func concoct(rid: String, best: bool) -> Dictionary:
 	elixirs[key] = int(elixirs.get(key, 0)) + 1
 	changed.emit(); save()
 	return {ok = ok, rid = rid if ok else "failed", grade = maxi(gr, 0), lucky = lucky}
+func hq_progress() -> void:
+	var q: Dictionary = HERB_QUESTS[assistants]
+	hq_n += 1
+	if hq_n >= q.count: toast.emit("%s done. Return to Herb-mistress Yun." % q.n, Color("a8f0a0"))
+	else: toast.emit("%s  %d / %d" % [q.n, hq_n, q.count], Color("d8f0d0"))
+
 func buff_limit() -> int:
 	return mini(5, 1 + brealm() / 3)
 ## Take an elixir. Fails when every active slot is full (a stronger dose of the same pill replaces the old).
 func take_elixir(key: String) -> String:
 	var rid := key.get_slice(":", 0); var gr := int(key.get_slice(":", 1))
 	var r: Dictionary = RECIPES[rid]
-	var mult: float = 1.1 if rid == "failed" else GRADE_MULT[gr]
+	if r.get("perm", false):   # a permanent stat pill: no meridian slot needed
+		var g := perm_gain(r.stat, gr)
+		perm[r.stat] = float(perm[r.stat]) * (1.0 + g); perm_n[r.stat] = int(perm_n[r.stat]) + 1
+		elixirs[key] = int(elixirs[key]) - 1
+		if elixirs[key] <= 0: elixirs.erase(key)
+		toast.emit("%s: %s +%.1f%% for good (now ×%.3f)" % [r.n, {hp = "health", qi = "qi pool", str = "strike"}[r.stat], g * 100.0, perm[r.stat]], Color("ffe08a"))
+		changed.emit(); save()
+		return ""
+	var mult: float = elixir_mult(rid, gr)
 	for b in buffs:
 		if b.k == rid:
 			if b.mult > mult: return "A stronger %s is already working." % r.n
@@ -662,7 +716,7 @@ func to_dict() -> Dictionary:
 		kills = kills, time = time, won = won, sat = sat, stones = stones, merit = merit,
 		pills = pills, manuals = manuals, mission = mission, mission_n = mission_n, missions_done = missions_done, female = female, met_elder = met_elder,
 		gear = gear, herbs = herbs, elixirs = elixirs, buffs = buffs, techs = techs, harvest_xp = harvest_xp, alch_xp = alch_xp, chest_t = chest_t, seen = seen,
-		weapon = weapon, weapons = weapons, sheathed = sheathed, mast = mast}
+		weapon = weapon, weapons = weapons, sheathed = sheathed, mast = mast, perm = perm, perm_n = perm_n, assistants = assistants, hq_on = hq_on, hq_n = hq_n}
 
 func save() -> void:
 	if slot == "": return
@@ -688,6 +742,12 @@ func load_game() -> bool:
 			set(k, d[k])
 		elif k == "mast":
 			for kk in d[k]: if mast.has(kk): mast[kk] = float(d[k][kk])
+		elif k == "perm":
+			for kk in d[k]: if perm.has(kk): perm[kk] = float(d[k][kk])
+		elif k == "perm_n":
+			for kk in d[k]: if perm_n.has(kk): perm_n[kk] = int(d[k][kk])
+		elif k in ["assistants", "hq_n"]:
+			set(k, int(d[k]))
 		elif k == "buffs":
 			buffs = []
 			for b in d[k]: buffs.append({k = str(b.k), stat = str(b.stat), mult = float(b.mult), t = float(b.t)})
@@ -715,6 +775,8 @@ func reset() -> void:
 	harvest_xp = 0; alch_xp = 0; chest_t = {}; refine_t = 0.0; seen = {}
 	weapon = "jian"; weapons = {jian = true}; sheathed = false
 	mast = {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0}
+	perm = {hp = 1.0, qi = 1.0, str = 1.0}; perm_n = {hp = 0, qi = 0, str = 0}
+	assistants = 0; hq_on = false; hq_n = 0
 	changed.emit()
 
 func wipe() -> void:

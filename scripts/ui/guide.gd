@@ -84,6 +84,10 @@ const PAGES := [
 		"At Alchemist Lu's cauldron four herbs of the right natures make an elixir: faster breakthroughs, more qi, better training, more strike and health, or calm.",
 		"Only a few elixirs work at once; a stronger body holds more.",
 		"Your Alchemy mastery raises the potency of every pill, and so its grade. See Weapons and masteries."]],
+	["assist", "Harvesting assistants", [
+		"Herb-mistress Yun stands beside Alchemist Lu. Finish her tasks to hire up to three assistants.",
+		"Assistants gather from ready herb patches on their own, wherever you are. Each one more makes the whole crew twice as fast.",
+		"Stat pills from the cauldron (Ox-Blood Vitality, Qi Sea Expansion, Tiger Fang) raise health, qi or strike for good. Older herbs and more alchemy mastery make them stronger."]],
 	["sword", "Sword flight", [
 		"From Foundation, press jump three times to step onto your flying sword.",
 		"Hold Space to rise and Ctrl to sink; it holds its height when you let go. Double-tap W for full speed.",

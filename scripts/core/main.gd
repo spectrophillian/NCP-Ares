@@ -105,6 +105,7 @@ func _spawn_npcs() -> void:
 		gate = [{mh = "disciple_m2", robe = Color("5f8f80"), trim = Color("1d4446"), sword = true}, "Gate Disciple Han", "Sword_Idle", true],
 		smith = [{mh = "disciple_m", robe = Color("5a4636"), trim = Color("2a2018"), pants = Color("3a3028"), sleeves = false, sword = false, robe_len = 0.45, skin = Color("b9855e")}, "Forge-master Bo", "Idle_FoldArms", true],
 		veiled = [{mh = "bandit", robe = Color("1e1418"), trim = Color("6a1020"), pants = Color("140c10"), hat = "douli", mask = true, sword = false, robe_len = 0.95}, "The Veiled Man", "Idle_FoldArms", true],
+		herbmaster = [{mh = "disciple_f", robe = Color("5a7a4a"), trim = Color("2a3a20"), hair = Color("2a2018"), female = true, sword = false, robe_len = 0.85, hat = "douli"}, "Herb-mistress Yun", "Idle_Talking", true],
 		keeper = [{mh = "keeper", robe = Color("8a7458"), trim = Color("3b2c1f"), hair = Color("2a221c"), female = true, sword = false, robe_len = 0.9}, "Tea-house Keeper Mei", "Idle_Talking", true],
 	}
 	for id in looks:

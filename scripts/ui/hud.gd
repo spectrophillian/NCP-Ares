@@ -592,7 +592,7 @@ func _sheet_herbs(v: Control) -> void:
 		var r: Dictionary = G.RECIPES[k.get_slice(":", 0)]
 		var gr := int(k.get_slice(":", 1))
 		var gname: String = "" if k.begins_with("failed") else G.GRADES[gr] + "-grade "
-		_btn(v, "%s Take a %s%s ×%d    %s ×%s for %ds" % [r.g, gname, r.n, int(G.elixirs[k]), r.d, "1.1" if k.begins_with("failed") else str(G.GRADE_MULT[gr]), int(r.dur)], func():
+		_btn(v, "%s Take a %s%s ×%d    %s" % [r.g, gname, r.n, int(G.elixirs[k]), G.elixir_text(k)], func():
 			var msg := G.take_elixir(k)
 			if msg != "": toast(msg, Color("ff9070"))
 			else: Sfx.play("orb0", -4.0, 0.8)
@@ -876,6 +876,8 @@ func _npc_page(id: String, who: String, note := "") -> void:
 				_page_simple(who, "Warmth spreads through your meridians. Health and qi restored, and your weariness eases."), G.stones >= price)
 		"merchant":
 			_market_page(id, who, note); return
+		"herbmaster":
+			_herbmaster_page(id, who, note); return
 		_:
 			if id.begins_with("folk_"): v = _page(who, Outlands.folk_talk(id))
 			else: v = _page(who, "...")
@@ -979,6 +981,43 @@ func _smith_page(id: String, who: String, note := "") -> void:
 			break
 	_btn(v, "Farewell", close_dialog)
 	_focus_first(v)
+
+## Herb-mistress Yun: three tasks, each hires a harvesting assistant (each one more doubles the crew's pace).
+func _herbmaster_page(id: String, who: String, note := "") -> void:
+	var crew := "You have %d of 3 assistants%s." % [G.assistants, ("; together they gather about one herb every %d s" % roundi(1.0 / G.assistant_rate())) if G.assistants > 0 else ""]
+	var v: VBoxContainer
+	if G.assistants >= 3:
+		v = _page(who, (note + "\n\n" if note != "" else "") + "All three of my best pickers work for you now. They roam the patches and bring you what they cut. " + crew)
+	elif not G.hq_on:
+		var q: Dictionary = G.HERB_QUESTS[G.assistants]
+		v = _page(who, (note + "\n\n" if note != "" else "") + "My pickers can work your herb patches while you cultivate, if you prove you respect the craft. Each one more makes the whole crew work twice as fast. " + crew + "\n\nTask: " + q.text)
+		_btn(v, "Accept: %s" % q.n, func(): G.hq_on = true; G.hq_n = 0; G.changed.emit(); toast("New task: " + q.n, Color("a8f0a0")); _herbmaster_page(id, who))
+	else:
+		var q: Dictionary = G.HERB_QUESTS[G.assistants]
+		if q.kind == "deliver":
+			var old := []
+			for k in G.herbs:
+				if int(k.get_slice(":", 1)) >= 2: for i in int(G.herbs[k]): old.append(k)
+			v = _page(who, "%s\n\nYou carry %d herbs of a hundred years or older." % [q.text, old.size()])
+			_btn(v, "Hand over six", func():
+				for i in 6:
+					var k: String = old[i]
+					G.herbs[k] = int(G.herbs[k]) - 1
+					if G.herbs[k] <= 0: G.herbs.erase(k)
+				G.hq_n = q.count; _hire(id, who), old.size() >= 6)
+		elif G.hq_n >= q.count:
+			v = _page(who, "Well done. That is how it is done.")
+			_btn(v, "Claim your assistant", func(): _hire(id, who))
+		else:
+			v = _page(who, "%s\n\nProgress: %d / %d. %s" % [q.text, G.hq_n, q.count, crew])
+	_btn(v, "Farewell", close_dialog)
+	_focus_first(v)
+
+func _hire(id: String, who: String) -> void:
+	G.assistants += 1; G.hq_on = false; G.hq_n = 0; G.changed.emit(); G.save()
+	Sfx.play("coin", -4.0); Sfx.play("gong", -14.0, 1.6, 0.0)
+	banner("Harvesting assistant hired", "%d of 3: they gather from the herb patches on their own." % G.assistants, 3.0)
+	_herbmaster_page(id, who, "A picker joins your service.")
 
 func _page_simple(who: String, text: String) -> void:
 	var v := _page(who, text)

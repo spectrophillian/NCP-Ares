@@ -51,7 +51,7 @@ func _collect() -> Dictionary:
 			else: _after_use("%s takes hold." % r.n)
 		out["elixir:" + k] = {cat = "elixirs", g = r.g, n = ("" if failed else G.GRADES[gr] + "-grade ") + r.n, count = int(G.elixirs[k]),
 			col = Color("c8a8ff") if not failed else Color(0.6, 0.6, 0.6), sub = "Elixir  ·  %d of %d meridian slots in use" % [G.buffs.size(), G.buff_limit()],
-			desc = "%s ×%s for %d minutes.\nOnly one of each kind works at a time; a stronger body holds more elixirs at once." % [r.d.capitalize(), mult, int(r.dur / 60.0)],
+			desc = ("%s.\nA permanent pill: no meridian slot needed. Each one of a kind already taken weakens the next a little." % G.elixir_text(k)) if r.get("perm", false) else ("%s.\nOnly one of each kind works at a time; a stronger body holds more elixirs at once." % G.elixir_text(k).capitalize()),
 			use = drink, use_n = "Take"}
 	for k in G.herbs:
 		var id: String = k.get_slice(":", 0); var age := int(k.get_slice(":", 1))

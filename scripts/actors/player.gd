@@ -325,9 +325,9 @@ func _breach() -> void:
 	rig.play("Sitting_Idle", 0.3)
 	Sfx.play("gong", -14.0, 1.6, 0.0)
 
-## Flight speed grows with your qi pool: ×1 at 100 qi, +25% per tenfold, up to ×4.
+## Flight speed grows with your qi pool: +1× per 500 max qi above 60, up to ×4.
 func flight_mult() -> float:
-	return clampf(1.0 + 0.25 * (log(maxf(100.0, max_qi())) / log(10.0) - 2.0), 1.0, 4.0)
+	return clampf(1.0 + (max_qi() - 60.0) / 500.0, 1.0, 4.0)
 
 func bt_cost(body: bool) -> float:
 	return G.bt_cost_frac(body) * (max_hp() if body else max_qi())
@@ -467,7 +467,7 @@ func strike() -> void:
 ## Returns false (ignored/parried), true (took the hit) or "reflect" (parried a projectile).
 func hurt(dmg: float, src: Vector3, hard := false, foe: Node = null, shot := false) -> Variant:
 	if state == "dead" or inv > 0.0 or god or Main.I.mode != "play": return false
-	dmg /= sqrt(G.refine_mult())
+	dmg /= sqrt(G.refine_mult()) * G.buff("def")
 	if block and not hard:
 		yaw = atan2(src.x - global_position.x, src.z - global_position.z)
 		if block_t < 0.24:
@@ -597,7 +597,7 @@ func _physics_process(dt: float) -> void:
 	match state:
 		"move":
 			var sp := (24.0 if ride_fast else 13.0) * (0.85 if cloud else 1.0) * flight_mult() if ride else ((SWIM_SPRINT if sprint else SWIM_SPEED) if swimming else (2.2 if block else (11.0 if sprint else 7.0) * G.move_mult()))
-			sp *= (0.5 if slow_t > 0.0 else 1.0) * (1.25 if G.refine_t > 0.0 else 1.0)
+			sp *= (0.5 if slow_t > 0.0 else 1.0) * (1.25 if G.refine_t > 0.0 else 1.0) * (G.buff("speed") if not ride else 1.0)
 			want = wish * sp
 			var near: Node3D = lock if lock else (Main.I.director.nearest_foe(global_position, 9.0) if block else null)
 			if block and near: face(dir_to(near), 18.0, dt)

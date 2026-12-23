@@ -276,4 +276,18 @@ static func herbs() -> Array:
 		[Terrain.SECT_HOMES.fang.pos + Vector2(-50, 50), 30.0, ["stoneroot", "lingzhi", "starberry"], 5, 2],
 		[Terrain.settlements()[4].pos + Vector2(-40, 0), 30.0, ["ginseng", "moonpetal", "lingzhi"], 5, 1],
 		[Terrain.settlements()[5].pos + Vector2(40, 10), 30.0, ["ginseng", "stoneroot", "moonpetal"], 5, 1],
+		# more in the valley
+		[Vector2(-60, -60), 30.0, ["ginseng", "moonpetal", "ghostgrass"], 5, 0],
+		[Vector2(140, 60), 30.0, ["stoneroot", "lingzhi", "starberry"], 5, 0],
+		[Vector2(-150, 180), 30.0, ["ghostgrass", "bloodlotus", "ginseng"], 5, 1],
+		[Vector2(260, 100), 28.0, ["moonpetal", "starberry", "flameorchid"], 4, 1],
+		[Vector2(-250, -120), 30.0, ["stoneroot", "lingzhi", "moonpetal"], 5, 1],
+		[Vector2(150, 260), 26.0, ["flameorchid", "bloodlotus", "starberry"], 4, 2],
+		# and out beyond the passes, older the further you go
+		[Terrain.settlements()[0].pos + Vector2(40, 30), 30.0, ["ginseng", "ghostgrass", "lingzhi"], 5, 1],
+		[Terrain.settlements()[1].pos + Vector2(-40, -30), 30.0, ["moonpetal", "starberry", "stoneroot"], 5, 1],
+		[Terrain.settlements()[2].pos + Vector2(30, -40), 30.0, ["bloodlotus", "ghostgrass", "flameorchid"], 5, 2],
+		[Terrain.settlements()[3].pos + Vector2(-30, 40), 30.0, ["lingzhi", "flameorchid", "stoneroot"], 5, 2],
+		[Vector2.from_angle(1.0) * 740.0, 30.0, ["starberry", "moonpetal", "bloodlotus"], 5, 3],
+		[Vector2.from_angle(3.9) * 740.0, 30.0, ["flameorchid", "lingzhi", "ghostgrass"], 5, 3],
 	]

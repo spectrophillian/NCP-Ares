@@ -500,6 +500,7 @@ func win() -> void:
 func _physics_process(dt: float) -> void:
 	if Main.I == null or Main.I.mode != "play": return
 	foes = foes.filter(func(e): return is_instance_valid(e))
+	_step_assistants(dt)
 	_lod_t -= dt
 	if _lod_t <= 0.0: _lod_t = 0.5; _step_lod()
 	_step_spawns(dt)
@@ -510,6 +511,19 @@ func _physics_process(dt: float) -> void:
 	_step_pressure(dt)
 	G.time += dt
 
+
+var _asst := 0.0
+## Harvesting assistants: gather from a random ready herb patch at the crew's pace.
+func _step_assistants(dt: float) -> void:
+	if G.assistants <= 0: return
+	_asst += G.assistant_rate() * dt
+	if _asst < 1.0: return
+	_asst -= 1.0
+	var ready := []
+	for pk in world().pickups:
+		if is_instance_valid(pk) and pk.kind == "herb" and pk.available(): ready.append(pk)
+	if ready.is_empty(): return
+	ready.pick_random().harvest(true)
 
 ## Far actors sleep: no AI, animation or drawing until the player comes near again.
 func _step_lod() -> void:

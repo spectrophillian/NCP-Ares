@@ -248,6 +248,7 @@ func _sect() -> void:
 	for i in 3: _dummy(Vector3(20 + i * 4.0, cy + 0.15, -125 + (i % 2) * 2.0), PI * 0.5 * (i - 1) * 0.3)
 	npc_spots.elder = Transform3D(Basis(Vector3.UP, 0.0), Vector3(1.9, cy + 1.3, -194.2))   # on the main hall platform (top cy + 1.29), between the front columns
 	npc_spots.alchemist = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-32.5, cy + 0.15, -155))
+	npc_spots.herbmaster = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-32.5, cy + 0.15, -147))
 	npc_spots.archivist = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(40.2, cy + 1.3, -156.0))   # on the scripture hall platform, between the front columns
 	npc_spots.gate = Transform3D(Basis(Vector3.UP, PI), Vector3(4, cy + 0.15, -106))
 	for i in 4:

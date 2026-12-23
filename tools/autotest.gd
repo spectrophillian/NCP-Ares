@@ -415,6 +415,29 @@ func _ready() -> void:
 	G.lvl = 20; G.blvl = 20; p.dress()
 	m.hud.settings.fps = false
 	p.god = false
+	# batch C: permanent stat pills, timed soft elixirs, harvesting assistants
+	var hp0: float = G.max_hp(); var q0: float = G.max_qi(); var s0: float = G.power()
+	for rid in ["vital", "qisea", "tiger"]:
+		G.elixirs["%s:3" % rid] = 2
+		print("pill ", G.elixir_text("%s:3" % rid))
+		G.take_elixir("%s:3" % rid); G.take_elixir("%s:3" % rid)
+	print("after 2 of each Expert-grade stat pill: health ×%.3f, qi ×%.3f, strike ×%.3f" % [G.max_hp() / hp0, G.max_qi() / q0, G.power() / s0])
+	G.elixirs["swift:5"] = 1; print("elixir ", G.elixir_text("swift:5")); G.take_elixir("swift:5")
+	print("swift buff speed ×%.2f" % G.buff("speed"))
+	var yun: Node = null
+	for n in m.npcs: if n.id == "herbmaster": yun = n
+	if yun:
+		tp(p, yun.global_position.x + 2.0, yun.global_position.z, -PI * 0.5); await wait(0.5)
+		m.hud.open_npc(yun); await wait(0.3); await shot("herbmaster"); m.hud.close_dialog()
+	var herbs0 := 0
+	for k in G.herbs: herbs0 += int(G.herbs[k])
+	G.assistants = 3
+	print("3 assistants: %.1f s per herb" % (1.0 / G.assistant_rate()))
+	await wait(25.0)
+	var herbs1 := 0
+	for k in G.herbs: herbs1 += int(G.herbs[k])
+	print("assistants gathered %d herbs in 25 s" % (herbs1 - herbs0))
+	G.assistants = 0
 	# day and night, and every weather
 	var atm: Atmosphere = m.world.atmo
 	tp(p, 60, 30, 0.6); m.cam.pitch = -0.12
