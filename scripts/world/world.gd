@@ -663,13 +663,15 @@ func _pickups() -> void:
 	pickups.append(tp)
 	# herb patches: [centre, radius, herbs, count, age floor]
 	var patches := [
-		[Vector2(220, -40), 55.0, ["ginseng", "moonpetal", "starberry"], 7, 0],
-		[Vector2(70, 60), 40.0, ["ginseng", "stoneroot", "ghostgrass", "lingzhi"], 6, 0],
-		[Vector2(-120, 90), 40.0, ["stoneroot", "lingzhi", "ghostgrass"], 4, 0],
-		[Vector2(200, 140), 28.0, ["ghostgrass", "bloodlotus"], 5, 1],
-		[Vector2(94, 103), 14.0, ["lingzhi", "flameorchid"], 3, 1],
-		[Vector2(-223, 279), 24.0, ["flameorchid", "bloodlotus", "lingzhi"], 4, 2],
-		[Vector2(100, 268), 14.0, ["moonpetal", "starberry"], 4, 3],
+		[Vector2(220, -40), 55.0, ["ginseng", "moonpetal", "starberry", "jadeleaf", "skyreed"], 9, 0],
+		[Vector2(70, 60), 40.0, ["ginseng", "stoneroot", "ghostgrass", "lingzhi", "jadeleaf"], 7, 0],
+		[Vector2(-120, 90), 40.0, ["stoneroot", "lingzhi", "ghostgrass", "skyreed"], 5, 0],
+		[Vector2(-30, 120), 30.0, ["jadeleaf", "skyreed", "moonpetal"], 5, 0],
+		[Vector2(200, 140), 28.0, ["ghostgrass", "bloodlotus", "frostlily", "nightbloom"], 6, 1],
+		[Vector2(94, 103), 14.0, ["lingzhi", "flameorchid", "embercap"], 4, 1],
+		[Vector2(-223, 279), 24.0, ["flameorchid", "bloodlotus", "embercap", "sunpeach"], 5, 2],
+		[Vector2(100, 268), 14.0, ["moonpetal", "starberry", "cloudorchid", "frostlily"], 5, 3],
+		[Vector2(76, 296), 12.0, ["frostlily", "cloudorchid", "dragonmoss"], 4, 3],
 	] + Outlands.herbs()
 	var n := 0
 	for pt in patches:

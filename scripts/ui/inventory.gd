@@ -5,7 +5,7 @@ extends Control
 ## Keys / pad: arrows to move, Enter / A to use, Q / E to switch category, I or Esc to close.
 ## Opens with a short tutorial the first time.
 
-const CATS := [["all", "All"], ["pills", "Pills"], ["elixirs", "Elixirs"], ["herbs", "Herbs"], ["materials", "Materials"]]
+const CATS := [["all", "All"], ["pills", "Pills"], ["herbs", "Herbs"], ["materials", "Materials"]]
 const TILE := 84.0
 
 var hud
@@ -17,6 +17,8 @@ var detail: VBoxContainer
 var tabs: Array[Button] = []
 var tiles := {}          # key -> Button
 var tut: Control = null
+var sort_btn: Button
+static var sort_az := false   # the A–Z sort, kept while the game runs
 
 func _init(h) -> void:
 	hud = h
@@ -30,51 +32,61 @@ func _ready() -> void:
 # ───────────── items ─────────────
 func _collect() -> Dictionary:
 	var out := {}
-	for k in G.PILLS:
-		var n := int(G.pills.get(k, 0))
-		if n <= 0: continue
-		var p: Dictionary = G.PILLS[k]
-		var key: String = "pill:" + k
-		var use := Callable()
-		if k != "ward": use = func(): Main.I.player._pill(k); _after_use("%s taken." % p.n)
-		out[key] = {cat = "pills", g = p.g, n = p.n, count = n, col = Color("8ff0d2"), sub = "Pill  ·  hotkey %s" % _pill_key(k),
-			desc = p.desc + ("\nTaken by itself when tribulation lightning strikes." if k == "ward" else ""), use = use, use_n = "Take"}
-	for k in G.elixirs:
-		var rid: String = k.get_slice(":", 0); var gr := int(k.get_slice(":", 1))
+	for k: String in G.elixirs:
+		var rid: String = k.get_slice(":", 0); var gr := int(k.get_slice(":", 1)); var q := G.pill_q(k)
 		var r: Dictionary = G.RECIPES[rid]
 		var failed := rid == "failed"
-		var mult: String = "1.1" if failed else "%.2f" % G.elixir_mult(rid, gr)
-		var drink := func():
-			var msg: String = G.take_elixir(k)
+		var inst := r.has("inst")
+		var take := func():
+			var msg: String = Main.I.player.take_pill(k)
 			if msg != "":
 				hud.toast(msg, Color("ff9070")); Sfx.play("click", -8.0, 0.6)
 			else: _after_use("%s takes hold." % r.n)
-		out["elixir:" + k] = {cat = "elixirs", g = r.g, n = ("" if failed else G.GRADES[gr] + "-grade ") + r.n, count = int(G.elixirs[k]),
-			col = Color("c8a8ff") if not failed else Color(0.6, 0.6, 0.6), sub = "Elixir  ·  %d of %d meridian slots in use" % [G.buffs.size(), G.buff_limit()],
-			desc = ("%s.\nA permanent pill: no meridian slot needed. Each one of a kind already taken weakens the next a little." % G.elixir_text(k)) if r.get("perm", false) else ("%s.\nOnly one of each kind works at a time; a stronger body holds more elixirs at once." % G.elixir_text(k).capitalize()),
-			use = drink, use_n = "Take"}
+		var col: Color = r.get("col", Color("c8a8ff"))
+		var how := "Taken at once, as many as you like." if inst else "Only one of each kind works at a time (a stronger dose replaces a weaker); %d of %d meridian slots in use, and a stronger body holds more." % [G.buffs.size(), G.buff_limit()]
+		if rid == "ward": how = "Swallowed by itself when tribulation lightning strikes (your strongest one)."
+		out["pill:" + k] = {cat = "pills", icon = Icons.pill(col, gr, failed, G.RECIPES.keys().find(rid)), g = r.g, n = ("" if failed else G.GRADES[gr] + "-grade ") + r.n, count = int(G.elixirs[k]),
+			col = col if not failed else Color(0.6, 0.6, 0.6), sub = "Pill  ·  quality %d" % q if not failed else "Pill  ·  failed",
+			desc = "%s.\n%s\nBrewed at Alchemist Lu's cauldron: older and rarer herbs, and a more practised hand, make it stronger." % [_cap(G.elixir_text(k)) if not failed else "A little qi gathering ×1.10 for 5 min", how],
+			use = take if rid != "ward" else Callable(), use_n = "Take" if rid != "ward" else ""}
 	for k in G.herbs:
 		var id: String = k.get_slice(":", 0); var age := int(k.get_slice(":", 1))
 		var h: Dictionary = G.HERBS[id]; var aff: Dictionary = G.AFF[h.aff]
-		var it := {cat = "herbs", g = _herb_glyph(h.aff), n = "%s %s" % [G.AGES[age], h.n], count = int(G.herbs[k]), col = aff.col,
-			sub = "Herb  ·  %s affinity" % aff.n,
-			desc = "An ingredient for Alchemist Lu's cauldron. Older herbs make higher-grade pills; four herbs of the right affinities make one pill.",
+		var uses := G.RECIPES.keys().filter(func(rid): return G.RECIPES[rid].need.has(id)).map(func(rid): return G.RECIPES[rid].n)
+		var it := {cat = "herbs", icon = Icons.herb(id, age), g = _herb_glyph(h.aff), n = "%s %s" % [G.AGES[age], h.n], count = int(G.herbs[k]), col = aff.col,
+			sub = "Herb  ·  %s  ·  %s affinity" % [G.RAR_N[int(h.rar)], aff.n],
+			desc = "An ingredient for Alchemist Lu's cauldron. Older and rarer herbs make stronger pills.\nUsed in: %s." % (", ".join(uses) if uses.size() else "nothing yet"),
 			use = Callable(), use_n = ""}
 		if G.path == "beast":
 			it.use = func(): G.eat_herb(k); _after_use("You eat the %s raw. Qi ×%.2f for a minute." % [h.n, 1.1 + 0.05 * (age + 1)])
 			it.use_n = "Eat raw"
 		out["herb:" + k] = it
 	if G.stones > 0:
-		out["mat:stones"] = {cat = "materials", g = "石", n = "Spirit Stones", count = G.stones, col = Color("f0bf4c"), sub = "Currency",
+		out["mat:stones"] = {cat = "materials", icon = Icons.item("stones", Color.WHITE), g = "石", n = "Spirit Stones", count = G.stones, col = Color("f0bf4c"), sub = "Currency",
 			desc = "Buy pills from Alchemist Lu, forge weights with Forge-master Bo and study methods at the archive.", use = Callable(), use_n = ""}
 	if G.blood > 0:
-		out["mat:blood"] = {cat = "materials", g = "血", n = "Blood Stones", count = G.blood, col = Color("d8462c"), sub = "Demonic material",
+		out["mat:blood"] = {cat = "materials", icon = Icons.item("blood", Color.WHITE), g = "血", n = "Blood Stones", count = G.blood, col = Color("d8462c"), sub = "Demonic material",
 			desc = "Crystallised blood of the slain. Burn them from the Cultivation sheet (Tab) to surge your cultivation.", use = Callable(), use_n = ""}
+	if sort_az:   # alphabetical by name, strongest first within a name
+		var ks := out.keys()
+		ks.sort_custom(func(a, b):
+			var na: String = _base_name(out[a]); var nb: String = _base_name(out[b])
+			if na != nb: return na.naturalnocasecmp_to(nb) < 0
+			return str(out[a].n).naturalnocasecmp_to(str(out[b].n)) > 0)
+		var sorted := {}
+		for k in ks: sorted[k] = out[k]
+		return sorted
 	return out
 
-func _pill_key(k: String) -> String:
-	var i := G.PILL_KEYS.find(k)
-	return str(i + 1) if i >= 0 else "none"
+func _cap(t: String) -> String:
+	return t.substr(0, 1).to_upper() + t.substr(1)
+
+## The name without its grade or age, so a recipe's or herb's stacks sit together.
+func _base_name(it: Dictionary) -> String:
+	var n: String = it.n
+	for g in G.GRADES: n = n.trim_prefix(g + "-grade ")
+	for a in G.AGES: n = n.trim_prefix(a + " ")
+	return n
 
 func _herb_glyph(aff: String) -> String:
 	return {earth = "土", heaven = "天", yin = "阴", yang = "阳"}.get(aff, "草")
@@ -94,7 +106,7 @@ func _build() -> void:
 	var head := HBoxContainer.new(); root.add_child(head)
 	head.add_child(_one_line(hud._label("Inventory", hud.serif, 34, hud.GOLD)))
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(sp)
-	head.add_child(_one_line(hud._label("Spirit stones %s    Sect merit %d    Elixirs working %d / %d" % [G.fmt(G.stones), G.merit, G.buffs.size(), G.buff_limit()], hud.sans, 20, hud.DIM)))
+	head.add_child(_one_line(hud._label("Spirit stones %s    Sect merit %d    Timed pills working %d / %d" % [G.fmt(G.stones), G.merit, G.buffs.size(), G.buff_limit()], hud.sans, 20, hud.DIM)))
 
 	var body := HBoxContainer.new(); body.add_theme_constant_override("separation", 24); body.size_flags_vertical = Control.SIZE_EXPAND_FILL; root.add_child(body)
 
@@ -104,7 +116,7 @@ func _build() -> void:
 	for slot in G.GEAR:
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); eq.add_child(row)
 		var t := int(G.gear[slot])
-		var b := _tile("gear:" + slot, G.GEAR[slot].g, -1, G.GEAR_TIER_COL[t] if t >= 0 else Color(1, 1, 1, 0.2), t < 0, 64.0)
+		var b := _tile("gear:" + slot, G.GEAR[slot].g, -1, G.GEAR_TIER_COL[t] if t >= 0 else Color(1, 1, 1, 0.2), t < 0, 64.0, Icons.item(slot, G.GEAR_TIER_COL[t] if t >= 0 else Color(0.35, 0.35, 0.35)))
 		row.add_child(b)
 		var nm: String = G.gear_name(slot, t) if t >= 0 else "No %s" % G.GEAR[slot].n.to_lower()
 		var l: Label = hud._label(nm, hud.sans, 18, G.GEAR_TIER_COL[t] if t >= 0 else hud.DIM)
@@ -120,6 +132,10 @@ func _build() -> void:
 		b.focus_mode = Control.FOCUS_NONE   # Q / E or the mouse switch tabs; the arrows stay in the grid
 		b.pressed.connect(func(): _set_cat(c[0]))
 		tb.add_child(b); tabs.append(b)
+	sort_btn = Button.new(); sort_btn.focus_mode = Control.FOCUS_NONE; sort_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sort_btn.pressed.connect(func():
+		sort_az = not sort_az; Sfx.play("page", -16.0, 1.1); _refresh())
+	tb.add_child(sort_btn)
 	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	mid.add_child(sc)
 	grid = GridContainer.new(); grid.columns = 7; grid.add_theme_constant_override("h_separation", 6); grid.add_theme_constant_override("v_separation", 6)
@@ -132,9 +148,21 @@ func _build() -> void:
 	root.add_child(hud._label("Hover or arrow keys to inspect  ·  click, Enter or A to use  ·  Q / E change tab  ·  I or Esc to close", hud.sans, 16, hud.DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	_refresh()
 
-func _tile(key: String, glyph: String, count: int, col: Color, empty := false, size := TILE) -> Button:
-	var b := Button.new(); b.custom_minimum_size = Vector2(size, size); b.text = glyph
+func _tile(key: String, glyph: String, count: int, col: Color, empty := false, size := TILE, icon: Texture2D = null) -> Button:
+	var b := Button.new(); b.custom_minimum_size = Vector2(size, size); b.text = glyph if icon == null else ""
 	b.add_theme_font_override("font", hud.brush); b.add_theme_font_size_override("font_size", int(size * 0.5))
+	if icon:   # the sprite, pixel-crisp; pills also carry their glyph small in the corner to tell them apart
+		var tr := TextureRect.new(); tr.texture = icon; tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); tr.offset_left = 6; tr.offset_top = 6; tr.offset_right = -6; tr.offset_bottom = -6
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if empty: tr.modulate = Color(1, 1, 1, 0.3)
+		b.add_child(tr)
+		if key.begins_with("pill:"):
+			var gl: Label = hud._label(glyph, hud.brush, 22, col.lightened(0.2))
+			gl.position = Vector2(4, 0); gl.autowrap_mode = TextServer.AUTOWRAP_OFF
+			gl.add_theme_color_override("font_outline_color", Color.BLACK); gl.add_theme_constant_override("outline_size", 5)
+			gl.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(gl)
 	b.add_theme_color_override("font_color", col if not empty else Color(1, 1, 1, 0.25))
 	b.add_theme_color_override("font_focus_color", col.lightened(0.3)); b.add_theme_color_override("font_hover_color", col.lightened(0.3))
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -167,15 +195,16 @@ func _refresh() -> void:
 	items = _collect()
 	for i in tabs.size():
 		tabs[i].text = ("▸ " if CATS[i][0] == cat else "") + CATS[i][1]
+	sort_btn.text = "Sort: A–Z" if sort_az else "Sort: found"
 	for c in grid.get_children(): c.queue_free()
 	for k in tiles.keys(): if not k.begins_with("gear:"): tiles.erase(k)
 	var shown := 0
 	for k in items:
 		var it: Dictionary = items[k]
 		if cat != "all" and it.cat != cat: continue
-		grid.add_child(_tile(k, it.g, int(it.count), it.col)); shown += 1
+		grid.add_child(_tile(k, it.g, int(it.count), it.col, false, TILE, it.get("icon"))); shown += 1
 	if shown == 0:
-		var l: Label = hud._label({all = "You carry nothing yet.", pills = "No pills. Alchemist Lu sells them.", elixirs = "No elixirs. Brew them at Alchemist Lu's cauldron.",
+		var l: Label = hud._label({all = "You carry nothing yet.", pills = "No pills. Brew them at Alchemist Lu's cauldron, or buy the plain ones.",
 			herbs = "No herbs. Gather them (F) where they glow in the wild.", materials = "No materials."}[cat], hud.sans, 18, hud.DIM)
 		l.custom_minimum_size.x = 600; grid.add_child(l)
 	if sel != "" and not items.has(sel) and not sel.begins_with("gear:"): sel = ""
@@ -200,7 +229,7 @@ func _gear_item(slot: String) -> Dictionary:
 	var mult = G.WEIGHT_MULT[t] if slot == "weights" else G.GEAR_MULT[t]
 	var ok: bool = G.gear_req(slot, t)
 	var req_n: String = (G.body_data(G.GEAR_REQ[t]) if slot == "weights" else G.realm_data(G.GEAR_REQ[t])).n
-	return {g = gd.g, n = G.gear_name(slot, t), col = G.GEAR_TIER_COL[t], sub = "%s  ·  tier %d of 6" % [gd.n, t + 1],
+	return {icon = Icons.item(slot, G.GEAR_TIER_COL[t]), g = gd.g, n = G.gear_name(slot, t), col = G.GEAR_TIER_COL[t], sub = "%s  ·  tier %d of 6" % [gd.n, t + 1],
 		desc = "%s ×%s%s" % [gd.stat, str(mult), "" if ok else "\nDormant until you reach %s." % req_n], use_n = ""}
 
 func _show_detail() -> void:
@@ -211,7 +240,12 @@ func _show_detail() -> void:
 	if it.is_empty():
 		detail.add_child(hud._label("Select an item to see what it does.", hud.sans, 18, hud.DIM)); return
 	var top := HBoxContainer.new(); top.add_theme_constant_override("separation", 14); detail.add_child(top)
-	var g: Label = _one_line(hud._label(it.g, hud.brush, 56, it.col)); g.custom_minimum_size = Vector2(72, 72); top.add_child(g)
+	if it.get("icon") != null:
+		var tr := TextureRect.new(); tr.texture = it.icon; tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.custom_minimum_size = Vector2(96, 96); top.add_child(tr)
+	else:
+		var g: Label = _one_line(hud._label(it.g, hud.brush, 56, it.col)); g.custom_minimum_size = Vector2(72, 72); top.add_child(g)
 	var nv := VBoxContainer.new(); nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(nv)
 	nv.add_child(hud._label(it.n, hud.sans, 22, it.col))
 	nv.add_child(hud._label(it.sub, hud.sans, 16, hud.DIM))
@@ -253,9 +287,9 @@ func _tutorial() -> void:
 	v.add_child(hud._label("Your inventory", hud.serif, 32, hud.GOLD))
 	for line in [
 		"Left: your equipped gear. Better gear you find is equipped by itself.",
-		"Middle: everything you carry. Q and E (or the shoulder buttons) switch between Pills, Elixirs, Herbs and Materials.",
+		"Middle: everything you carry. Q and E (or the shoulder buttons) switch between Pills, Herbs and Materials. Sort them A–Z with the button beside the tabs.",
 		"Hover an item or move to it with the arrows to see what it does on the right.",
-		"Click it, or press Enter / A, to use it: take a pill, drink an elixir.",
+		"Click it, or press Enter / A, to use it: take a pill (as many as you like, one after another).",
 		"Open it any time with I. Tab still shows your cultivation and techniques."]:
 		v.add_child(hud._label("·  " + line, hud.sans, 19, hud.PAPER))
 	var b: Button = hud._btn(v, "Got it", func():

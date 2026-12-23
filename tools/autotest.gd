@@ -139,7 +139,7 @@ func _ready() -> void:
 	await shot("gather")
 	await wait(hb.gather_time() + 0.4)
 	print("gathered: state ", p.state, " harvest xp ", G.harvest_xp - hx, " herb kinds ", h0, " -> ", G.herbs.size())
-	for i in 4: G.add_herb("ginseng", 2); G.add_herb("moonpetal", 1); G.add_herb("lingzhi", 1); G.add_herb("bloodlotus", 1)
+	for i in 4: G.add_herb("ginseng", 2); G.add_herb("stoneroot", 2); G.add_herb("moonpetal", 1); G.add_herb("lingzhi", 1); G.add_herb("bloodlotus", 1)
 	var bt0 := G.btr()
 	var res := G.concoct("breach", true)
 	print("concoct: ", res, " elixirs ", G.elixirs)
@@ -182,13 +182,48 @@ func _ready() -> void:
 	m.hud.toggle_sheet(); m.hud._show_sheet("techs"); await wait(0.3); await shot("sheet_techs")
 	m.hud._show_sheet("status"); m.hud.close_dialog()
 	# inventory: first-time tutorial, then the grid; take a pill from it
-	G.seen.erase("inventory"); G.pills.heal = 3
+	G.seen.erase("inventory"); G.add_pill("heal", 0, G.SHOP_Q, 3)
 	m.hud.toggle_inv(); await wait(0.4); await shot("inv_tutorial")
 	var inv: Inventory = m.hud.ui.get_child(m.hud.ui.get_child_count() - 1)
 	for b in inv.tut.find_children("*", "Button", true, false): (b as Button).pressed.emit()
-	await wait(0.3); inv._select("pill:heal"); await wait(0.2); await shot("inv_all")
-	var before := int(G.pills.heal); inv._use("pill:heal"); await wait(0.2)
-	print("inventory: pill taken ", before, " -> ", int(G.pills.heal), "  tutorial seen ", G.seen.get("inventory", false))
+	var heal_key9 := "pill:" + G.pill_key("heal", 0, G.SHOP_Q)
+	await wait(0.3); inv._select(heal_key9); await wait(0.2); await shot("inv_all")
+	var before := G.pill_count("heal"); inv._use(heal_key9); await wait(0.2)
+	print("inventory: pill taken ", before, " -> ", G.pill_count("heal"), "  tutorial seen ", G.seen.get("inventory", false))
+	# eepy batch 9: every pill brewed, quality-scaled, sprites, A–Z sort
+	for hid in G.HERBS: G.add_herb(hid, 2, 2); G.add_herb(hid, 5, 1)
+	for rid in G.RECIPES: if rid != "failed" and not rid.begins_with("bless"): G.add_pill(rid, 1, 90)
+	Inventory.sort_az = true; inv._set_cat("all"); await wait(0.4); await shot("inv_sorted")
+	var inv_names := []
+	for gc9 in inv.grid.get_children(): for tk9 in inv.tiles: if inv.tiles[tk9] == gc9: inv_names.append(inv._base_name(inv.items[tk9]))
+	var in_order := true
+	for i in inv_names.size() - 1: if inv_names[i].naturalnocasecmp_to(inv_names[i + 1]) > 0: in_order = false
+	print("inventory A–Z: %d tiles, in order %s, first %s, last %s" % [inv_names.size(), in_order, inv_names[0] if inv_names.size() else "-", inv_names[-1] if inv_names.size() else "-"])
+	inv._set_cat("herbs"); await wait(0.3); await shot("inv_herbs_sprites")
+	inv._set_cat("pills"); await wait(0.3); inv._select("pill:" + G.pill_key("tiger", 1, 90)); await wait(0.2); await shot("inv_pills_sprites")
+	Inventory.sort_az = false
+	var unbrewable := G.RECIPES.keys().filter(func(rid): return rid != "failed" and not rid.begins_with("bless") and (G.RECIPES[rid].need.size() != 4 or G.RECIPES[rid].need.any(func(h): return not G.HERBS.has(h))))
+	print("recipes: %d brewable, shop pills all brewable %s, unbrewable %s (want [])" % [G.RECIPES.size() - 4, G.SHOP_PILLS.all(func(k): return G.RECIPES[k].need.size() == 4), unbrewable])
+	for ik in ["heal", "qi", "calm", "essence", "ward"]:
+		print("  %s: quality 40 %.0f%%, 160 %.0f%%, 640 %.0f%%" % [ik, G.inst_amount(ik, 40) * 100.0, G.inst_amount(ik, 160) * 100.0, G.inst_amount(ik, 640) * 100.0])
+	print("  breach pill: quality 40 '%s', 240 '%s'" % [G.pill_text("breach", 0, 40), G.pill_text("breach", 5, 240)])
+	var pots := []
+	for hid in ["ginseng", "starberry", "dragonmoss"]: pots.append(G.potency([hid + ":2", hid + ":2", hid + ":2", hid + ":2"]))
+	print("  potency of four 100-year herbs, common / uncommon / rare: %.0f / %.0f / %.0f" % pots)
+	p.hp = p.max_hp() * 0.2; var hp_a := p.hp
+	for i in 3: print("  rapid pill %d: '%s'" % [i, p.take_pill(G.best_pill("heal"))])
+	print("  three heal pills in a row: %.0f%% of health to come over %.1f s (from %.0f%%)" % [p.heal_rate * p.heal_t * 100.0, p.heal_t, hp_a / p.max_hp() * 100.0])
+	var rh := {}
+	for i in 2000: var hh := G.random_herb(); rh[G.HERBS[hh].rar] = int(rh.get(G.HERBS[hh].rar, 0)) + 1
+	print("  random herb drops by rarity (1/2/3): %s" % rh)
+	var ek := G.elixirs.duplicate(); var hb9 := G.herbs.duplicate()
+	G.save()
+	var sj = JSON.parse_string(FileAccess.get_file_as_string(G.PATH))
+	sj["pills"] = {heal = 2, qi = 1, ward = 1}; sj["elixirs"] = {"breach:2": 3}
+	var sf9 := FileAccess.open(G.PATH, FileAccess.WRITE); sf9.store_string(JSON.stringify(sj)); sf9.close()
+	G.load_game()
+	print("  old save: pills %s" % G.elixirs)
+	G.elixirs = ek; G.herbs = hb9; G.save()
 	inv._set_cat("herbs"); await wait(0.3); await shot("inv_herbs")
 	m.hud.toggle_inv(); await wait(0.2)
 	print("inventory closed: screen ", m.hud.screen, " mode ", m.mode)
@@ -299,10 +334,10 @@ func _ready() -> void:
 		if p.state == "dead": died = true; break
 	print("body breakthrough short of the requirement: died %s (want true), body level %d (want 10)" % [died, G.blvl])
 	await wait(0.5); p.respawn(); G.fatigue = 0.0
-	p.state = "sit"; G.pills["qi"] = 3
-	p._pill("qi"); await wait(0.05); var st_a: String = p.state
-	p._pill("qi"); await wait(0.05)
-	print("pill while meditating: state %s / %s (want sit), pills left %d (want 1)" % [st_a, p.state, int(G.pills.qi)])
+	p.state = "sit"; G.elixirs.clear(); G.add_pill("spirit", 0, G.SHOP_Q, 3)
+	p.take_pill(G.best_pill("spirit")); await wait(0.05); var st_a: String = p.state
+	p.take_pill(G.best_pill("spirit")); await wait(0.05)
+	print("pill while meditating: state %s / %s (want sit), pills left %d (want 1)" % [st_a, p.state, G.pill_count("spirit")])
 	p.state = "move"
 	var tz7: Dictionary = m.world.train_zones[0]
 	tp(p, tz7.pos.x, tz7.pos.z); await wait(0.3); G.fatigue = 0.0; p.press("t"); await wait(3.0)
@@ -634,7 +669,7 @@ func _ready() -> void:
 	# batch C: permanent stat pills, timed soft elixirs, harvesting assistants
 	var hp0: float = G.max_hp(); var q0: float = G.max_qi(); var s0: float = G.power()
 	G.buffs = []
-	for sk in ["vital:0:40", "qisea:5:1440", "tiger:5:3600"]:
+	for sk in ["vital:0:40", "qisea:5:1440", "tiger:5:3600", "focus:2:120", "fortune:3:200"]:
 		G.elixirs[sk] = 1; print("stat pill ", sk, ": ", G.elixir_text(sk)); G.take_elixir(sk)
 	print("timed stat pills: health ×%.2f, qi ×%.2f, strike ×%.2f" % [G.max_hp() / hp0, G.max_qi() / q0, G.power() / s0])
 	G.buffs = []
@@ -643,7 +678,7 @@ func _ready() -> void:
 	G.perm_n.hp = 11; p.dress(); await wait(0.5)
 	print("pink after 11 health pills: %s" % G.pink()); await shot("pink")
 	G.perm_n = pk_was; p.dress()
-	G.elixirs["swift:5"] = 1; print("elixir ", G.elixir_text("swift:5")); G.take_elixir("swift:5")
+	G.elixirs["swift:5:240"] = 1; print("elixir ", G.elixir_text("swift:5:240")); G.take_elixir("swift:5:240")
 	print("swift buff speed ×%.2f" % G.buff("speed"))
 	var yun: Node = null
 	for n in m.npcs: if n.id == "herbmaster": yun = n

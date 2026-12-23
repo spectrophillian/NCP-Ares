@@ -115,8 +115,7 @@ func open_chest() -> void:
 	var st := int(G.stone_scale() * {common = 15.0, rare = 50.0, treasure = 200.0}[rarity] * randf_range(0.7, 1.3))
 	G.stones += st; lines.append("%s spirit stones" % G.fmt(st))
 	for i in {common = 2, rare = 3, treasure = 4}[rarity]:
-		var ids := G.HERBS.keys()
-		var hid: String = ids[randi() % ids.size()]
+		var hid: String = G.random_herb()
 		var age := clampi(randi_range(lo - 1, hi - 1), 0, 5)
 		G.add_herb(hid, age); lines.append("%s %s" % [G.AGES[age], G.HERBS[hid].n])
 	if rarity != "common" and randf() < (0.12 if rarity == "rare" else 0.25):

@@ -376,22 +376,24 @@ static func zones() -> Array:
 ## Herb patches out there: [centre, radius, herbs, count, age floor].
 static func herbs() -> Array:
 	return [
-		[Terrain.SECT_HOMES.blood.pos + Vector2(60, 40), 30.0, ["bloodlotus", "ghostgrass", "flameorchid"], 5, 2],
-		[Terrain.SECT_HOMES.fang.pos + Vector2(-50, 50), 30.0, ["stoneroot", "lingzhi", "starberry"], 5, 2],
+		[Terrain.SECT_HOMES.blood.pos + Vector2(60, 40), 30.0, ["bloodlotus", "ghostgrass", "flameorchid", "nightbloom"], 6, 2],
+		[Terrain.SECT_HOMES.fang.pos + Vector2(-50, 50), 30.0, ["stoneroot", "lingzhi", "starberry", "dragonmoss"], 6, 2],
 		[Terrain.settlements()[4].pos + Vector2(-40, 0), 30.0, ["ginseng", "moonpetal", "lingzhi"], 5, 1],
 		[Terrain.settlements()[5].pos + Vector2(40, 10), 30.0, ["ginseng", "stoneroot", "moonpetal"], 5, 1],
 		# more in the valley
-		[Vector2(-60, -60), 30.0, ["ginseng", "moonpetal", "ghostgrass"], 5, 0],
-		[Vector2(140, 60), 30.0, ["stoneroot", "lingzhi", "starberry"], 5, 0],
+		[Vector2(-60, -60), 30.0, ["ginseng", "moonpetal", "ghostgrass", "jadeleaf"], 5, 0],
+		[Vector2(140, 60), 30.0, ["stoneroot", "lingzhi", "starberry", "skyreed"], 5, 0],
 		[Vector2(-150, 180), 30.0, ["ghostgrass", "bloodlotus", "ginseng"], 5, 1],
 		[Vector2(260, 100), 28.0, ["moonpetal", "starberry", "flameorchid"], 4, 1],
 		[Vector2(-250, -120), 30.0, ["stoneroot", "lingzhi", "moonpetal"], 5, 1],
-		[Vector2(150, 260), 26.0, ["flameorchid", "bloodlotus", "starberry"], 4, 2],
+		[Vector2(150, 260), 26.0, ["flameorchid", "bloodlotus", "starberry", "frostlily", "embercap"], 5, 2],
 		# and out beyond the passes, older the further you go
 		[Terrain.settlements()[0].pos + Vector2(40, 30), 30.0, ["ginseng", "ghostgrass", "lingzhi"], 5, 1],
 		[Terrain.settlements()[1].pos + Vector2(-40, -30), 30.0, ["moonpetal", "starberry", "stoneroot"], 5, 1],
 		[Terrain.settlements()[2].pos + Vector2(30, -40), 30.0, ["bloodlotus", "ghostgrass", "flameorchid"], 5, 2],
 		[Terrain.settlements()[3].pos + Vector2(-30, 40), 30.0, ["lingzhi", "flameorchid", "stoneroot"], 5, 2],
-		[Vector2.from_angle(1.0) * 740.0, 30.0, ["starberry", "moonpetal", "bloodlotus"], 5, 3],
-		[Vector2.from_angle(3.9) * 740.0, 30.0, ["flameorchid", "lingzhi", "ghostgrass"], 5, 3],
+		[Vector2.from_angle(1.0) * 740.0, 30.0, ["starberry", "cloudorchid", "nightbloom", "dragonmoss"], 6, 3],
+		[Vector2.from_angle(3.9) * 740.0, 30.0, ["flameorchid", "sunpeach", "embercap", "dragonmoss"], 6, 3],
+		[Vector2.from_angle(2.4) * 730.0, 30.0, ["sunpeach", "nightbloom", "cloudorchid", "jadeleaf"], 5, 3],
+		[Vector2.from_angle(5.5) * 730.0, 30.0, ["dragonmoss", "frostlily", "skyreed", "embercap"], 5, 3],
 	]

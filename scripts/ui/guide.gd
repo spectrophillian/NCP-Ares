@@ -8,7 +8,7 @@ const PAGES := [
 		"1.  Speak with Elder Wen in the main hall (F near people). He gives missions for spirit stones and sect merit.",
 		"2.  Meditate (C) in a spirit array to gather qi. When the qi bar is full, break through (B).",
 		"3.  Train your body (T) in the training yard by the gate. Fighting also trains it.",
-		"4.  Buy pills from Alchemist Lu, open chests (F) and gather glowing herbs (F) in the wild.",
+		"4.  Brew pills at Alchemist Lu's cauldron (or buy the plain ones), open chests (F) and gather glowing herbs (F) in the wild. Take pills from the inventory (I).",
 		"Press I for your inventory, Tab for your cultivation record, M for the map, H for this guide and F8 to report a bug."]],
 	["map", "The map", [
 		"Press M for the map of the valley. It marks the sect, landmarks and the people you can speak to.",
@@ -32,10 +32,10 @@ const PAGES := [
 		"Clear it at once with a Calm Spirit Pill (4) or tea from the tea house keeper by the bridge."]],
 	["break", "Breakthroughs and tribulation", [
 		"Meditating slowly raises your Max Qi; training slowly raises your Max Health. Each stage has a hard requirement (Max Qi 61 to leave Mortal I, about ×1.38 a stage and ×49 a realm; Max Health 50, about ×1.12 a stage and ×5.7 a realm). The bars under your health and qi show how far you are.",
-		"Once you meet the requirement, press B to break through (Shift+B for the body). It never fails. Better rings and some elixirs make the channelling quicker.",
+		"Once you meet the requirement, press B to break through (Shift+B for the body). It never fails. Better rings and some pills make the channelling quicker.",
 		"Pills that raise Max Qi (Qi Sea) or Max Health (Vitality) count towards the requirement, so a strong one can carry you over several stages at once.",
 		"The last stage of every realm calls a Heavenly Tribulation: lightning falls on glowing circles around you. Keep moving and survive every strike to enter the next realm.",
-		"A Thunder Ward pill, bought from Alchemist Lu, makes the next tribulation's lightning weaker.",
+		"A Thunder Ward pill, brewed or bought from Alchemist Lu, makes the next tribulation's lightning weaker. Your strongest one is swallowed by itself.",
 		"Breakthroughs cost you: qi for the qi ladder, health for the body. The cost grows with every stage and realm (shown when the bar is full).",
 		"After a breakthrough you go straight back to what you were doing: meditating or training.",
 		"Past the requirement you keep gathering at about a third of the speed: enough Max Qi or Max Health for the next stages too means a breakthrough leaps them all, but never a tribulation.",
@@ -80,9 +80,10 @@ const PAGES := [
 		"In the inventory, hover or arrow to an item to read it, and click or press Enter to use it."]],
 	["herbs", "Herbs and alchemy", [
 		"Herbs glow in patches in the wild. Stand by one and press F to gather it.",
-		"Each herb has a nature (Earth, Heaven, Yin, Yang) and an age. Older herbs are rarer and make better pills.",
-		"At Alchemist Lu's cauldron every pill has its own recipe of four named herbs (the cauldron lists them, green when you carry enough): faster breakthroughs, more qi, better training, more strike and health, or calm.",
-		"Only a few elixirs work at once; a stronger body holds more.",
+		"Each herb has a nature (Earth, Heaven, Yin, Yang), a rarity and an age. Older and rarer herbs make stronger pills. The rare ones (Dragon-Bone Moss, Cloud-Veil Orchid, Nightbloom Cereus, Sun Peach) grow only in harsh places: the Frost Pass, the Scorched Ridge and the far outer lands.",
+		"At Alchemist Lu's cauldron every pill has its own recipe of four named herbs (the cauldron lists them, green when you carry enough): healing, qi, calm, essence, thunder wards, faster breakthroughs, more qi, better training, strike, health, speed, mastery or stones. Every pill can be brewed, even the ones Alchemist Lu sells.",
+		"A pill's quality (herb age × rarity × your mastery) sets how strong it is, and how long a timed pill lasts. Take pills from the inventory (I), one after another as fast as you like; meditating or training goes on.",
+		"Instant pills (healing, qi, calm, essence) need no room. Only a few timed pills work at once; a stronger body holds more.",
 		"Your Alchemy mastery raises the potency of every pill, and so its grade. See Weapons and masteries."]],
 	["isles", "Floating Isles and waystones", [
 		"From Void Refinement on, every realm has its own pair of sky islands: a cultivation isle (qi array and proving ring for that realm, far richer than the valley) and a hunting isle of foes at that realm's levels.",

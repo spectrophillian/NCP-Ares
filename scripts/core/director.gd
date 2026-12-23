@@ -172,7 +172,7 @@ func on_foe_killed(e: Foe) -> void:
 	for i in 5: _orb(e.chest(), xp / 5.0, false)
 	G.add_body(minf(G.body_need(e.lv), G.bneed()) * G.kill_scale_body(e.lv) * 0.03 * e.stats.xp / 10.0)
 	var st: int = e.stats.stones + (randi() % 2)
-	var worth := maxf(1.0, roundf(G.foe_stone_worth(e.lv) * G.stone_mult()))
+	var worth := maxf(1.0, roundf(G.foe_stone_worth(e.lv) * G.stone_mult() * G.buff("stones")))
 	_drops(e)
 	for i in st: _orb(e.chest(), worth, true)
 	if G.path == "demonic":
@@ -231,8 +231,7 @@ func _drops(e: Foe) -> void:
 		var slots := ["sword", "robe", "pendant", "ring"]
 		Main.I.hud.toast("Found: " + G.give_gear(slots[randi() % slots.size()], tier), Color("f0bf4c"))
 	if randf() < 0.06:
-		var ids := G.HERBS.keys()
-		var hid: String = ids[randi() % ids.size()]
+		var hid: String = G.random_herb()
 		var age := clampi(e.lv / 20 + randi_range(-1, 0), 0, 5)
 		G.add_herb(hid, age); Main.I.hud.toast("Found: %s %s" % [G.AGES[age], G.HERBS[hid].n], G.AFF[G.HERBS[hid].aff].col)
 
@@ -413,15 +412,16 @@ func break_through() -> void:
 	if trib or G.lvl >= G.LAST: return
 	if not G.full(): return   # hard requirement: Max Qi must reach the stage's requirement
 	if not G.major_next(): level_up(); return
-	var ward := int(G.pills.ward) > 0
-	if ward: G.pills.ward -= 1
+	var wk := G.best_pill("ward")   # the strongest Thunder Ward is swallowed by itself
+	var ward := G.inst_amount("ward", G.pill_q(wk)) if wk != "" else 0.0
+	if wk != "": G.use_pill(wk)
 	trib = {t = 0.0, next = 2.6, left = mini(8 + G.realm() * 3 / 2, 20), n = 0, ward = ward, wrath = false, fly_t = 0.0}
 	for e in foes:
 		if is_instance_valid(e) and e.type != "boss": e.fade = true
 	for s in shots: s.life = 0.0
 	p.hp = p.max_hp()
 	if p.state == "sit": p.state = "move"
-	Main.I.hud.banner("Heavenly Tribulation", "Keep moving. Lightning falls on the marked circles. Do not flee into the sky." + (" Your Thunder Ward pill hums." if ward else ""), 3.6)
+	Main.I.hud.banner("Heavenly Tribulation", "Keep moving. Lightning falls on the marked circles. Do not flee into the sky." + (" Your Thunder Ward pill hums (lightning %d%% weaker)." % roundi(ward * 100.0) if ward > 0.0 else ""), 3.6)
 	Sfx.play("gong", 0.0, 0.9, 0.0)
 	world().atmo.storm_target = 1.0
 
@@ -514,7 +514,7 @@ func _step_trib(dt: float) -> void:
 			Sfx.play("thunder", 3.0 if s.get("big", false) else 0.0); Fx.kick(0.6 if s.get("big", false) else 0.45)
 			world().atmo.flash(1.0)
 			if Vector2(p.global_position.x - s.at.x, p.global_position.z - s.at.z).length() < s.r:
-				p.hurt(p.max_hp() * (0.24 if s.get("big", false) else 0.19) * (0.6 if trib and trib.ward else 1.0), s.at, true)
+				p.hurt(p.max_hp() * (0.24 if s.get("big", false) else 0.19) * (1.0 - float(trib.ward) if trib else 1.0), s.at, true)
 			strikes.remove_at(i); continue
 		i += 1
 	if trib == null: return

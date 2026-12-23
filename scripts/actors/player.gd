@@ -53,6 +53,7 @@ var sprint := false
 var dash_dir := Vector3.FORWARD
 var draw_t := 0.0
 var heal_t := 0.0
+var heal_rate := 0.25   # share of max health per second while heal_t runs
 var wish := Vector3.ZERO
 var lotus: LotusPose
 var board: Node3D
@@ -202,7 +203,6 @@ func _act() -> void:
 		"b": _breach()
 		"q", "e", "r": _art(a)
 		"heavy", "burst", "refine", "pressure": _tech(a)
-		"pill1", "pill2", "pill3", "pill4": _pill(G.PILL_KEYS[int(a.substr(4)) - 1])
 
 ## Space: jump, double jump (Qi Condensation), then a third press mounts the flying sword (Foundation).
 ## On the sword: hold Space to climb, hold Ctrl to sink, let go to hold that altitude; sink to the ground to step off.
@@ -448,20 +448,33 @@ func _art(k: String) -> void:
 			rig.play("OverhandThrow", 0.08, 1.5, true); Sfx.play("swords", -2.0)
 			d.flying_swords(self, 7 + 2 * G.manuals.swords)
 
-func _pill(id: String) -> void:
-	if int(G.pills.get(id, 0)) <= 0:
-		Fx.say(chest(2.2), "No %s left" % G.PILLS[id].n, Color("f6eddb"), 18); return
-	G.pills[id] -= 1
-	if not state in ["sit", "train", "breach"]:   # meditating or training goes on while you swallow it
+## Swallow a pill from the inventory (key recipe:grade:quality). Returns "" or why it could not be taken.
+## Any number may be taken one after another; meditating or training goes on while you swallow it.
+func take_pill(key: String) -> String:
+	if int(G.elixirs.get(key, 0)) <= 0: return "None left."
+	var rid := key.get_slice(":", 0); var q := G.pill_q(key)
+	var r: Dictionary = G.RECIPES[rid]
+	if r.has("inst"):
+		if r.inst == "ward": return "A Thunder Ward is swallowed by itself when tribulation lightning strikes."
+		G.use_pill(key)
+		var a := G.inst_amount(r.inst, q)
+		match r.inst:
+			"heal":   # pills taken one after another add up: what is still to come plus this one, over two seconds
+				var left := heal_rate * maxf(heal_t, 0.0) + a
+				heal_t = 2.0; heal_rate = left / 2.0
+			"qi": qi = minf(max_qi(), qi + max_qi() * a)
+			"essence": G.add_essence(G.need() * a)
+			"calm": G.fatigue = maxf(0.0, G.fatigue * (1.0 - a) - 0.01)
+	else:
+		var msg: String = G.take_elixir(key)
+		if msg != "": return msg
+	if not state in ["sit", "train", "breach"]:
 		state = "pill"; t = 0.0
 		rig.play("Consume", 0.1, 1.6, true)
-	match id:
-		"heal": heal_t = 2.0; Fx.burst(chest(), Color("8ff0a0"), 20, 2.0, 0.15, 1.0, -1.0)
-		"qi": qi = max_qi(); Fx.burst(chest(), Color("7fe0ff"), 20, 2.0, 0.15, 1.0, -1.0)
-		"essence": G.add_essence(G.need() * 0.25); Fx.burst(chest(), Color("ffd35a"), 24, 2.0, 0.15, 1.0, -1.0)
-		"calm": G.fatigue = 0.0; Fx.burst(chest(), Color("c8b8ff"), 20, 2.0, 0.15, 1.0, -1.0)
+	Fx.burst(chest(), r.get("col", Color("8ff0d2")), 20, 2.0, 0.15, 1.0, -1.0)
 	Sfx.play("orb0", -6.0, 0.8)
 	G.changed.emit()
+	return ""
 
 func strike() -> void:
 	var d := Main.I.director
@@ -616,7 +629,7 @@ func _physics_process(dt: float) -> void:
 		_fwd_tap = now
 	if not ride or not Input.is_action_pressed("move_f"): ride_fast = false
 	if ride and (qi <= 0.5 or not state in ["move", "dash"] or G.realm() < 2): ride = false; jumps = 2
-	if heal_t > 0.0: heal_t -= dt; hp = minf(H, hp + H * 0.25 * dt)
+	if heal_t > 0.0: heal_t -= dt; hp = minf(H, hp + H * heal_rate * dt)
 	lotus.influence = move_toward(lotus.influence, 1.0 if state in ["sit", "breach"] else 0.0, dt * 3.0)
 	_step_cultivation(dt)
 	match state:

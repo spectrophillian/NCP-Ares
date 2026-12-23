@@ -114,14 +114,9 @@ const ARTS := [
 	{k = "b", n = "Break Through", g = "破"},
 ]
 
-const PILLS := {
-	heal = {n = "Jade Marrow Pill", g = "愈", price = 6, desc = "Restores half your health over two seconds."},
-	qi = {n = "Spirit Gathering Pill", g = "气", price = 5, desc = "Refills your qi at once."},
-	essence = {n = "Essence Condensing Pill", g = "精", price = 14, desc = "Adds a quarter of a stage as essence. Meditate to refine it."},
-	calm = {n = "Calm Spirit Pill", g = "宁", price = 8, desc = "Clears all fatigue at once."},
-	ward = {n = "Thunder Ward Pill", g = "雷", price = 20, desc = "Lightning of your next tribulation deals 40% less."},
-}
-const PILL_KEYS := ["heal", "qi", "essence", "calm"]  # hotkeys 1-4; the ward is used automatically
+# Every pill is brewed (RECIPES). These five are also sold, at a plain low grade (quality SHOP_Q).
+const SHOP_PILLS := ["heal", "spirit", "calm", "essence", "ward"]
+const SHOP_Q := 50
 
 const MANUALS := {
 	palm = {n = "Azure Palm Scripture", g = "掌", cost = [3, 6, 10], desc = "Qi Palm deals 25% more and grows larger per level."},
@@ -169,7 +164,6 @@ var won := false
 var sat := false
 var stones := 0
 var merit := 0
-var pills := {heal = 1, qi = 1, essence = 0, calm = 1, ward = 0}
 var manuals := {palm = 0, mountain = 0, swords = 0, body = 0, step = 0}
 var mission := ""        # active mission id
 var mission_n := 0
@@ -396,7 +390,7 @@ static func fmt(x: float) -> String:
 	return ("-" if x < 0 else "") + ("%.1f" % a if a < 100.0 else "%d" % int(a)) + u[i]
 
 func pill_price(k: String) -> int:
-	return int(roundf(PILLS[k].price * stone_scale()))
+	return int(roundf(RECIPES[k].price * stone_scale()))
 
 func add_body(x: float) -> void:
 	if blvl >= BLAST or x <= 0.0: return
@@ -495,34 +489,55 @@ const GEAR_TIER_COL := [Color("b08050"), Color("c8ccd4"), Color("f0c050"), Color
 const WEIGHT_COST := [40, 400, 4000, 25000, 120000, 600000]
 const SMITH_COST := {sword = [30, 300], robe = [30, 300]}   # the smith only forges the first two tiers
 
+# rar: 1 common, 2 uncommon, 3 rare. Rarer herbs brew stronger pills (RAR_MULT) and grow in harsher places.
+# look: the shape of the herb's inventory sprite (see Icons).
 const HERBS := {
-	ginseng = {n = "Mountain Ginseng", aff = "earth", time = 3.0},
-	stoneroot = {n = "Stoneroot Tuber", aff = "earth", time = 4.5},
-	moonpetal = {n = "Moonpetal", aff = "heaven", time = 5.0},
-	starberry = {n = "Starberry Vine", aff = "heaven", time = 6.0},
-	ghostgrass = {n = "Ghost-Whisper Grass", aff = "yin", time = 4.0},
-	bloodlotus = {n = "Blood Lotus", aff = "yin", time = 6.0},
-	lingzhi = {n = "Sun Lingzhi", aff = "yang", time = 4.0},
-	flameorchid = {n = "Flame Orchid", aff = "yang", time = 7.0},
+	ginseng = {n = "Mountain Ginseng", aff = "earth", time = 3.0, rar = 1, look = "root"},
+	stoneroot = {n = "Stoneroot Tuber", aff = "earth", time = 4.5, rar = 1, look = "tuber"},
+	jadeleaf = {n = "Jade Dew Leaf", aff = "earth", time = 3.5, rar = 1, look = "leaf"},
+	dragonmoss = {n = "Dragon-Bone Moss", aff = "earth", time = 8.0, rar = 3, look = "moss"},
+	moonpetal = {n = "Moonpetal", aff = "heaven", time = 5.0, rar = 1, look = "flower"},
+	skyreed = {n = "Sky Reed", aff = "heaven", time = 3.5, rar = 1, look = "reed"},
+	starberry = {n = "Starberry Vine", aff = "heaven", time = 6.0, rar = 2, look = "berries"},
+	cloudorchid = {n = "Cloud-Veil Orchid", aff = "heaven", time = 8.0, rar = 3, look = "orchid"},
+	ghostgrass = {n = "Ghost-Whisper Grass", aff = "yin", time = 4.0, rar = 1, look = "grass"},
+	frostlily = {n = "Frost Lily", aff = "yin", time = 5.5, rar = 2, look = "lily"},
+	bloodlotus = {n = "Blood Lotus", aff = "yin", time = 6.0, rar = 2, look = "lotus"},
+	nightbloom = {n = "Nightbloom Cereus", aff = "yin", time = 8.0, rar = 3, look = "bloom"},
+	lingzhi = {n = "Sun Lingzhi", aff = "yang", time = 4.0, rar = 1, look = "mushroom"},
+	embercap = {n = "Embercap", aff = "yang", time = 5.5, rar = 2, look = "cap"},
+	flameorchid = {n = "Flame Orchid", aff = "yang", time = 7.0, rar = 2, look = "orchid"},
+	sunpeach = {n = "Sun Peach", aff = "yang", time = 8.0, rar = 3, look = "peach"},
 }
+const RAR_MULT := [1.0, 1.0, 1.3, 1.7]
+const RAR_N := ["", "common", "uncommon", "rare"]
 const AFF := {earth = {n = "Earth", col = Color("c8a060")}, heaven = {n = "Heaven", col = Color("cfe6ff")}, yin = {n = "Yin", col = Color("b070e0")}, yang = {n = "Yang", col = Color("ff7a3a")}}
 const AGES := ["1-year", "10-year", "100-year", "1,000-year", "10,000-year", "100,000-year", "1,000,000-year", "10,000,000-year", "100,000,000-year"]
 
-# Alchemy: four named herbs in, one elixir out (each pill has its own recipe). Grade from the herbs' total potency
-# (10 per age step) and mastery.
+# Alchemy: four named herbs in, one pill out (each pill has its own recipe). Its quality is the herbs' total potency
+# (10 per age step, times the herb's rarity) times alchemy mastery; the grade follows from the quality. Every pill's
+# strength (and a timed pill's duration) grows with its quality.
+# inst: taken at once (no meridian slot); price: also sold by Alchemist Lu and Peddler Gao.
 const RECIPES := {
-	breach = {n = "Barrier-Breaking Pill", g = "破", need = ["ginseng", "ginseng", "stoneroot", "stoneroot"], stat = "bt", dur = 600.0, d = "breakthrough speed"},
-	breath = {n = "Heaven's Breath Pill", g = "天", need = ["moonpetal", "moonpetal", "ginseng", "ginseng"], stat = "qi", dur = 600.0, d = "qi gathering"},
-	marrow = {n = "Iron Marrow Pill", g = "髓", need = ["lingzhi", "lingzhi", "flameorchid", "flameorchid"], stat = "body", dur = 600.0, d = "body training"},
-	tide = {n = "Blood Tide Pill", g = "血", need = ["bloodlotus", "bloodlotus", "lingzhi", "lingzhi"], stat = "war", dur = 300.0, d = "strike and health"},
-	serene = {n = "Serene Heart Pill", g = "宁", need = ["ghostgrass", "ghostgrass", "ghostgrass", "moonpetal"], stat = "calm", dur = 600.0, d = "clears fatigue and halves new fatigue"},
-	swift = {n = "Swift Wind Pill", g = "风", need = ["starberry", "starberry", "lingzhi", "moonpetal"], stat = "speed", dur = 300.0, d = "movement speed", soft = 0.2},
-	stone = {n = "Stone Skin Pill", g = "石", need = ["stoneroot", "stoneroot", "stoneroot", "ghostgrass"], stat = "def", dur = 300.0, d = "toughness (damage taken divided)", soft = 0.4},
+	heal = {n = "Jade Marrow Pill", g = "愈", need = ["jadeleaf", "jadeleaf", "ginseng", "ginseng"], inst = "heal", price = 6, d = "restores health over two seconds", col = Color("6fd88a")},
+	spirit = {n = "Spirit Gathering Pill", g = "气", need = ["skyreed", "skyreed", "moonpetal", "ginseng"], inst = "qi", price = 5, d = "refills qi", col = Color("6fd0f0")},
+	calm = {n = "Calm Spirit Pill", g = "静", need = ["frostlily", "ghostgrass", "ghostgrass", "moonpetal"], inst = "calm", price = 8, d = "clears fatigue", col = Color("a898f0")},
+	essence = {n = "Essence Condensing Pill", g = "精", need = ["cloudorchid", "starberry", "skyreed", "jadeleaf"], inst = "essence", price = 14, d = "adds essence (meditate to refine it)", col = Color("f0c850")},
+	ward = {n = "Thunder Ward Pill", g = "雷", need = ["embercap", "embercap", "dragonmoss", "stoneroot"], inst = "ward", price = 20, d = "weakens the next tribulation's lightning", col = Color("9fb8ff")},
+	focus = {n = "Clear Mind Pill", g = "明", need = ["nightbloom", "cloudorchid", "frostlily", "moonpetal"], stat = "mast", dur = 600.0, d = "mastery gained", col = Color("e8f0ff")},
+	fortune = {n = "Golden Fortune Pill", g = "福", need = ["sunpeach", "nightbloom", "starberry", "jadeleaf"], stat = "stones", dur = 600.0, d = "spirit stones from foes", col = Color("ffd84a")},
+	breach = {n = "Barrier-Breaking Pill", g = "破", need = ["ginseng", "ginseng", "stoneroot", "stoneroot"], stat = "bt", dur = 600.0, d = "breakthrough speed", col = Color("e8a050")},
+	breath = {n = "Heaven's Breath Pill", g = "天", need = ["moonpetal", "moonpetal", "ginseng", "ginseng"], stat = "qi", dur = 600.0, d = "qi gathering", col = Color("cfe6ff")},
+	marrow = {n = "Iron Marrow Pill", g = "髓", need = ["lingzhi", "lingzhi", "flameorchid", "flameorchid"], stat = "body", dur = 600.0, d = "body training", col = Color("d87a4a")},
+	tide = {n = "Blood Tide Pill", g = "血", need = ["bloodlotus", "bloodlotus", "lingzhi", "lingzhi"], stat = "war", dur = 300.0, d = "strike and health", col = Color("d83a3a")},
+	serene = {n = "Serene Heart Pill", g = "宁", need = ["ghostgrass", "ghostgrass", "ghostgrass", "moonpetal"], stat = "calm", dur = 600.0, d = "clears fatigue and halves new fatigue", col = Color("b8a0e0")},
+	swift = {n = "Swift Wind Pill", g = "风", need = ["starberry", "starberry", "lingzhi", "moonpetal"], stat = "speed", dur = 300.0, d = "movement speed", soft = 0.2, col = Color("9ff0d0")},
+	stone = {n = "Stone Skin Pill", g = "石", need = ["stoneroot", "stoneroot", "stoneroot", "ghostgrass"], stat = "def", dur = 300.0, d = "toughness (damage taken divided)", soft = 0.4, col = Color("a8a090")},
 	# stat pills: timed, and their strength and duration grow with herb age and alchemy mastery (the pill's quality)
-	vital = {n = "Ox-Blood Vitality Pill", g = "元", need = ["flameorchid", "ginseng", "ginseng", "bloodlotus"], stat = "hp", scaled = true, dur = 120.0, d = "max health"},
-	qisea = {n = "Qi Sea Pill", g = "海", need = ["starberry", "starberry", "moonpetal", "ghostgrass"], stat = "maxqi", scaled = true, dur = 120.0, d = "max qi"},
-	tiger = {n = "Tiger Fang Pill", g = "虎", need = ["flameorchid", "flameorchid", "bloodlotus", "stoneroot"], stat = "str", scaled = true, dur = 120.0, d = "strike damage"},
-	failed = {n = "Failed Pill", g = "渣", need = [], stat = "qi", dur = 300.0, d = "a little qi gathering"},
+	vital = {n = "Ox-Blood Vitality Pill", g = "元", need = ["flameorchid", "ginseng", "dragonmoss", "bloodlotus"], stat = "hp", scaled = true, dur = 120.0, d = "max health", col = Color("e05a6a")},
+	qisea = {n = "Qi Sea Pill", g = "海", need = ["starberry", "cloudorchid", "moonpetal", "ghostgrass"], stat = "maxqi", scaled = true, dur = 120.0, d = "max qi", col = Color("4a8ae8")},
+	tiger = {n = "Tiger Fang Pill", g = "虎", need = ["flameorchid", "sunpeach", "embercap", "stoneroot"], stat = "str", scaled = true, dur = 120.0, d = "strike damage", col = Color("f08a30")},
+	failed = {n = "Failed Pill", g = "渣", need = [], stat = "qi", dur = 300.0, d = "a little qi gathering", col = Color("707070")},
 	# blessings of the path halls (not brewed: bought with merit from the hall masters)
 	bless_righteous = {n = "Radiant Virtue Blessing", g = "正", need = [], stat = "bt", dur = 900.0, d = "breakthrough speed"},
 	bless_demonic = {n = "Abyssal Lotus Blessing", g = "魔", need = [], stat = "str", dur = 900.0, d = "strike damage"},
@@ -553,6 +568,46 @@ static func stat_mult(q: int) -> float:
 static func stat_dur(q: int) -> float:
 	return minf(3600.0, 120.0 * sqrt(maxf(q, 1) / 40.0))
 
+## A pill's inventory key: recipe, grade and quality.
+static func pill_key(rid: String, gr: int, q: int) -> String:
+	return "%s:%d:%d" % [rid, gr, q]
+static func pill_q(key: String) -> int:
+	return int(key.get_slice(":", 2))
+## How hard an instant pill works for its quality: 1 at quality 40 (four one-year herbs by a novice), ×2 at 160.
+static func inst_power(q: int) -> float:
+	return sqrt(maxf(q, 1) / 40.0)
+## What an instant pill does at quality q: the fraction (heal, qi, calm: of health / qi / fatigue; essence: of a
+## stage; ward: lightning damage taken away).
+static func inst_amount(kind: String, q: int) -> float:
+	var s := inst_power(q)
+	match kind:
+		"heal": return minf(1.0, 0.5 * s)
+		"qi": return minf(1.0, 0.6 * s)
+		"calm": return minf(1.0, 0.7 * s)
+		"essence": return minf(0.6, 0.2 * s)
+		"ward": return minf(0.75, 0.3 * s)
+	return 0.0
+## A timed pill's duration grows with quality, up to six times the base.
+static func timed_dur(rid: String, q: int) -> float:
+	var r: Dictionary = RECIPES[rid]
+	if r.get("scaled", false): return stat_dur(q)
+	return float(r.dur) * clampf(sqrt(maxf(q, 1) / 40.0), 1.0, 6.0)
+## Your best pill of a recipe (highest quality), or "" if you have none.
+func best_pill(rid: String) -> String:
+	var best := ""
+	for k: String in elixirs:
+		if k.get_slice(":", 0) == rid and (best == "" or pill_q(k) > pill_q(best)): best = k
+	return best
+func pill_count(rid: String) -> int:
+	var n := 0
+	for k: String in elixirs: if k.get_slice(":", 0) == rid: n += int(elixirs[k])
+	return n
+func add_pill(rid: String, gr: int, q: int, n := 1) -> void:
+	var k := pill_key(rid, gr, q); elixirs[k] = int(elixirs.get(k, 0)) + n; changed.emit()
+func use_pill(key: String) -> void:
+	elixirs[key] = int(elixirs[key]) - 1
+	if elixirs[key] <= 0: elixirs.erase(key)
+
 ## The strength of a timed elixir: soft stats (speed, toughness) take only part of the grade's multiplier.
 func elixir_mult(rid: String, gr: int) -> float:
 	if rid == "failed": return 1.1
@@ -560,14 +615,22 @@ func elixir_mult(rid: String, gr: int) -> float:
 	var r: Dictionary = RECIPES[rid]
 	return 1.0 + (gm - 1.0) * float(r.get("soft", 1.0))
 
-## One line saying what an elixir in the inventory does.
+## One line saying what a pill in the inventory does.
 func elixir_text(key: String) -> String:
-	var rid := key.get_slice(":", 0); var gr := int(key.get_slice(":", 1))
+	return pill_text(key.get_slice(":", 0), int(key.get_slice(":", 1)), pill_q(key))
+func pill_text(rid: String, gr: int, q: int) -> String:
 	var r: Dictionary = RECIPES[rid]
-	if r.get("scaled", false):
-		var q := int(key.get_slice(":", 2))
-		return "%s ×%.2f for %d min (quality %d)" % [r.d, stat_mult(q), roundi(stat_dur(q) / 60.0), q]
-	return "%s ×%.2f for %d min" % [r.d, elixir_mult(rid, gr), int(r.dur / 60.0)]
+	if r.has("inst"):
+		var a := inst_amount(r.inst, q)
+		match r.inst:
+			"heal": return "restores %d%% of your health over two seconds" % roundi(a * 100.0)
+			"qi": return "refills %d%% of your qi at once" % roundi(a * 100.0)
+			"calm": return "clears %d%% of your fatigue" % roundi(a * 100.0)
+			"essence": return "adds %d%% of a stage as essence (meditate to refine it)" % roundi(a * 100.0)
+			"ward": return "your next tribulation's lightning deals %d%% less (taken by itself when it strikes)" % roundi(a * 100.0)
+	var mult := stat_mult(q) if r.get("scaled", false) else elixir_mult(rid, gr)
+	var dur := timed_dur(rid, q)
+	return "%s ×%.2f for %s" % [r.d, mult, ("%d min" % roundi(dur / 60.0)) if dur >= 90.0 else "%d s" % roundi(dur)]
 const GRADES := ["Low", "Middle", "High", "Expert", "Master", "Peak"]
 const GRADE_MIN := [40, 80, 120, 160, 200, 240]
 const GRADE_MULT := [1.3, 1.6, 2.0, 2.6, 3.4, 4.5]
@@ -652,7 +715,7 @@ func mast_mult(k: String) -> float:
 	return 1.0 + MASTERIES[k].per * mast_lvl(k)
 func add_mast(k: String, x: float) -> void:
 	var was := mast_lvl(k)
-	mast[k] = float(mast.get(k, 0.0)) + x
+	mast[k] = float(mast.get(k, 0.0)) + x * buff("mast")
 	var now := mast_lvl(k)
 	if now > was:
 		var rk := mast_rank(k)
@@ -719,6 +782,15 @@ func harvest_lvl() -> int:
 	return 1 + mast_lvl("gather")
 func alch_lvl() -> int:
 	return 1 + mast_lvl("alchemy")
+## A random herb for drops and chests: rare ones turn up a fifth as often as common ones.
+static func random_herb() -> String:
+	var tot := 0.0
+	for k in HERBS: tot += [0.0, 1.0, 0.5, 0.2][int(HERBS[k].rar)]
+	var r := randf() * tot
+	for k in HERBS:
+		r -= [0.0, 1.0, 0.5, 0.2][int(HERBS[k].rar)]
+		if r <= 0.0: return k
+	return "ginseng"
 func herb_key(id: String, age: int) -> String:
 	return "%s:%d" % [id, age]
 func add_herb(id: String, age: int, n := 1) -> void:
@@ -770,7 +842,7 @@ func cut_stone(price: int) -> Dictionary:
 	elif r < 0.92: got = price * 2; what = "vein"
 	elif r < 0.97: got = price * 5; what = "core"
 	elif r < 0.99:
-		var hid: String = HERBS.keys()[randi() % HERBS.size()]
+		var hid: String = random_herb()
 		var age := mini(AGES.size() - 1, 3 + randi() % 4 + (1 if price >= gamble_stakes()[2] else 0))
 		add_herb(hid, age); herb = "%s %s" % [AGES[age], HERBS[hid].n]; what = "herb"
 	elif r < 0.998: got = price * 20; what = "heart"
@@ -793,7 +865,7 @@ func herb_count(hid: String) -> int:
 	return n
 func potency(picked: Array) -> float:
 	var p := 0.0
-	for k: String in picked: p += 10.0 * (int(k.get_slice(":", 1)) + 1)
+	for k: String in picked: p += 10.0 * (int(k.get_slice(":", 1)) + 1) * float(RAR_MULT[int(HERBS[k.get_slice(":", 0)].rar)])
 	return p * mast_mult("alchemy")
 func grade_of(p: float) -> int:
 	var g := -1
@@ -812,7 +884,7 @@ func concoct(rid: String, best: bool) -> Dictionary:
 	if lucky: gr += 1
 	alch_xp += maxi(1, gr + 1)
 	add_mast("alchemy", 4.0 * (maxi(gr, 0) + 2))
-	var key := ("%s:%d:%d" % [rid, gr, roundi(potency(picked))] if RECIPES[rid].get("scaled", false) else "%s:%d" % [rid, gr]) if ok else "failed:0"
+	var key := pill_key(rid, gr, roundi(potency(picked))) if ok else "failed:0:0"
 	elixirs[key] = int(elixirs.get(key, 0)) + 1
 	changed.emit(); save()
 	return {ok = ok, rid = rid if ok else "failed", grade = maxi(gr, 0), lucky = lucky}
@@ -824,14 +896,15 @@ func hq_progress() -> void:
 
 func buff_limit() -> int:
 	return mini(5, 1 + brealm() / 3)
-## Take an elixir. Fails when every active slot is full (a stronger dose of the same pill replaces the old).
+## Take a timed pill. Fails when every active slot is full (a stronger dose of the same pill replaces the old).
+## Instant pills go through Player.take_pill.
 func take_elixir(key: String) -> String:
 	var rid := key.get_slice(":", 0); var gr := int(key.get_slice(":", 1))
 	var r: Dictionary = RECIPES[rid]
+	if r.has("inst"): return "%s works at once: take it from the inventory." % r.n
 	var mult: float = elixir_mult(rid, gr)
-	var dur: float = r.dur
-	if r.get("scaled", false):
-		var q := int(key.get_slice(":", 2)); mult = stat_mult(q); dur = stat_dur(q)
+	var dur: float = timed_dur(rid, pill_q(key)) if rid != "failed" else float(r.dur)
+	if r.get("scaled", false): mult = stat_mult(pill_q(key))
 	for b in buffs:
 		if b.k == rid:
 			if b.mult > mult: return "A stronger %s is already working." % r.n
@@ -953,7 +1026,7 @@ func to_dict() -> Dictionary:
 	return {ver = 3, char_name = char_name, lvl = lvl, cult = cult, ess = ess, blvl = blvl, bpts = bpts, fatigue = fatigue, path = path, sub = sub, rep = rep, core = core,
 		blood = blood, blood_boost = blood_boost, blood_t = blood_t, method = method, methods = methods, dark = dark, dark_n = dark_n,
 		kills = kills, time = time, won = won, sat = sat, stones = stones, merit = merit,
-		pills = pills, manuals = manuals, mission = mission, mission_n = mission_n, missions_done = missions_done, female = female, met_elder = met_elder,
+		manuals = manuals, mission = mission, mission_n = mission_n, missions_done = missions_done, female = female, met_elder = met_elder,
 		gear = gear, herbs = herbs, elixirs = elixirs, buffs = buffs, techs = techs, harvest_xp = harvest_xp, alch_xp = alch_xp, chest_t = chest_t, seen = seen,
 		weapon = weapon, weapons = weapons, sheathed = sheathed, mast = mast, perm = perm, perm_n = perm_n, pace = pace, sense_on = sense_on, ways = ways, assistants = assistants, hq_on = hq_on, hq_n = hq_n}
 
@@ -971,8 +1044,13 @@ func load_game() -> bool:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	if typeof(d) != TYPE_DICTIONARY: return false
 	reset()
+	elixirs = {}
 	for k in d:
-		if k in ["pills", "manuals", "methods", "gear", "herbs", "elixirs"]:
+		if k == "pills":   # before every pill was brewed: shop pills by name
+			for kk in d[k]:
+				var nr: String = {qi = "spirit"}.get(kk, kk)
+				if RECIPES.has(nr) and int(d[k][kk]) > 0: add_pill(nr, 0, SHOP_Q, int(d[k][kk]))
+		elif k in ["manuals", "methods", "gear", "herbs", "elixirs"]:
 			var dst: Dictionary = get(k)
 			for kk in d[k]: dst[kk] = int(d[k][kk])
 		elif k in ["lvl", "blvl", "kills", "stones", "merit", "mission_n", "core", "blood", "dark_n", "harvest_xp", "alch_xp"]:
@@ -1002,8 +1080,14 @@ func load_game() -> bool:
 		bpts = clampf(bpts / _old_body_need(blvl), 0.0, 1.0) * bneed()
 	# the permanent stat pills were removed: their bonuses go, leftover pills crumble (the count stays, see pink())
 	perm = {hp = 1.0, qi = 1.0, str = 1.0}
-	for ek in elixirs.keys():
-		if not RECIPES.has(str(ek).get_slice(":", 0)): elixirs.erase(ek)
+	var pk := {}   # every pill key as recipe:grade:quality (older keys had no quality: take the grade's least)
+	for ek in elixirs:
+		var parts := str(ek).split(":")
+		if not RECIPES.has(parts[0]): continue
+		var gr := int(parts[1]) if parts.size() > 1 else 0
+		var nk := pill_key(parts[0], gr, int(parts[2]) if parts.size() > 2 else int(GRADE_MIN[clampi(gr, 0, GRADE_MIN.size() - 1)]))
+		pk[nk] = int(pk.get(nk, 0)) + int(elixirs[ek])
+	elixirs = pk
 	for bi in range(buffs.size() - 1, -1, -1):
 		if buffs[bi].k != "meal" and not RECIPES.has(buffs[bi].k): buffs.remove_at(bi)
 	if not METHODS.has(method): method = "still"
@@ -1018,11 +1102,11 @@ func reset() -> void:
 	lvl = 0; cult = 0.0; ess = 0.0; kills = 0; time = 0.0; won = false; sat = false; stones = 0; merit = 0
 	blvl = 0; bpts = 0.0; fatigue = 0.0; path = ""; sub = ""; rep = 0.0; core = 0; blood = 0; blood_boost = 0.0; blood_t = 0.0
 	method = "still"; methods = {still = 0, gather = -1, pierce = -1}; serene = 0.0; dark = ""; dark_n = 0
-	pills = {heal = 1, qi = 1, essence = 0, calm = 1, ward = 0}
 	manuals = {palm = 0, mountain = 0, swords = 0, body = 0, step = 0}
 	mission = ""; mission_n = 0; missions_done = {}; met_elder = false
 	gear = {sword = -1, robe = -1, pendant = -1, ring = -1, weights = -1}; herbs = {}; elixirs = {}; buffs = []; techs = {}
 	harvest_xp = 0; alch_xp = 0; chest_t = {}; refine_t = 0.0; seen = {}
+	elixirs = {pill_key("heal", 0, SHOP_Q): 1, pill_key("spirit", 0, SHOP_Q): 1, pill_key("calm", 0, SHOP_Q): 1}   # a starting kit
 	weapon = "jian"; weapons = {jian = true}; sheathed = false
 	mast = {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0, gather = 0.0, swim = 0.0}
 	perm = {hp = 1.0, qi = 1.0, str = 1.0}; perm_n = {hp = 0, qi = 0, str = 0}

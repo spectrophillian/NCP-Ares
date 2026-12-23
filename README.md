@@ -252,3 +252,11 @@ F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_us
 - The Crimson Elder is far stronger: he fights at Golden Immortal VI with half again his old health and more damage. Only a cultivator near the peak of both ladders can win.
 - Tribulations pick a random shape for each volley (a bolt where you'll be, a ring with one gap, a line across your path, a cross, a scatter) on an uneven rhythm.
 - The Frost Pass is now a broad snowy shelf on the summit's flank (flat, so foes stay put), with stone stairways up from the valley and on to the summit gate; snow covers the whole mountain.
+
+## Eepy batch 9: one pill system, herbs, inventory
+- Pills and elixirs are one thing now: **pills**, all in the inventory's Pills tab. Every pill can be brewed at Alchemist Lu's cauldron, including the ones he and Peddler Gao sell (healing, qi, calm, essence, Thunder Ward); the shops still sell plain low-grade ones.
+- A pill's quality = herb age × herb rarity × alchemy mastery. Quality sets its strength, and a timed pill's duration (up to six times longer).
+- The 1–4 pill keys are gone. Take pills from the inventory (I), as many as you like one after another; healing pills taken back to back add up. The strongest Thunder Ward is swallowed by itself when tribulation lightning strikes.
+- Eight new herbs (Jade Dew Leaf, Sky Reed, Frost Lily, Embercap; rare: Dragon-Bone Moss, Cloud-Veil Orchid, Nightbloom Cereus, Sun Peach). Rare herbs grow on the Frost Pass, the Scorched Ridge, the shrine and the far outer lands, and turn up in drops a fifth as often as common ones. Two new pills: Clear Mind (mastery gain) and Golden Fortune (stones from foes).
+- Inventory items have pixel sprites: a plant for each herb (old ones glow), pills in their recipe's colour with their own markings and a gold halo at higher grades, crystals for stones, gear icons. A Sort button lists everything A–Z.
+- Old saves: shop pills and old elixirs carry over.

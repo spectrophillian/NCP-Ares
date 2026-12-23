@@ -584,7 +584,7 @@ func _sheet_herbs(v: Control) -> void:
 		var best := ""
 		for k in G.herbs: if best == "" or int(k.get_slice(":", 1)) > int(best.get_slice(":", 1)): best = k
 		_btn(v, "妖 Eat a %s %s raw    qi ×%.2f for 60 s" % [G.AGES[int(best.get_slice(":", 1))], G.HERBS[best.get_slice(":", 0)].n, 1.1 + 0.05 * (int(best.get_slice(":", 1)) + 1)], func(): G.eat_herb(best); Sfx.play("orb0", -4.0, 0.7); _show_sheet("herbs"))
-	v.add_child(_label("Elixirs  ·  active %d / %d" % [G.buffs.size(), G.buff_limit()], serif, 24, GOLD))
+	v.add_child(_label("Timed pills  ·  active %d / %d" % [G.buffs.size(), G.buff_limit()], serif, 24, GOLD))
 	for b in G.buffs:
 		var bn: String = "Herb meal" if b.k == "meal" else G.RECIPES[b.k].n
 		v.add_child(_label("   %s  ×%.2f %s  ·  %ds left" % [bn, b.mult, "qi" if b.k == "meal" else G.RECIPES[b.k].d, int(b.t)], sans, 18, JADE))
@@ -697,7 +697,7 @@ func _sheet_body(v: Control) -> void:
 	for k in G.MANUALS: ms += "%s %s   " % ["●".repeat(int(G.manuals[k])) + "○".repeat(3 - int(G.manuals[k])), G.MANUALS[k].n]
 	v.add_child(_label(ms, sans, 17, DIM))
 	var pl := ""
-	for k in G.PILLS: pl += "%s ×%d   " % [G.PILLS[k].n, int(G.pills[k])]
+	for k in G.SHOP_PILLS: pl += "%s ×%d   " % [G.RECIPES[k].n, G.pill_count(k)]
 	v.add_child(_label(pl, sans, 17, DIM))
 	if G.path == "demonic" and G.blood >= 5 and G.blood_t <= 0.0:
 		var n := mini(G.blood, 15)
@@ -879,11 +879,11 @@ func _npc_page(id: String, who: String, note := "") -> void:
 					_btn(v, "Ask how to deepen your path", func(): _choose_sub_page(id, who))
 		"alchemist":
 			v = _page(who, (note + "\n\n" if note != "" else "") + "Pills, refined in the cauldron this very morning. Spirit stones only. You carry %s." % G.fmt(G.stones))
-			for k in G.PILLS:
-				var p: Dictionary = G.PILLS[k]
+			for k in G.SHOP_PILLS:
+				var p: Dictionary = G.RECIPES[k]
 				var price := G.pill_price(k)
-				_btn(v, "%s %s    %s stones    (own %d)\n      %s" % [p.g, p.n, G.fmt(price), int(G.pills[k]), p.desc], func():
-					G.stones -= price; G.pills[k] = int(G.pills[k]) + 1; G.changed.emit(); Sfx.play("coin", -4.0)
+				_btn(v, "%s %s    %s stones    (own %d)\n      Low grade: %s" % [p.g, p.n, G.fmt(price), G.pill_count(k), G.pill_text(k, 0, G.SHOP_Q)], func():
+					G.stones -= price; G.add_pill(k, 0, G.SHOP_Q); Sfx.play("coin", -4.0)
 					_npc_page(id, who, "A %s. Use it well." % p.n), G.stones >= price)
 			_btn(v, "Use the cauldron (alchemy)", func(): _concoct_page(id, who))
 			if G.path == "beast":
@@ -917,7 +917,7 @@ func _npc_page(id: String, who: String, note := "") -> void:
 				"Qi pools richer in the Whispering Pine Glade, the Sunken Ley Font and on the summit. They say a terrace floats in the clouds east of the sect, for those who can fly.",
 				"The valley guards by the bridge keep the road. Leave them be. Killing them would stain your name.",
 				"Tired? Fatigue blocks breakthroughs. Sit, or have a cup at the tea house.",
-				"Herbs glow in the pines, the meadows and the harsh places. The older ones grow where it is dangerous. Alchemist Lu brews them into elixirs.",
+				"Herbs glow in the pines, the meadows and the harsh places. The older ones grow where it is dangerous. Alchemist Lu brews them into pills.",
 				"Chests lie about the valley. The richest are where no sane disciple goes: the ridge, the pass, the summit, the terrace in the clouds.",
 				"An assassin in black haunts the pines. If she vanishes, turn around.",
 				"Iron Tiger Wu leads the Black Ridge when he is about. They say he carries a manual on qi release.",
@@ -971,11 +971,11 @@ func _gamble_page(id: String, who: String, note := "") -> void:
 ## Peddler Gao at Red Lantern Market: everyday pills a little cheaper than the sect's, and low-tier gear a little dearer than the smith's.
 func _market_page(id: String, who: String, note := "") -> void:
 	var v := _page(who, (note + "\n\n" if note != "" else "") + "Pills, blades, robes! Cheaper than any sect, and nobody asks which sect you come from. You carry %s stones." % G.fmt(G.stones))
-	for k in ["heal", "qi", "calm", "essence"]:
-		var p: Dictionary = G.PILLS[k]
+	for k in ["heal", "spirit", "calm", "essence"]:
+		var p: Dictionary = G.RECIPES[k]
 		var price := maxi(1, int(roundf(G.pill_price(k) * (0.8 if k != "essence" else 1.25))))
-		_btn(v, "%s %s    %s stones    (own %d)" % [p.g, p.n, G.fmt(price), int(G.pills[k])], func():
-			G.stones -= price; G.pills[k] = int(G.pills[k]) + 1; G.changed.emit(); Sfx.play("coin", -4.0)
+		_btn(v, "%s %s    %s stones    (own %d)" % [p.g, p.n, G.fmt(price), G.pill_count(k)], func():
+			G.stones -= price; G.add_pill(k, 0, G.SHOP_Q); Sfx.play("coin", -4.0)
 			_market_page(id, who, "One %s. No refunds." % p.n), G.stones >= price)
 	for slot in ["sword", "robe"]:
 		for tier in [1, 2]:
@@ -1032,7 +1032,7 @@ func _concoct_page(id: String, who: String, note := "") -> void:
 			_btn(v, "      missing herbs", func(): pass, false)
 			continue
 		var gb := G.grade_of(G.potency(best)); var gw := G.grade_of(G.potency(weak))
-		var eff: String = ("%s ×%.2f for %d min" % [r.d, G.stat_mult(roundi(G.potency(best))), roundi(G.stat_dur(roundi(G.potency(best))) / 60.0)]) if r.get("scaled", false) else r.d
+		var eff: String = G.pill_text(rid, maxi(gb, 0), roundi(G.potency(best)))
 		_btn(v, "      brew with your best herbs    %s    (%s)" % [(G.GRADES[gb] + " grade") if gb >= 0 else "too weak: will fail", eff], func(): _do_concoct(id, who, rid, true))
 		if weak != best:
 			_btn(v, "      ... with your weakest herbs    %s" % ((G.GRADES[gw] + " grade") if gw >= 0 else "too weak: will fail"), func(): _do_concoct(id, who, rid, false))
@@ -1503,7 +1503,7 @@ func _paint_arts(c: Control, S: Vector2, m: Main) -> void:
 	var slots := []
 	for a in G.ARTS: slots.append(a)
 	var size := 68.0; var gap := 30.0
-	var total := slots.size() * (size + gap) + G.PILL_KEYS.size() * (size * 0.8 + gap) + 24
+	var total := slots.size() * (size + gap)
 	var x := maxf(S.x * 0.5 - total * 0.5, 650.0); var y := S.y - 108.0
 	for a in slots:
 		var r := Rect2(x, y, size, size)
@@ -1531,19 +1531,6 @@ func _paint_arts(c: Control, S: Vector2, m: Main) -> void:
 		if locked: _txt(c, sans, Vector2(r.get_center().x, r.end.y + 18), "Locked", 13, Color(1, 1, 1, 0.4), HORIZONTAL_ALIGNMENT_CENTER)
 		else: _txt(c, sans, Vector2(r.get_center().x, r.end.y + 19), {q = "Palm", e = "Mountain", r = "Swords", c = "Meditate", t = "Train", b = "Break"}[a.k], 14, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
 		x += size + gap
-	x += 24
-	var ps := size * 0.8
-	for i in G.PILL_KEYS.size():
-		var k: String = G.PILL_KEYS[i]
-		var n := int(G.pills[k])
-		var r := Rect2(x, y + size - ps, ps, ps)
-		c.draw_style_box(slot_sb, r)
-		c.draw_circle(r.get_center(), ps * 0.34, Color([Color("2e8a4e"), Color("2a7f9a"), Color("b8892a"), Color("6a5aa8")][i], 0.9 if n > 0 else 0.25))
-		_txt(c, brush, Vector2(r.get_center().x, r.end.y - 13), G.PILLS[k].g, 30, PAPER if n > 0 else Color(1, 1, 1, 0.3), HORIZONTAL_ALIGNMENT_CENTER)
-		_txt(c, sans_b, r.end + Vector2(-4, -2), str(n), 16, PAPER, HORIZONTAL_ALIGNMENT_RIGHT, -1, 4)
-		_key(c, r.position + Vector2(-6, -10), str(i + 1))
-		_txt(c, sans, Vector2(r.get_center().x, y + size + 19), ["Heal", "Qi", "Essence", "Calm"][i], 14, Color(1, 1, 1, 0.75) if n > 0 else Color(1, 1, 1, 0.35), HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
-		x += ps + gap
 
 func _paint_techs(c: Control, S: Vector2, m: Main) -> void:
 	var p := m.player
