@@ -15,7 +15,8 @@ var boss: Foe = null
 var boss_engaged := false
 var boss_t := 0.0
 var elite_dead := {}     # elite type -> G.time it died: they return only after ELITE_RESPAWN
-const ELITE_RESPAWN := 300.0
+const ELITE_RESPAWN := 30.0    # overworld bosses return 30 s after they fall
+const FOE_RESPAWN := 4.0       # every regular foe: 4 s after one dies, another takes its place
 const BOSS_RESPAWN := 240.0
 var orb_mesh: Mesh
 var stone_mesh: Mesh
@@ -65,9 +66,9 @@ func populate() -> void:
 func near_cultivation(x: float, z: float) -> bool:
 	var w := world()
 	for a in w.arrays:
-		if Vector2(x - a.pos.x, z - a.pos.z).length() < a.r + 14.0: return true
+		if Vector2(x - a.pos.x, z - a.pos.z).length() < a.r + 32.0: return true
 	for t in w.train_zones:
-		if Vector2(x - t.pos.x, z - t.pos.z).length() < t.r + 14.0: return true
+		if Vector2(x - t.pos.x, z - t.pos.z).length() < t.r + 32.0: return true
 	return false
 
 func _spawn_in(z: Dictionary) -> void:
@@ -75,15 +76,18 @@ func _spawn_in(z: Dictionary) -> void:
 		var a := randf() * TAU; var rr := randf_range(0.0, z.r * (1.0 if z.has("y") else 1.0 + i / 20.0))   # widen the search if the middle is off limits
 		var x: float = z.pos.x + sin(a) * rr; var zz: float = z.pos.y + cos(a) * rr
 		if not z.has("y") and (Terrain.h(x, zz) < 1.0 or near_cultivation(x, zz)): continue
+		if z.get("shelf", false) and Terrain._ell(Vector2(x, zz), Terrain.FROST, Terrain.FROST_R) > 0.8: continue   # Frost Pass foes stay on the shelf
 		# every zone has its own fixed levels: foes no longer grow with you
 		var lv: int = randi_range(z.lvr[0], z.lvr[1]) if z.has("lvr") else clampi(G.lvl + z.lv + randi_range(-1, 1), z.get("min", 0), G.LAST)
 		var kind: String = z.kinds[randi() % z.kinds.size()]
 		# elites: rarer, tougher foes that carry technique manuals; one of each per zone at a time
-		if z.has("elite") and randf() < z.get("elite_p", 0.15):
-			var ek: String = z.elite[randi() % z.elite.size()]
-			var alive := foes.filter(func(f): return is_instance_valid(f) and f.alive() and f.type == ek).size()
-			var rested: bool = G.time - float(elite_dead.get(ek, -9999.0)) > ELITE_RESPAWN
-			if alive == 0 and rested: kind = ek; lv = clampi((z.lvr[1] + 2) if z.has("lvr") else lv + 1, 0, G.LAST)
+		# overworld bosses: each zone keeps its own; back 30 s after it falls
+		if z.has("elite"):
+			var ek: String = z.elite[0] if z.has("boss") else z.elite[randi() % z.elite.size()]
+			var alive := foes.filter(func(f): return is_instance_valid(f) and f.alive() and f.stats.get("elite", false) and f.zone == z.id).size()
+			var rested: bool = G.time - float(elite_dead.get(z.id, -9999.0)) > ELITE_RESPAWN
+			if alive == 0 and rested and (z.has("boss") or randf() < maxf(0.35, z.get("elite_p", 0.15))):
+				kind = ek; lv = clampi((z.lvr[1] + 2) if z.has("lvr") else lv + 1, 0, G.LAST)
 		spawn(kind, Vector3(x, float(z.y) if z.has("y") else Terrain.h(x, zz) + 0.3, zz), lv, z.id)
 		return
 
@@ -97,14 +101,14 @@ func _step_spawns(dt: float) -> void:
 		if alive >= z.max: zone_t[z.id] = 0.0; continue
 		zone_t[z.id] = zone_t.get(z.id, 0.0) + dt
 		var far: bool = Vector2(p.global_position.x - z.pos.x, p.global_position.z - z.pos.y).length() > z.r + 30.0
-		if zone_t[z.id] > (4.0 if far else float(z.get("respawn", 12.0))):
+		if zone_t[z.id] > FOE_RESPAWN:
 			zone_t[z.id] = 0.0; _spawn_in(z)
 	_arena_storm(dt, p)
 	if G.lvl >= G.BOSS_LVL and not G.won and (boss == null or not is_instance_valid(boss)):
 		boss_t += dt
 		if boss_t > (2.0 if not elite_dead.has("boss") else BOSS_RESPAWN):
 			var c := Terrain.SUMMIT
-			boss = spawn("boss", Vector3(c.x, Terrain.SUMMIT_H + 0.5, c.y + 8.0), G.BOSS_LVL + 4, "summit")
+			boss = spawn("boss", Vector3(c.x, Terrain.SUMMIT_H + 0.5, c.y + 8.0), G.BOSS_FIGHT_LVL, "summit")
 			boss_engaged = false
 
 ## The Crimson Elder's arena commands the sky: a thunderstorm while you stand in it, lightning striking the stones.
@@ -158,7 +162,8 @@ func calm_foes() -> void:
 
 func on_foe_killed(e: Foe) -> void:
 	if lock_is(e): player().lock = null
-	if e.stats.get("elite", false) or e.type == "boss": elite_dead[e.type] = G.time
+	if e.type == "boss": elite_dead["boss"] = G.time
+	elif e.stats.get("elite", false): elite_dead[e.zone] = G.time
 	if e.type == "boss": boss_t = 0.0; win(); return
 	G.on_kill(e.type)
 	G.add_mast(G.WEAPONS[G.cur_weapon()].mast, 3.0)
@@ -167,7 +172,7 @@ func on_foe_killed(e: Foe) -> void:
 	for i in 5: _orb(e.chest(), xp / 5.0, false)
 	G.add_body(minf(G.body_need(e.lv), G.bneed()) * G.kill_scale_body(e.lv) * 0.03 * e.stats.xp / 10.0)
 	var st: int = e.stats.stones + (randi() % 2)
-	var worth := maxf(1.0, roundf(G.stone_scale(e.lv) * G.stone_mult()))
+	var worth := maxf(1.0, roundf(G.foe_stone_worth(e.lv) * G.stone_mult()))
 	_drops(e)
 	for i in st: _orb(e.chest(), worth, true)
 	if G.path == "demonic":
@@ -526,13 +531,42 @@ func _step_trib(dt: float) -> void:
 		# a regular tribulation is a real test you can pass by moving well: readable strikes, at most five bolts at once.
 		# Heaven's Wrath keeps its own, much harsher numbers.
 		trib.next = maxf(0.62, 1.15 - trib.n * 0.08) * 0.5 if w else maxf(0.8, 1.35 - trib.n * 0.035)
+		trib.next *= randf_range(0.7, 1.35)   # an uneven rhythm
 		var n := (1 + (G.realm() if trib.n > 2 else 0)) * 3 if w else 1 + (mini(4, G.realm() / 2) if trib.n > 4 else 0)
 		var r := 5.4 if w else 2.6
-		var warn := 0.475 if w else 1.05
-		for k in n:
-			var lead := 0.0 if k else (0.5 if w else 0.4); var o := (8.8 if w else 6.2) if k else 0.6
-			var at := p.global_position + Vector3(p.velocity.x * lead + randf_range(-o, o), 0, p.velocity.z * lead + randf_range(-o, o))
+		# volleys take shapes the heavens pick at random, so no dance works twice: a bolt at where you will be,
+		# a ring round you with one gap, a line across your path, a cross, or a scatter
+		var pats := ["lead", "ring", "line", "cross", "scatter"] if (w or trib.n > 3) else ["lead", "scatter", "line"]
+		var pat: String = pats[randi() % pats.size()]
+		var pos := p.global_position; var vel := Vector3(p.velocity.x, 0, p.velocity.z)
+		var fw := vel.normalized() if vel.length() > 0.5 else Vector3(sin(p.yaw), 0, cos(p.yaw))
+		var side := fw.cross(Vector3.UP)
+		var pts := []
+		match pat:
+			"lead":
+				pts.append(pos + vel * randf_range(0.1, 0.9) + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)))
+				for k in n - 1: pts.append(pos + Vector3(randf_range(-7.0, 7.0), 0, randf_range(-7.0, 7.0)))
+			"ring":
+				var m := maxi(4, n + 2); var gap := randi() % m; var rr := randf_range(3.5, 5.5) * (1.6 if w else 1.0)
+				var a0 := randf() * TAU
+				for k in m:
+					if k != gap: pts.append(pos + Vector3(cos(a0 + k * TAU / m), 0, sin(a0 + k * TAU / m)) * rr)
+			"line":
+				var ahead := randf_range(2.0, 6.0)
+				for k in maxi(3, n + 1): pts.append(pos + fw * ahead + side * (k - maxi(3, n + 1) * 0.5) * r * 1.4)
+			"cross":
+				var ctr := pos + vel * randf_range(0.2, 0.6)
+				pts.append(ctr)
+				for k in maxi(2, n / 2 + 1):
+					var dd := (k + 1) * r * 1.3
+					pts.append(ctr + fw * dd); pts.append(ctr - fw * dd); pts.append(ctr + side * dd); pts.append(ctr - side * dd)
+			_:
+				for k in n + 1: pts.append(pos + Vector3(randf_range(-9.0, 9.0), 0, randf_range(-9.0, 9.0)))
+		if not w and pts.size() > 5: pts.resize(5)   # a regular tribulation: at most five bolts at once
+		for at0 in pts:
+			var at: Vector3 = at0
 			at.y = _floor_at(at)
+			var warn := (0.475 if w else 1.05) * randf_range(0.8, 1.25)
 			Fx.warn(at, r, warn, Color("c04ae8") if w else Color("4aa8e8"))
 			strikes.append({at = at, t = warn, r = r, big = w})
 	if trib.left <= 0 and strikes.is_empty() and trib.next < -0.4:

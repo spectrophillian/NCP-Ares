@@ -314,6 +314,30 @@ func _ready() -> void:
 		lf7.awake = true; lf7.s = "chase"; lf7.hp = lf7.max_hp * 0.3
 		tp(p, lf7.global_position.x + 80.0, lf7.global_position.z); await wait(0.6)
 		print("foe left behind: hp %.0f%% (want 100), awake %s" % [100.0 * lf7.hp / lf7.max_hp, lf7.awake])
+	# eepy batch 8: demonic hostility, renown, zone bosses, stones by level
+	var gz: Foe = null
+	for e in d.foes:
+		if is_instance_valid(e) and e.alive() and e.type == "guard": gz = e; break
+	if gz:
+		var pk := G.path
+		G.path = ""; tp(p, gz.global_position.x + 9.0, gz.global_position.z); gz.awake = false; gz.s = "idle"; await wait(1.0)
+		var calm_ok: bool = not gz.awake
+		G.path = "demonic"; tp(p, gz.global_position.x + 9.0, gz.global_position.z); await wait(1.0)
+		print("guard: calm with no path %s, hunts the demonic %s" % [calm_ok, gz.awake])
+		G.path = pk; gz.awake = false; gz.s = "idle"; tp(p, 0, 60)
+	var rp0 := G.rep; G.on_kill("bandit"); var rp1 := G.rep; G.on_kill("guard"); var rp2 := G.rep
+	print("renown: evil bandit %+.0f, guard %+.0f, innocent %+.0f (realm %d)" % [rp1 - rp0, rp2 - rp1, -12.0 * (1 + G.realm()), G.realm()])
+	G.rep = rp0; G.kills -= 2
+	print("stones per drop by foe level 0/27/54/81: %s / %s / %s / %s" % [G.fmt(G.foe_stone_worth(0)), G.fmt(G.foe_stone_worth(27)), G.fmt(G.foe_stone_worth(54)), G.fmt(G.foe_stone_worth(81))])
+	var bz: Dictionary = {}
+	for zz7 in m.world.spawn_zones: if zz7.id == "forest": bz = zz7
+	d.elite_dead.erase("forest")
+	for e in d.foes: if is_instance_valid(e) and e.zone == "forest" and e.stats.get("elite", false): e.queue_free()
+	await wait(0.1)
+	for i in 3: d._spawn_in(bz)
+	var qn := d.foes.filter(func(e): return is_instance_valid(e) and e.zone == "forest" and e.type == "foxqueen").size()
+	print("forest boss after spawning: %d Nine-Tailed Matriarch (want 1); bosses respawn after %.0f s, foes after %.0f s" % [qn, d.ELITE_RESPAWN, d.FOE_RESPAWN])
+	print("final boss fights at level %d (%s %s)" % [G.BOSS_FIGHT_LVL, G.realm_data(G.BOSS_FIGHT_LVL / 9).n, G.NUMERALS[G.BOSS_FIGHT_LVL % 9]])
 	G.pace = 0.2
 	for i in 6: Input.parse_input_event(_key_ev("pace_down"))
 	await wait(0.1); print("pace after six steps down from 20%%: %d%%" % roundi(G.pace * 100.0)); G.pace = 1.0
@@ -585,8 +609,23 @@ func _ready() -> void:
 	var kinds := {}
 	for f in m.director.foes: if is_instance_valid(f) and f.zone == "pass": kinds[f.type] = int(kinds.get(f.type, 0)) + 1
 	print("frost pass foes: ", kinds)
+	var fp0 := {}
+	for f in m.director.foes: if is_instance_valid(f) and f.zone in ["pass", "pass_low", "pass_high"]: fp0[f] = f.global_position
+	tp(p, 60, 262, 0.3); await wait(4.0)
+	var drift := 0.0; var low := 0
+	for f in fp0:
+		if not is_instance_valid(f): continue
+		drift = maxf(drift, Vector2(f.global_position.x - fp0[f].x, f.global_position.z - fp0[f].z).length())
+		if f.global_position.y < Terrain.FROST_H - 3.0: low += 1
+	print("frost pass foes after 4 s: %d watched, max drift %.1f m, %d below the shelf (want 0)" % [fp0.size(), drift, low])
 	p.god = true; p.hp = p.max_hp()
-	tp(p, 50, 270, 0.0); m.cam.pitch = -0.2
+	# the stairways (walked step by step by tools/frost_walk.gd): the grade along each
+	for rpi in Terrain.FROST_RAMPS.size():
+		var rpa: Vector2 = Terrain.FROST_RAMPS[rpi][0]; var rpb: Vector2 = Terrain.FROST_RAMPS[rpi][1]
+		var worst := 1.0
+		for k in 21: var q: Vector2 = rpa.lerp(rpb, k / 20.0); worst = minf(worst, Terrain.normal(q.x, q.y).y)
+		print("stairway %d: %.0f m -> %.0f m, steepest %.0f° (walkable under 52°)" % [rpi, Terrain.h(rpa.x, rpa.y), Terrain.h(rpb.x, rpb.y), rad_to_deg(acos(worst))])
+	tp(p, 60, 262, 0.3); m.cam.pitch = -0.2
 	await wait(1.5); await shot("frost_pass")
 	for f in m.director.foes: if is_instance_valid(f) and f.zone == "pass": f.queue_free()
 	m.director.foes = m.director.foes.filter(func(f): return is_instance_valid(f) and f.zone != "pass")

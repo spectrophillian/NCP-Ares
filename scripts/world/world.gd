@@ -559,11 +559,30 @@ func _summit_arena(c: Vector3, st: Material) -> void:
 		b.beacon(c + Vector3(cos(a), 0, sin(a)) * 28.5, Color("ff3020"))
 	b.commit()
 
+## Stone steps up the Frost Pass stairways (the terrain beneath is the graded walking surface).
+func _frost_stairs() -> void:
+	var b := Builder.new(self, "FrostStairs")
+	var st := Mats.pbr("monastery_stone_floor", 2.0, Color("c8ccd0"))
+	for rp in Terrain.FROST_RAMPS:
+		var a: Vector2 = rp[0]; var e: Vector2 = rp[1]
+		var n := int(a.distance_to(e) / 0.9)
+		var yaw := atan2(e.x - a.x, e.y - a.y)
+		for k in n:
+			var q := a.lerp(e, (k + 0.5) / n)
+			var hy := lerpf(rp[2], rp[3], (k + 0.5) / n)
+			b.box(Vector3(rp[4] * 2.0 - 0.6, 0.32, 0.95), Vector3(q.x, hy - 0.08, q.y), st, yaw, false)
+		for sd in [-1.0, 1.0]:   # low balustrade posts every few metres
+			var sv: Vector2 = Vector2(cos(-yaw), sin(-yaw)) * float(sd) * float(rp[4])
+			for k in range(0, n, 4):
+				var q: Vector2 = a.lerp(e, (k + 0.5) / n) + sv
+				b.box(Vector3(0.35, 1.0, 0.35), Vector3(q.x, lerpf(rp[2], rp[3], (k + 0.5) / n) + 0.4, q.y), Mats.wall_stone(), yaw, false)
+	b.commit()
+
 ## Snow drifting down over the Frost Pass and the summit.
 func _snowfall() -> void:
 	var ps := GPUParticles3D.new(); ps.name = "Snowfall"
 	ps.amount = 2500; ps.lifetime = 9.0; ps.preprocess = 9.0
-	ps.position = Vector3(48, Terrain.h(48, 300) + 28.0, 300)
+	ps.position = Vector3(62, Terrain.h(62, 300) + 28.0, 300)
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(70, 2, 70)
 	pm.direction = Vector3(0.2, -1, 0.1); pm.spread = 15.0; pm.initial_velocity_min = 2.0; pm.initial_velocity_max = 3.5
@@ -611,7 +630,8 @@ func _cultivation_sites() -> void:
 	_train_ring(at(-28.3, 7.5), 6.0, Color("9fd8ff"), "Cold Torrent Ford", 3.0, 1, 1.0, false)
 	_train_ring(at(94.0, 102.8), 6.0, Color("ff9a5a"), "Ember Spring", 6.0, 2, 1.2, true)
 	_train_ring(at(-223.5, 279.0), 7.0, Color("ff5a2a"), "Scorched Ridge", 15.0, 3, 1.5, true)
-	_train_ring(at(54.7, 295.0), 7.0, Color("dff4ff"), "Frost Pass", 40.0, 5, 1.8, false)
+	_train_ring(at(36.0, 278.0), 7.0, Color("dff4ff"), "Frost Pass", 40.0, 5, 1.8, false)
+	_frost_stairs()
 
 ## Treasure chests and herb patches. Chest ids are stable so their refill times survive in the save.
 func _pickups() -> void:
@@ -621,7 +641,7 @@ func _pickups() -> void:
 		["tea", Vector2(44, 84), "common"], ["road", Vector2(-62, 70), "common"], ["pines", Vector2(252, -18), "common"],
 		["meadow", Vector2(104, 28), "common"], ["ford", Vector2(-40, -24), "common"],
 		["camp", Vector2(-218, 96), "rare"], ["shrine", Vector2(214, 162), "rare"], ["south", Vector2(24, 204), "rare"], ["glade", Vector2(240, -60), "rare"],
-		["ridge", Vector2(-230, 284), "treasure"], ["frost", Vector2(60, 300), "treasure"], ["summit", Vector2(40, 340), "treasure"],
+		["ridge", Vector2(-230, 284), "treasure"], ["frost", Vector2(108, 288), "treasure"], ["summit", Vector2(40, 340), "treasure"],
 	] + Outlands.chests()
 	# waystones at the major places: the sect, the valley crossroads and every settlement
 	var ways := [["sect", "Azure Cloud Sect", at(8.5, Terrain.STAIR_BOT.y + 12.0)], ["valley", "Valley Crossroads", at(12.0, 61.0)]]
@@ -649,7 +669,7 @@ func _pickups() -> void:
 		[Vector2(200, 140), 28.0, ["ghostgrass", "bloodlotus"], 5, 1],
 		[Vector2(94, 103), 14.0, ["lingzhi", "flameorchid"], 3, 1],
 		[Vector2(-223, 279), 24.0, ["flameorchid", "bloodlotus", "lingzhi"], 4, 2],
-		[Vector2(54, 295), 22.0, ["moonpetal", "starberry"], 4, 3],
+		[Vector2(100, 268), 14.0, ["moonpetal", "starberry"], 4, 3],
 	] + Outlands.herbs()
 	var n := 0
 	for pt in patches:
@@ -718,17 +738,18 @@ func _zones() -> void:
 	_cultivation_sites()
 	_pickups()
 	spawn_zones = [
-		{id = "camp", lvr = [0, 5], pos = Vector2(Terrain.CAMP.x, Terrain.CAMP.y), r = 22.0, kinds = ["bandit"], max = 6, lv = -2, elite = ["tiger"], elite_p = 0.2},
-		{id = "road", lvr = [1, 4], pos = Vector2(-80, 92), r = 18.0, kinds = ["bandit"], max = 2, lv = -2, elite = ["rogue", "assassin"]},
-		{id = "forest", lvr = [2, 7], pos = Vector2(Terrain.FOREST.x, Terrain.FOREST.y), r = 70.0, kinds = ["fox"], max = 5, lv = -1, elite = ["assassin"]},
-		{id = "meadow", lvr = [1, 5], pos = Vector2(80, 40), r = 30.0, kinds = ["fox", "bandit", "rogue"], max = 2, lv = -1},
-		{id = "shrine", lvr = [9, 15], pos = Vector2(Terrain.SHRINE.x, Terrain.SHRINE.y), r = 24.0, kinds = ["demon", "blood", "fox"], max = 5, lv = 2, min = 9},
-		{id = "south", lvr = [12, 18], pos = Vector2(15, 190), r = 30.0, kinds = ["demon", "bandit", "fox"], max = 3, lv = 3, min = 9, elite = ["master", "assassin"], elite_p = 0.2},
-		{id = "post", lvr = [6, 10], pos = Vector2(18, 36), r = 10.0, kinds = ["guard"], max = 3, lv = 4, min = 4},
-		{id = "ridge", lvr = [27, 33], pos = Vector2(-223, 279), r = 26.0, kinds = ["blood", "bandit", "demon"], max = 3, lv = 3, min = 27, elite = ["ember"], elite_p = 0.35},
-		{id = "pass", lvr = [45, 51], pos = Vector2(54, 295), r = 26.0, kinds = ["frostfox", "frostfox", "icewraith"], max = 8, lv = 4, min = 45, elite = ["frost"], elite_p = 0.3, respawn = 4.0},
-		{id = "pass_low", lvr = [42, 47], pos = Vector2(40, 262), r = 22.0, kinds = ["frostfox", "icewraith"], max = 5, lv = 3, min = 45, respawn = 5.0},
-		{id = "pass_high", lvr = [49, 54], pos = Vector2(72, 318), r = 18.0, kinds = ["frostfox", "icewraith", "icewraith"], max = 4, lv = 5, min = 45, respawn = 5.0},
+		{id = "camp", lvr = [0, 5], pos = Vector2(Terrain.CAMP.x, Terrain.CAMP.y), r = 24.0, kinds = ["bandit"], max = 8, lv = -2, elite = ["tiger"], boss = true},
+		{id = "road", lvr = [1, 4], pos = Vector2(-80, 92), r = 22.0, kinds = ["bandit", "bandit", "rogue"], max = 5, lv = -2, elite = ["rogue", "assassin"]},
+		{id = "forest", lvr = [2, 7], pos = Vector2(Terrain.FOREST.x, Terrain.FOREST.y), r = 70.0, kinds = ["fox"], max = 10, lv = -1, elite = ["foxqueen"], boss = true},
+		{id = "meadow", lvr = [1, 5], pos = Vector2(80, 40), r = 30.0, kinds = ["fox", "bandit", "rogue"], max = 5, lv = -1, elite = ["banditking"], boss = true},
+		{id = "shrine", lvr = [9, 15], pos = Vector2(Terrain.SHRINE.x, Terrain.SHRINE.y), r = 26.0, kinds = ["demon", "blood", "fox"], max = 8, lv = 2, min = 9, elite = ["demonlord"], boss = true},
+		{id = "south", lvr = [12, 18], pos = Vector2(15, 190), r = 30.0, kinds = ["demon", "bandit", "fox"], max = 6, lv = 3, min = 9, elite = ["master"], boss = true},
+		{id = "post", lvr = [6, 10], pos = Vector2(18, 36), r = 10.0, kinds = ["guard"], max = 4, lv = 4, min = 4},
+		{id = "righteous", lvr = [10, 16], pos = Terrain.PATH_HALLS.righteous.pos, r = 22.0, kinds = ["enforcer"], max = 5, lv = 3, min = 9},
+		{id = "ridge", lvr = [27, 33], pos = Vector2(-223, 279), r = 30.0, kinds = ["blood", "bandit", "demon"], max = 7, lv = 3, min = 27, elite = ["ember"], boss = true},
+		{id = "pass", lvr = [45, 51], pos = Vector2(100, 282), r = 14.0, kinds = ["frostfox", "frostfox", "icewraith"], max = 9, lv = 4, min = 45, elite = ["frost"], boss = true, shelf = true},
+		{id = "pass_low", lvr = [42, 47], pos = Vector2(82, 264), r = 10.0, kinds = ["frostfox", "icewraith"], max = 6, lv = 3, min = 45, shelf = true},
+		{id = "pass_high", lvr = [49, 54], pos = Vector2(86, 300), r = 9.0, kinds = ["frostfox", "icewraith", "icewraith"], max = 5, lv = 5, min = 45, shelf = true},
 	] + Outlands.zones()
 
 ## The richest qi zone you can draw on, and the harshest training ground you can bear (Qi Sense).

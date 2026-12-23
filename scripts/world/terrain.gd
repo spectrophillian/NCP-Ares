@@ -22,6 +22,13 @@ const SHRINE_H := 3.0
 const FOREST := Vector2(210, -40)
 const SUMMIT := Vector2(30, 330)
 const SUMMIT_H := 78.0
+# the Frost Pass: a broad flat shelf on the summit's north-east flank, with graded stairways up from the valley
+# and on up to the summit gate (ramps: [from, to, height from, height to, half width])
+const FROST := Vector2(70, 282)
+const FROST_R := Vector2(48, 28)
+const FROST_H := 60.0
+const FROST_RAMPS := [[Vector2(112, 210), Vector2(80, 238), 12.0, 37.0, 4.6], [Vector2(80, 238), Vector2(52, 266), 37.0, 60.0, 4.6],
+	[Vector2(92, 292), Vector2(66, 333), 60.0, 78.0, 4.6]]
 const BRIDGE := Vector2(0, -6)
 
 # The outer lands: a ring beyond the valley's mountain wall (r ~580-790), reached through four passes,
@@ -126,10 +133,17 @@ static func _raw(x: float, z: float, n1: FastNoiseLite, n2: FastNoiseLite, n3: F
 	h = lerpf(CAMP_H, h, _ss(0.75, 1.5, ec))
 	var es := _ell(p, SHRINE, Vector2(42, 42))
 	h = lerpf(SHRINE_H, h + 8.0 * (1.0 - _ss(1.0, 2.2, es)), _ss(0.8, 1.25, es))
-	var em := _ell(p, SUMMIT, Vector2(36, 36))
+	var em := _ell(p, SUMMIT, Vector2(42, 42))
 	var lift := SUMMIT_H * (1.0 - _ss(1.0, 3.2, em))
 	if lift > 0.0: h = maxf(h, lift)   # only near the summit; a bare maxf() flattened the river bed to 0
+	var ef := _ell(p, FROST, FROST_R)   # the Frost Pass shelf, cut into the summit's flank (the summit top stays above)
+	h = lerpf(FROST_H, h, _ss(0.88, 1.35, ef))
 	h = lerpf(SUMMIT_H, h, _ss(0.85, 1.05, em))
+	for rp in FROST_RAMPS:   # stairways: cut and filled to an even grade
+		var a: Vector2 = rp[0]; var b: Vector2 = rp[1]
+		var ab := b - a; var tq := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+		var dl := p.distance_to(a + ab * tq)
+		if dl < rp[4] + 7.0: h = lerpf(lerpf(rp[2], rp[3], tq), h, _ss(rp[4], rp[4] + 7.0, dl))
 	# level ground for the settlements and the rival sects' compounds
 	if r > 560.0:
 		for t in settlements():
@@ -158,7 +172,7 @@ static func build_paths() -> void:
 		road.call([Vector2(0, 70), Vector2(-60, 82), Vector2(-120, 98), Vector2(-165, 104), CAMP]),
 		road.call([Vector2(0, 70), Vector2(60, 60), Vector2(120, 30), Vector2(170, 10), Vector2(240, -20)]),
 		road.call([Vector2(120, 30), Vector2(150, 80), Vector2(172, 125), SHRINE]),
-		road.call([Vector2(0, 70), Vector2(10, 140), Vector2(20, 200), Vector2(55, 245), Vector2(62, 280), Vector2(45, 305), SUMMIT]),
+		road.call([Vector2(0, 70), Vector2(10, 140), Vector2(20, 200), Vector2(70, 206), Vector2(112, 210), Vector2(80, 238), Vector2(52, 266), Vector2(70, 284), Vector2(92, 292), Vector2(66, 333), SUMMIT]),
 	]
 	# out through the passes to the settlements
 	var tw := settlements()

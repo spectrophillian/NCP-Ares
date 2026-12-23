@@ -359,9 +359,9 @@ static func chests() -> Array:
 static func zones() -> Array:
 	var z := []
 	for i in 4:
-		z.append({id = "pass%d" % i, lvr = [10, 16], pos = Terrain.PASSES[i] * 480.0, r = 22.0, kinds = ["bandit", "rogue"], max = 3, lv = 1, min = 9, elite = ["tiger"], elite_p = 0.1})
-	z.append({id = "bloodsect", lvr = [20, 26], pos = Terrain.SECT_HOMES.blood.pos, r = 30.0, kinds = ["riverblade", "riverblade", "blood"], max = 6, lv = 4, min = 18, elite = ["master"], elite_p = 0.15})
-	z.append({id = "fangsect", lvr = [20, 26], pos = Terrain.SECT_HOMES.fang.pos, r = 30.0, kinds = ["fang", "fang", "bandit"], max = 6, lv = 4, min = 18, elite = ["tiger"], elite_p = 0.25})
+		z.append({id = "pass%d" % i, lvr = [10, 16], pos = Terrain.PASSES[i] * 480.0, r = 22.0, kinds = ["bandit", "rogue"], max = 5, lv = 1, min = 9, elite = ["banditking"], boss = true})
+	z.append({id = "bloodsect", lvr = [20, 26], pos = Terrain.SECT_HOMES.blood.pos, r = 30.0, kinds = ["riverblade", "riverblade", "blood"], max = 8, lv = 4, min = 18, elite = ["riverpatriarch"], boss = true})
+	z.append({id = "fangsect", lvr = [20, 26], pos = Terrain.SECT_HOMES.fang.pos, r = 30.0, kinds = ["fang", "fang", "bandit"], max = 8, lv = 4, min = 18, elite = ["fangelder"], boss = true})
 	var tw := Terrain.settlements()
 	for i in tw.size():   # the wilds between neighbouring settlements
 		var a: Vector2 = tw[i].pos; var bb: Vector2 = tw[(i + 1) % tw.size()].pos
@@ -370,7 +370,7 @@ static func zones() -> Array:
 		var kinds := ["fox", "bandit"]
 		if near == "blood": kinds = ["fox", "riverblade", "demon"]
 		elif near == "fang": kinds = ["fox", "fang", "bandit"]
-		z.append({id = "wild%d" % i, lvr = [14, 22], pos = mid, r = 40.0, kinds = kinds, max = 4, lv = 2, min = 9, elite = ["assassin"], elite_p = 0.1})
+		z.append({id = "wild%d" % i, lvr = [14, 22], pos = mid, r = 40.0, kinds = kinds, max = 7, lv = 2, min = 9, elite = ["foxqueen"] if near == "" else (["riverpatriarch"] if near == "blood" else ["banditking"]), boss = true})
 	return z
 
 ## Herb patches out there: [centre, radius, herbs, count, age floor].

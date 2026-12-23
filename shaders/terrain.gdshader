@@ -19,7 +19,7 @@ uniform float map_size = 1024.0;
 uniform vec3 grass_tint : source_color = vec3(0.78, 0.84, 0.66);
 uniform vec3 dry_tint : source_color = vec3(0.84, 0.76, 0.56);
 uniform float wet = 0.0;
-uniform vec3 snow_zone = vec3(54.0, 295.0, 85.0);   // x, z, radius of the Frost Pass snowfield
+uniform vec3 snow_zone = vec3(60.0, 300.0, 120.0);   // x, z, radius of the Frost Pass snowfield
 
 varying vec3 wpos;
 varying vec3 wnrm;

@@ -114,8 +114,8 @@ static func _build(w: World, r: int) -> void:
 		if ch != root: ch.reparent(root)
 	var tz := {pos = tp, r = 6.0, mult = body_mult(r), req = r, tire = 1.0 + 0.05 * (r - FIRST), name = "%s Proving Ring" % G.body_data(r).n}
 	w.train_zones.append(tz)
-	var sz := {id = "isle%d" % r, lvr = [r * 9, r * 9 + 8], pos = Vector2(hc.x, hc.z), r = 15.0, y = hc.y + 0.3, kinds = kinds(r), max = 5, respawn = 6.0,
-		elite = ["tiger", "master"] if r % 2 else ["ember", "frost"], elite_p = 0.12}
+	var sz := {id = "isle%d" % r, lvr = [r * 9, r * 9 + 8], pos = Vector2(hc.x, hc.z), r = 15.0, y = hc.y + 0.3, kinds = kinds(r), max = 8, respawn = 4.0,
+		elite = ["tiger", "master"] if r % 2 else ["ember", "frost"], elite_p = 0.12, boss = true}
 	if ground: sz.erase("y")   # on the ground: spawn on the terrain
 	w.spawn_zones.append(sz)
 	# far signs: the realm and the levels, readable from a long way off

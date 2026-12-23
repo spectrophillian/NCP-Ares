@@ -242,3 +242,13 @@ F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_us
 - Brighter moonlight and night ambience.
 - The flying cloud is gone (flight is always the sword); fast flight no longer makes the robe stream off and snap back.
 - Foes heal fully when you leave their range or they lose you.
+
+## Eepy batch 8: foes and the Frost Pass
+- Valley Guards and the new Righteous Enforcers (at the Hall of Radiant Virtue) leave you be, unless you walk the demonic path: then they hunt you on sight.
+- Renown: infamy grows more gently (innocents 12, sect disciples 24, righteous 36, guards 20, enforcers 25, × realm); putting down evil foes (the ones that attack on sight) earns a little renown back (bosses more).
+- Every regular foe returns 4 s after one dies. Each hunting ground now has its own overworld boss, back 30 s after it falls: Bandit King Zhao, the Nine-Tailed Matriarch, the Shrine Demon Lord, the Blood River Patriarch and the Iron Fang Elder join Iron Tiger Wu, the Renegade Sect Master and the Wardens.
+- Bigger populations everywhere (valley, outer lands, isles), and nothing spawns within 32 m of a qi or training ground.
+- Spirit stones from foes scale with their level (×3.2 a realm).
+- The Crimson Elder is far stronger: he fights at Golden Immortal VI with half again his old health and more damage. Only a cultivator near the peak of both ladders can win.
+- Tribulations pick a random shape for each volley (a bolt where you'll be, a ring with one gap, a line across your path, a cross, a scatter) on an uneven rhythm.
+- The Frost Pass is now a broad snowy shelf on the summit's flank (flat, so foes stay put), with stone stairways up from the valley and on to the summit gate; snow covers the whole mountain.

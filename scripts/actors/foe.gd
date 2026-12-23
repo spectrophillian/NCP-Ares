@@ -11,7 +11,21 @@ const TYPES := {
 	icewraith = {n = "Frozen Wraith", hp = 42.0, dmg = 14.0, spd = 4.2, mv = "bolt", xp = 16.0, reach = 15.0, stones = 4, element = "ice",
 		tech = [["nova", 0.0, 5.0, 0.4]]},
 	demon = {n = "Demonic Cultivator", hp = 40.0, dmg = 13.0, spd = 4.0, mv = "bolt", xp = 15.0, reach = 15.0, stones = 4},
-	guard = {n = "Valley Guard", hp = 52.0, dmg = 13.0, spd = 4.8, mv = "chop", xp = 12.0, reach = 2.3, stones = 3, calm = true, drops = {heavy = 0.08}},
+	guard = {n = "Valley Guard", hp = 52.0, dmg = 13.0, spd = 4.8, mv = "chop", xp = 12.0, reach = 2.3, stones = 3, calm = true, hunts_demonic = true, drops = {heavy = 0.08}},
+	# the righteous path's own: peaceful, unless you walk the demonic path
+	enforcer = {n = "Righteous Enforcer", hp = 58.0, dmg = 14.0, spd = 5.2, mv = "chop", xp = 15.0, reach = 2.4, stones = 4, calm = true, hunts_demonic = true,
+		tech = [["blink", 5.0, 14.0, 0.3]], drops = {gear = 0.05}},
+	# overworld bosses: one guards each hunting ground and returns 30 s after it falls
+	banditking = {n = "Bandit King Zhao", hp = 520.0, dmg = 16.0, spd = 5.0, mv = "chop", xp = 90.0, reach = 2.8, stones = 30, elite = true,
+		tech = [["slam", 4.0, 12.0, 0.45], ["burst", 0.0, 4.0, 0.5]], drops = {gear = 0.5}},
+	foxqueen = {n = "Nine-Tailed Matriarch", hp = 480.0, dmg = 15.0, spd = 8.0, mv = "lunge", xp = 90.0, reach = 7.0, stones = 28, elite = true,
+		tech = [["blink", 4.0, 16.0, 0.5], ["nova", 0.0, 5.0, 0.4]], drops = {gear = 0.5}},
+	demonlord = {n = "Shrine Demon Lord", hp = 650.0, dmg = 17.0, spd = 4.4, mv = "bolt", xp = 120.0, reach = 16.0, stones = 40, elite = true,
+		tech = [["fan", 7.0, 20.0, 0.45], ["nova", 0.0, 6.0, 0.5], ["blink", 4.0, 16.0, 0.3]], drops = {gear = 0.6, tier = 1}},
+	riverpatriarch = {n = "Blood River Patriarch", hp = 800.0, dmg = 18.0, spd = 5.0, mv = "chop", xp = 150.0, reach = 2.8, stones = 50, elite = true, drain = true,
+		tech = [["blink", 5.0, 16.0, 0.4], ["burst", 0.0, 4.5, 0.5], ["fan", 7.0, 18.0, 0.35]], drops = {gear = 0.8, tier = 1}},
+	fangelder = {n = "Iron Fang Elder", hp = 900.0, dmg = 18.0, spd = 4.6, mv = "chop", xp = 150.0, reach = 2.9, stones = 50, elite = true,
+		tech = [["slam", 4.0, 13.0, 0.5], ["burst", 0.0, 4.0, 0.45]], drops = {heavy = 0.2, gear = 0.8, tier = 1}},
 	# foes with techniques. tech: [move, min dist, max dist, chance per decision]; drops: manual chances, gear chance, tier bonus
 	rogue = {n = "Rogue Disciple", hp = 40.0, dmg = 13.0, spd = 5.0, mv = "chop", xp = 14.0, reach = 2.4, stones = 3,
 		tech = [["bolt", 6.0, 15.0, 0.45]], drops = {sense = 0.12}},
@@ -32,7 +46,7 @@ const TYPES := {
 		tech = [["blink", 5.0, 14.0, 0.3]], drops = {gear = 0.05}},
 	fang = {n = "Iron Fang Brother", hp = 62.0, dmg = 15.0, spd = 4.8, mv = "chop", xp = 18.0, reach = 2.5, stones = 5,
 		tech = [["slam", 4.0, 11.0, 0.35]], drops = {heavy = 0.06, gear = 0.05}},
-	boss = {n = "The Crimson Elder", hp = 4000.0, dmg = 20.0, spd = 6.2, mv = "swing", xp = 60.0, reach = 3.6, stones = 60, pressure = true},
+	boss = {n = "The Crimson Elder", hp = 6000.0, dmg = 24.0, spd = 6.2, mv = "swing", xp = 60.0, reach = 3.6, stones = 60, pressure = true},
 }
 const MOVES := {chop = [0.55, 0.3, 0.8], lunge = [0.5, 0.42, 1.0], bolt = [0.7, 0.25, 1.3], swing = [0.42, 0.28, 0.4], fan = [0.7, 0.3, 0.7], slam = [0.95, 0.3, 1.0],
 	blink = [0.45, 0.12, 0.1], burst = [0.9, 0.25, 0.9], nova = [1.15, 0.3, 1.0]}
@@ -117,6 +131,21 @@ func setup(kind: String, level: int, at: Vector3, zone_id := "") -> void:
 			rig.set_param("aura_col", Color("c01830")); rig.set_param("aura", 0.2)
 		"fang":
 			make_rig({mh = "bandit", robe = Color("5a5a3a"), trim = Color("c08a2a"), pants = Color("2a2a1e"), hat = "band", sword = true, robe_len = 0.5, sleeves = false, skin = Color("a8744c"), scale = 1.08})
+		"enforcer":
+			make_rig({mh = "disciple_m", robe = Color("e8e4d8"), trim = Color("2a6a8a"), pants = Color("c8c4b8"), sword = true, robe_len = 0.85, crown = true})
+			rig.set_param("aura_col", Color("9fe0ff")); rig.set_param("aura", 0.2)
+		"banditking":
+			make_rig({mh = "bandit", robe = Color("4a2a1a"), trim = Color("c08a2a"), pants = Color("2a1a10"), hat = "band", saber = true, blade_scale = 1.4, scale = 1.35, robe_len = 0.55, sleeves = false, skin = Color("a8744c"), beard = true})
+			rig.set_param("aura_col", Color("ffb040")); rig.set_param("aura", 0.4)
+		"demonlord":
+			make_rig({mh = "demon", robe = Color("2a0a1a"), trim = Color("ff3a2a"), pants = Color("140810"), hat = "demon", mask = true, flare = 0.5, robe_len = 1.0, scale = 1.4})
+			rig.set_param("aura_col", Color("ff2a3a")); rig.set_param("aura", 0.75)
+		"riverpatriarch":
+			make_rig({mh = "boss", robe = Color("7a0a14"), trim = Color("1a0406"), pants = Color("2a0a0c"), hair = Color("2a1a1a"), saber = true, blade_scale = 1.4, scale = 1.35, long_hair = true, beard = true})
+			rig.set_param("aura_col", Color("c01830")); rig.set_param("aura", 0.7)
+		"fangelder":
+			make_rig({mh = "bandit", robe = Color("3a3a2a"), trim = Color("d0a040"), pants = Color("1e1e14"), hat = "band", sword = true, blade_scale = 1.3, scale = 1.4, robe_len = 0.6, sleeves = false, skin = Color("a06a44"), beard = true})
+			rig.set_param("aura_col", Color("e0c060")); rig.set_param("aura", 0.55)
 		"guard":
 			make_rig({mh = "disciple_m", robe = Color("38506e"), trim = Color("16202c"), pants = Color("2a3038"), hat = "douli", saber = true, robe_len = 0.6, skin = Color("c99a72")})
 		"bandit":
@@ -127,8 +156,11 @@ func setup(kind: String, level: int, at: Vector3, zone_id := "") -> void:
 		"boss":
 			make_rig({mh = "boss", robe = Color("8e1a12"), trim = Color("1d1414"), pants = Color("1d1414"), hair = Color("e8e4da"), beard = true, saber = true, blade_scale = 1.45, scale = 1.4, long_hair = true, crown = true})
 			rig.set_param("aura_col", Color("ff3a1a")); rig.set_param("aura", 0.6)
-		"fox", "frostfox":
+		"fox", "frostfox", "foxqueen":
 			_make_fox()
+			if kind == "foxqueen":
+				fox.scale *= 1.9
+				fox_mat.albedo_color = Color("f8e8d0"); fox_mat.emission = Color("ff9a3a"); fox_mat.emission_energy_multiplier = 0.5
 			if kind == "frostfox":
 				fox.scale *= 1.25
 				fox_mat.albedo_color = Color("eef6ff"); fox_mat.emission = Color("8fd8ff"); fox_mat.emission_energy_multiplier = 0.6
@@ -272,7 +304,8 @@ func _physics_process(dt: float) -> void:
 		if t > 5.0:
 			t = 0.0; var ang := randf() * TAU; var q := randf_range(2.0, 9.0)
 			goal = home + Vector3(sin(ang) * q, 0, cos(ang) * q)
-		if up and ((d < 14.0 and p.state != "sit" and not f.get("calm", false)) or (isb and d < 42.0) or awake):
+		var peaceful: bool = f.get("calm", false) and not (G.path == "demonic" and f.get("hunts_demonic", false))   # guards and the righteous hunt the demonic
+		if up and ((d < (22.0 if f.get("hunts_demonic", false) else 14.0) and (p.state != "sit" or not peaceful and f.get("hunts_demonic", false)) and not peaceful) or (isb and d < 42.0) or awake):
 			s = "chase"; awake = true
 			if isb and not Main.I.director.boss_engaged: Main.I.director.engage_boss()
 	elif s == "chase":

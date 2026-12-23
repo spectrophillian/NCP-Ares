@@ -68,6 +68,7 @@ static func _ex(x: int, base: float, tail: float) -> float:
 	return pow(base, mini(x, K_TAIL - 1)) * pow(tail, maxi(0, x - K_TAIL + 1))
 const NUMERALS := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"]
 const BOSS_LVL := 27        # Golden Core I: the Crimson Elder comes down to meet you
+const BOSS_FIGHT_LVL := 104 # ...but he fights at Golden Immortal VI: only a cultivator near the peak of both ladders can win
 
 # Body realms: a separate ladder (health and damage), raised by training, fighting and taking blows.
 const BODY := [
@@ -418,7 +419,12 @@ const DARK := {
 
 func on_kill(foe: String) -> void:
 	kills += 1
-	if foe == "guard": rep -= 60.0 * (1 + realm())
+	# renown: cutting down the good (guards, the righteous) is infamy; putting down evil things that attack on sight
+	# earns a little standing back
+	if foe == "guard": rep -= 20.0 * (1 + realm())
+	elif foe == "enforcer": rep -= 25.0 * (1 + realm())
+	elif Foe.TYPES.has(foe) and not Foe.TYPES[foe].get("calm", false) and foe != "boss":
+		rep += (6.0 if Foe.TYPES[foe].get("elite", false) else 1.5) * (1 + realm())
 	# the beast path earns renown hunting the demonic sects
 	if path == "beast" and foe in ["blood", "riverblade", "demon", "master", "ember"]:
 		rep += 25.0 * (1 + realm())
@@ -698,7 +704,7 @@ func beast_k() -> float:
 	return minf(0.8, 0.1 * log(1.0 + rep) / log(10.0))
 ## Strike down an innocent (demonic path only): villagers, sect disciples and righteous disciples.
 func on_innocent(kind: String) -> void:
-	var w: float = {innocent = 40.0, sect = 80.0, righteous = 120.0}.get(kind, 40.0)
+	var w: float = {innocent = 12.0, sect = 24.0, righteous = 36.0}.get(kind, 12.0)
 	rep -= w * (1.0 + realm())
 	var got := gain_blood(1.0 if kind == "innocent" else 2.0)
 	toast.emit("%s falls. Infamy +%s%s" % [{innocent = "An innocent", sect = "A sect disciple", righteous = "A righteous disciple"}.get(kind, "Someone"), fmt(w * (1.0 + realm())), "  ·  +%d blood stone%s" % [got, "" if got == 1 else "s"] if got > 0 else ""], Color("e0465a"))
@@ -878,6 +884,9 @@ func learn_tech(k: String) -> bool:
 	return true
 
 ## Stone values grow with rank so prices keep pace: about ×2 per major realm.
+## Spirit stones a defeated foe of level l is worth, per stone: ×3.2 a realm, so stronger foes pay far better.
+func foe_stone_worth(l: int) -> float:
+	return stone_scale(l) * pow(1.6, mini(l, K_TAIL) / 9.0) * (1.0 + maxi(0, l - K_TAIL) * 0.02)
 func stone_scale(l := -1) -> float:
 	var x := lvl if l < 0 else l
 	return pow(2.0, mini(x, K_TAIL) / 9.0) * (1.0 + maxi(0, x - K_TAIL) * 0.02)
