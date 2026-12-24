@@ -6,6 +6,7 @@ const GRAV := 25.0
 var rig: Rig
 var yaw := 0.0          # facing; forward = (sin yaw, 0, cos yaw)
 var flash := 0.0
+var _flash_shown := 0.0
 var air := false
 var size := 1.0
 
@@ -39,7 +40,7 @@ func dir_to(o: Node3D) -> Vector3:
 func sync_rig(dt: float) -> void:
 	rig.rotation.y = yaw + PI
 	flash = maxf(0.0, flash - dt * 5.0)
-	rig.set_param("flash", flash)
+	if flash != _flash_shown: _flash_shown = flash; rig.set_param("flash", flash)   # every set re-uploads each of the body's ~14 materials
 
 func ground_y() -> float:
 	return Terrain.h(global_position.x, global_position.z)

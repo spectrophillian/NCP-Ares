@@ -330,6 +330,22 @@ func build(mat: Material) -> void:
 			var hl := h_at_grid(ix - 1, iz); var hr := h_at_grid(ix + 1, iz); var hd := h_at_grid(ix, iz - 1); var hu := h_at_grid(ix, iz + 1)
 			nrm[iz * N + ix] = Vector3(hl - hr, 2.0 * RES, hd - hu).normalized()
 	var chunks := (N - 1) / CHUNK
+	# distant chunks use every 2nd, then every 4th height; a skirt hangs from their edges so no gap shows between levels
+	var coarse := {}
+	for step: int in [2, 4]:
+		var ix2 := PackedInt32Array(); var w2 := CHUNK + 1; var c2 := CHUNK / step
+		for j in c2:
+			for i in c2:
+				var a := (j * w2 + i) * step; var r := a + step; var d := a + w2 * step
+				if (i + j) % 2 == 0: ix2.append_array([a, r, d, r, d + step, d])
+				else: ix2.append_array([a, d + step, d, a, r, d + step])
+		for side in 4:   # skirt vertices follow the grid, one row per side
+			for i in c2:
+				var e0: int = [i * step, CHUNK * w2 + i * step, i * step * w2, i * step * w2 + CHUNK][side]
+				var e1: int = [(i + 1) * step, CHUNK * w2 + (i + 1) * step, (i + 1) * step * w2, (i + 1) * step * w2 + CHUNK][side]
+				var s0 := w2 * w2 + side * w2 + i * step; var s1 := s0 + step
+				ix2.append_array([e0, s0, e1, e1, s0, s1] if side == 0 or side == 3 else [e0, e1, s0, e1, s1, s0])
+		coarse[Builder.lod_edge(130.0 if step == 2 else 300.0)] = ix2
 	for cz in chunks:
 		for cx in chunks:
 			var v := PackedVector3Array(); var nn := PackedVector3Array(); var idx := PackedInt32Array()
@@ -344,9 +360,13 @@ func build(mat: Material) -> void:
 					# alternate the diagonal for a less striped look
 					if (i + j) % 2 == 0: idx.append_array([a, a + 1, a + w, a + 1, a + w + 1, a + w])
 					else: idx.append_array([a, a + w + 1, a + w, a, a + 1, a + w + 1])
+			for side in 4:
+				for i in w:
+					var e: int = [i, CHUNK * w + i, i * w, i * w + CHUNK][side]
+					v.append(v[e] - Vector3(0, 4.0, 0)); nn.append(nn[e])
 			var arr := []; arr.resize(Mesh.ARRAY_MAX)
 			arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nn; arr[Mesh.ARRAY_INDEX] = idx
-			var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], coarse)
 			var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # self-shadowing acnes under vertex lighting
 			mi.visibility_range_end = 1000.0   # past this the fog has swallowed it (scaled by the view-distance option)

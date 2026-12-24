@@ -47,7 +47,7 @@ var spin := 1.0
 var _layers: Array[MeshInstance3D] = []
 var _defs: Array = []
 var _ang: Array[float] = []
-var _mote_t := 0.0
+var _motes: GPUParticles3D   # rising from the seal, in its colours
 
 func _ready() -> void:
 	top_level = true
@@ -94,6 +94,14 @@ func build(kind: String, realm: int, path: String) -> void:
 		var mi := Taiji.disc(L[0], L[1], pal[L[4]], 1.0 if _layers.is_empty() else 0.8, glow, path == "demonic")
 		mi.position.y = 0.035 + _layers.size() * 0.006
 		add_child(mi); _layers.append(mi); _ang.append(randf() * TAU); _defs.append(L)
+	if tier < 2: return
+	if _motes == null:   # beside the seal, not under it: the last ones rise on after it has faded
+		_motes = Fx.stream(get_parent(), 0.1, 1.6)
+		var pm := _motes.process_material as ParticleProcessMaterial
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING; pm.emission_ring_axis = Vector3.UP; pm.emission_ring_height = 0.0
+	var m := _motes.process_material as ParticleProcessMaterial
+	m.emission_ring_radius = _defs[-1][1]; m.emission_ring_inner_radius = 0.3 * float(_defs[-1][1])
+	Fx.set_stream(_motes, 3.0 + tier * 1.5, 1.2 + tier * 0.12, _layers.map(func(l): return (l.material_override as StandardMaterial3D).albedo_color * 0.6))
 
 static func disc(kind: String, radius: float, c: Color, alpha := 1.0, glow := 1.8, dark := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(radius * 2.0, radius * 2.0); mi.mesh = pm
@@ -113,6 +121,7 @@ static func disc(kind: String, radius: float, c: Color, alpha := 1.0, glow := 1.
 
 func step(dt: float, active: bool, at: Vector3, zone_mult := 1.0) -> void:
 	on = active
+	if _motes: _motes.emitting = on and tier >= 2
 	shown = move_toward(shown, 1.0 if on else 0.0, dt * (0.9 if on else 2.0))
 	visible = shown > 0.001
 	if not visible: return
@@ -132,13 +141,7 @@ func step(dt: float, active: bool, at: Vector3, zone_mult := 1.0) -> void:
 		# a slow wave of light runs outward through the rings
 		var wave := 0.5 + 0.5 * sin(tm * 2.2 - i * 0.9)
 		m.albedo_color.a = k * (0.95 if i == 0 else 0.55 + 0.35 * wave)
-	if on and tier >= 2:
-		_mote_t += dt * (3.0 + tier * 1.5)
-		while _mote_t > 1.0:
-			_mote_t -= 1.0
-			var a := randf() * TAU; var r: float = float(_defs[n - 1][1]) * randf_range(0.3, 1.0)
-			var c: Color = (_layers[randi() % n].material_override as StandardMaterial3D).albedo_color
-			Fx.motes(at + Vector3(cos(a) * r, 0.1, sin(a) * r), Color(c.r, c.g, c.b) * 0.6, 1, 0.1, 1.6, 1.2 + tier * 0.12)
+	if _motes: _motes.global_position = at + Vector3(0, 0.1, 0)
 
 # ───────────── textures ─────────────
 static func tex(kind: String) -> Texture2D:

@@ -87,10 +87,11 @@ func _refresh() -> void:
 	else:
 		body.visible = on; glow.visible = on
 
-var _t := 0.0
+var _t := randf()
 func _process(dt: float) -> void:
 	_t += dt
 	if _t > 1.0: _t = 0.0; _refresh()
+	if Main.I == null or Main.I.player == null or global_position.distance_squared_to(Main.I.player.global_position) > 4900.0: return   # no sparkles past 70 m
 	if kind == "waystone":
 		if randf() < dt * 2.0: Fx.motes(global_position + Vector3(randf_range(-0.4, 0.4), 2.0, randf_range(-0.4, 0.4)), glow.light_color, 1, 0.08, 1.2, 0.8)
 	elif available() and randf() < dt * (1.5 if kind == "herb" else (0.6 if rarity == "common" else 2.0)):

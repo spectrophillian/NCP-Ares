@@ -626,6 +626,8 @@ func _physics_process(dt: float) -> void:
 	if _beacon_t <= 0.0: _beacon_t = 1.0; world().update_beacons(); Isles.update(world())
 	_lod_t -= dt
 	if _lod_t <= 0.0: _lod_t = 0.5; _step_lod()
+	_rate_t -= dt
+	if _rate_t <= 0.0: _rate_t = 0.2; _step_rates()
 	_step_spawns(dt)
 	_step_shots(dt)
 	_step_blades(dt)
@@ -648,6 +650,16 @@ func _step_assistants(dt: float) -> void:
 		if is_instance_valid(pk) and pk.kind == "herb" and pk.available(): ready.append(pk)
 	if ready.is_empty(): return
 	ready.pick_random().harvest(true)
+
+## Bodies far away, or behind the camera, move their bones at 30 or 15 poses a second instead of 60.
+var _rate_t := 0.0
+func _step_rates() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return
+	for e in foes + Main.I.npcs:
+		if not is_instance_valid(e) or not e.visible or e.rig == null: continue
+		var at: Vector3 = e.global_position + Vector3.UP; var d := at.distance_to(cam.global_position)
+		e.rig.set_rate(4 if d > 70.0 or (d > 14.0 and not cam.is_position_in_frustum(at)) else (2 if d > 30.0 else 1))
 
 ## Far actors sleep: no AI, animation or drawing until the player comes near again.
 func _step_lod() -> void:

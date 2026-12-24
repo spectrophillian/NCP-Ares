@@ -43,7 +43,7 @@ func _ready() -> void:
 	await shot("meditate")
 	# walk out of the array
 	Input.action_press("move_f"); await wait(1.2); Input.action_release("move_f")
-	await shot("courtyard"); print("fps sect: ", Engine.get_frames_per_second(), " gpu ms ", RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), " process ms ", Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
+	await shot("courtyard"); print("fps sect: ", Engine.get_frames_per_second(), " gpu ms ", Main.I.world.atmo.gpu_ms(), " process ms ", Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 	# talk to the alchemist
 	G.stones = 30
 	var alch: Node3D = m.npcs.filter(func(n): return n.id == "alchemist")[0]
@@ -73,7 +73,7 @@ func _ready() -> void:
 	p.press("r"); await wait(0.9)
 	await shot("swords")
 	await wait(1.5)
-	await shot("fight"); print("fps in combat: ", Engine.get_frames_per_second(), " gpu ms ", RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), " cpu ms ", RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()), " process ms ", Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, " physics ms ", Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+	await shot("fight"); print("fps in combat: ", Engine.get_frames_per_second(), " gpu ms ", Main.I.world.atmo.gpu_ms(), " cpu ms ", Main.I.world.atmo.cpu_ms(), " process ms ", Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, " physics ms ", Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 	# ride the sword
 	p.press("jump"); await wait(0.25); p.press("jump"); await wait(0.25); p.press("jump"); await wait(0.1)
 	Input.action_press("move_f"); Input.action_press("jump"); await wait(1.5); Input.action_release("jump")
@@ -796,14 +796,14 @@ func _ready() -> void:
 		m.hud.settings.retro = combo[0] == "448"; m.hud.settings.shadows = "ultra" if combo[0] == "native" else "high"
 		m.hud.apply_settings(); await wait(1.2)
 		await shot("gfx_%s_%s" % [combo[0], combo[1]])
-		print("gfx %s %s %s: scale %.2f gpu ms %.2f" % [combo[0], combo[1], combo[2], get_viewport().scaling_3d_scale, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())])
+		print("gfx %s %s %s: scale %.2f gpu ms %.2f" % [combo[0], combo[1], combo[2], (Main.I.world.atmo._sub if Main.I.world.atmo._small else get_viewport()).scaling_3d_scale, Main.I.world.atmo.gpu_ms()])
 	# lighting A/B in the courtyard
 	tp(p, 6, -150, PI); m.cam.pitch = -0.15
 	for lt in ["ps2", "enhanced"]:
 		for k in ["res", "upscale", "aa", "retro", "shadows"]: m.hud.settings[k] = {res = "448", upscale = "bilinear", aa = "off", retro = true, shadows = "high"}[k]
 		m.hud.settings.lighting = lt; m.hud.apply_settings(); await wait(1.5)
 		await shot("look_%s" % lt)
-		print("lighting %s: gpu ms %.2f" % [lt, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())])
+		print("lighting %s: gpu ms %.2f" % [lt, Main.I.world.atmo.gpu_ms()])
 	for k in keep: m.hud.settings[k] = keep[k]
 	m.hud.apply_settings()
 	for f in foes_new: if is_instance_valid(f): f.queue_free()
@@ -828,7 +828,8 @@ func _ready() -> void:
 		var left0: int = d.trib.left
 		p.qi = p.max_qi(); p.ride = true; p.ride_y = p.global_position.y + 10.0
 		await wait(1.5)
-		print("wrath after flying: %s, strikes left %d -> %d, pending bolts %d" % [d.trib.wrath, left0, d.trib.left, d.strikes.size()])
+		if d.trib: print("wrath after flying: %s, strikes left %d -> %d, pending bolts %d" % [d.trib.wrath, left0, d.trib.left, d.strikes.size()])
+		else: print("wrath after flying: %d strikes left, over within 1.5 s" % left0)   # with one left, the last two can fall this fast
 		await shot("trib_wrath")
 		p.ride = false; await wait(1.0)
 		p.god = false

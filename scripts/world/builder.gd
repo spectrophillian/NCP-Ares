@@ -1,8 +1,12 @@
 class_name Builder
 extends RefCounted
-## Accumulates primitive geometry per material, then commits one merged MeshInstance3D per material plus collision.
+## Accumulates primitive geometry per material and per 48 m block of ground, then commits one merged MeshInstance3D for each,
+## plus collision. (One mesh per material for a whole site was never out of view, so all of it was drawn wherever you looked.)
+## Roofs are far denser than anything else: each stays an instance of its own, with distance levels.
 
-var tools := {}      # Material -> SurfaceTool
+const BLOCK := 48.0
+var tools := {}      # Material -> {block -> SurfaceTool}
+var roofs := []      # [ArrayMesh, Material, Transform3D, casts shadow]
 var shapes := []     # [Shape3D, Transform3D]
 var lights := []     # [Vector3, Color, energy, range]
 var root: Node3D
@@ -11,14 +15,23 @@ func _init(parent: Node3D, name := "Build") -> void:
 	if parent == null: return   # a scratch builder (see roof): geometry only, never committed
 	root = Node3D.new(); root.name = name; parent.add_child(root)
 
-func _st(mat: Material) -> SurfaceTool:
-	if not tools.has(mat):
-		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); tools[mat] = st
-	return tools[mat]
+func _st(mat: Material, at := Vector3.ZERO) -> SurfaceTool:
+	if not tools.has(mat): tools[mat] = {}
+	var blocks: Dictionary = tools[mat]; var b := Vector2i(floori(at.x / BLOCK), floori(at.z / BLOCK))
+	if not blocks.has(b):
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); blocks[b] = st
+	return blocks[b]
 
 func mesh(m: Mesh, mat: Material, xf: Transform3D) -> void:
 	for s in m.get_surface_count():
-		_st(mat).append_from(m, s, xf)
+		_st(mat, xf.origin).append_from(m, s, xf)
+
+## Share equal vertices (primitives and roofs come as loose triangles, each lit three times over) and drop the
+## tangents: no surface in the game has a normal map.
+static func _finish(st: SurfaceTool) -> Array:
+	st.index()
+	var a := st.commit_to_arrays(); a[Mesh.ARRAY_TANGENT] = null
+	return a
 
 static func xf(pos: Vector3, yaw := 0.0, scl := Vector3.ONE, pitch := 0.0, roll := 0.0) -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(pitch, yaw, roll)).scaled(scl), pos)
@@ -47,7 +60,7 @@ func cyl(r_top: float, r_bot: float, h: float, pos: Vector3, mat: Material, side
 			shapes.append([cv, xf(pos)])
 
 func sphere(r: float, pos: Vector3, mat: Material, scl := Vector3.ONE) -> void:
-	var s := SphereMesh.new(); s.radius = r; s.height = r * 2; s.radial_segments = 16; s.rings = 8
+	var s := SphereMesh.new(); s.radius = r; s.height = r * 2; s.radial_segments = 16 if r > 0.5 else (12 if r > 0.25 else 8); s.rings = s.radial_segments / 2
 	mesh(s, mat, xf(pos, 0, scl))
 
 func light(pos: Vector3, c := Color("ffb85c"), energy := 1.6, rng := 9.0) -> void:
@@ -55,11 +68,10 @@ func light(pos: Vector3, c := Color("ffb85c"), energy := 1.6, rng := 9.0) -> voi
 
 func commit(shadows := true) -> Node3D:
 	for mat in tools:
-		var st: SurfaceTool = tools[mat]
-		st.generate_tangents()
-		var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(mi)
+		for b in tools[mat]:
+			var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _finish(tools[mat][b]))
+			_instance(m, mat, Transform3D.IDENTITY, shadows)
+	for r in roofs: _instance(r[0], r[1], r[2], shadows and r[3])
 	if shapes.size():
 		var body := StaticBody3D.new(); body.collision_layer = 1
 		for s in shapes:
@@ -70,8 +82,13 @@ func commit(shadows := true) -> Node3D:
 		o.shadow_enabled = false; o.light_volumetric_fog_energy = 2.0; o.distance_fade_enabled = true; o.distance_fade_begin = 90.0; o.distance_fade_length = 30.0
 		root.add_child(o)
 		if l[2] >= 1.0: Glow.add(root.transform * (l[0] as Vector3), l[1], clampf(l[2] * 0.6, 0.6, 3.0))
-	tools.clear(); shapes.clear(); lights.clear()
+	tools.clear(); shapes.clear(); lights.clear(); roofs.clear()
 	return root
+
+func _instance(m: Mesh, mat: Material, X: Transform3D, shadows: bool) -> void:
+	var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat; mi.transform = X
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
 
 # ───────────── roofs ─────────────
 ## Hip-and-gable roof with concave slopes, lifted corners and real barrel-tile corrugation.
@@ -85,19 +102,18 @@ func roof(pos: Vector3, yaw: float, hw: float, hd: float, h: float, ridge := 0.5
 		var sb = get_script().new(null)
 		sb._roof_raw(Vector3.ZERO, 0.0, hw, hd, h, ridge, true)
 		var parts := []
-		for mat in sb.tools: parts.append([mat, (sb.tools[mat] as SurfaceTool).commit()])
-		_roof_cache[key] = {parts = parts, shape = sb.shapes[0][0]}
+		for mat in sb.tools: for b in sb.tools[mat]: parts.append([mat, (sb.tools[mat][b] as SurfaceTool).commit()])
+		_roof_cache[key] = {parts = parts, shape = sb.shapes[0][0], shells = sb.roofs}
 	var rc: Dictionary = _roof_cache[key]
 	var X := Transform3D(Basis(Vector3.UP, yaw), pos)
 	for part in rc.parts: mesh(part[1], part[0], X)
+	for sh in rc.shells: roofs.append([sh[0], sh[1], X, sh[3]])
 	if collide: shapes.append([rc.shape, X])
 
 func _roof_raw(pos: Vector3, yaw: float, hw: float, hd: float, h: float, ridge := 0.55, collide := true) -> void:
 	var tile := Mats.roof(); var under := Mats.pbr("wood_floor_worn", 2.0, Color("6a4e3a"), -1.0, "under", true); var trim := Mats.lacquer()
 	var nu := int(hw * 2.0 / 0.14) + 1; var nv := int(hd * 2.0 / 0.35) + 1
 	nu = mini(nu, 260); nv = mini(nv, 60)
-	var top := SurfaceTool.new(); top.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var bot := SurfaceTool.new(); bot.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var B := Basis(Vector3.UP, yaw)
 	var hf := func(u: float, v: float) -> Vector2:
 		var au := absf(u); var av := absf(v)
@@ -119,18 +135,25 @@ func _roof_raw(pos: Vector3, yaw: float, hw: float, hd: float, h: float, ridge :
 			else: cor = 0.075 * pow(absf(sin(PI * z / 0.28)), 0.6)
 			row.append(Vector3(x, r.x + cor * (1.0 - smoothstep(0.92, 1.0, maxf(absf(u), absf(v)))), z))
 		grid.append(row)
-	for j in nv - 1:
-		for i in nu - 1:
-			var a: Vector3 = grid[j][i]; var b: Vector3 = grid[j][i + 1]; var c: Vector3 = grid[j + 1][i]; var d: Vector3 = grid[j + 1][i + 1]
-			# tiles face up, the boarded underside faces down (these were swapped: roofs were see-through from above)
-			for p in [a, b, c, b, d, c]: top.set_uv(Vector2(p.x, p.z)); top.add_vertex(B * p + pos)
-			for p in [a, c, b, b, c, d]: bot.set_uv(Vector2(p.x, p.z)); bot.add_vertex(B * (p - Vector3(0, 0.22, 0)) + pos)
-	top.generate_normals(); bot.generate_normals()
-	_st(tile).append_from(top.commit(), 0, Transform3D.IDENTITY)
-	_st(under).append_from(bot.commit(), 0, Transform3D.IDENTITY)
+	# The tiled top and the boarded underside, each with coarser versions for distance. The corrugation runs down the slope,
+	# so close by the grid can be thinned that way first; past 40 m (under two pixels a tile) a smooth sheet at its mean height does.
+	var at := func(u: float, v: float) -> Vector3: return Vector3(u * hw, (hf.call(u, v) as Vector2).x + 0.0375, v * hd)
+	var smooth := func(n: int, m: int) -> Array:
+		var g := []
+		for j in m:
+			var row := []
+			for i in n: row.append(at.call(-1.0 + 2.0 * i / (n - 1), -1.0 + 2.0 * j / (m - 1)))
+			g.append(row)
+		return g
+	var thin := []
+	for j in range(0, nv - 1, 3): thin.append(grid[j])
+	thin.append(grid[nv - 1])
+	var mid_g: Array = smooth.call(clampi(int(hw * 1.8), 9, 33), clampi(int(hd * 1.8), 5, 21)); var far_g: Array = smooth.call(clampi(int(hw * 0.7), 7, 13), clampi(int(hd * 0.7), 5, 11))
+	roofs.append([_shell([grid, thin, mid_g, far_g], [16.0, 40.0, 110.0], 0.0, B, pos), tile, Transform3D.IDENTITY, true])
+	roofs.append([_shell([grid, mid_g, far_g], [12.0, 60.0], -0.22, B, pos), under, Transform3D.IDENTITY, false])   # the top already casts the shadow
 	# fascia board around the eaves
-	var n := 48
 	for side in 4:
+		var n := clampi(int((hw if side < 2 else hd) * 2.0 / 0.6), 6, 48)
 		for k in n:
 			var s0 := -1.0 + 2.0 * k / n; var s1 := -1.0 + 2.0 * (k + 1) / n
 			var u0: float; var v0: float; var u1: float; var v1: float
@@ -156,7 +179,7 @@ func _roof_raw(pos: Vector3, yaw: float, hw: float, hd: float, h: float, ridge :
 		box(Vector3(0.3, 0.9, 0.3), e, ridge_mat, yaw, false, 0.0, sx * 0.35)
 		sphere(0.16, e + B * Vector3(sx * 0.18, 0.45, 0), Mats.gold())
 		for sz: float in [-1.0, 1.0]:
-			var steps := 10
+			var steps := clampi(int(hd * 2.0), 4, 10)
 			for k in steps:
 				var t0 := float(k) / steps; var t1 := float(k + 1) / steps
 				var ua := lerpf(ridge, 0.98, t0) * sx; var va := t0 * 0.98 * sz
@@ -175,6 +198,37 @@ func _roof_raw(pos: Vector3, yaw: float, hw: float, hd: float, h: float, ridge :
 		pts.append(Vector3(0, h, 0))
 		var cs := ConvexPolygonShape3D.new(); cs.points = pts
 		shapes.append([cs, Transform3D(B, pos)])
+
+## One mesh from several grids of points: the first is drawn close by, each next one from its distance (m) on.
+## `dy` below zero turns it over: an underside that far below.
+func _shell(grids: Array, dists: Array, dy: float, B: Basis, pos: Vector3) -> ArrayMesh:
+	var V := PackedVector3Array(); var N := PackedVector3Array(); var idx: PackedInt32Array; var lods := {}
+	for g in grids.size():
+		var grid: Array = grids[g]; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for row: Array in grid: for p: Vector3 in row: st.add_vertex(B * (p + Vector3(0, dy, 0)) + pos)
+		var w: int = grid[0].size()
+		for j in grid.size() - 1:
+			for i in w - 1:
+				var a := j * w + i
+				# tiles face up, the boarded underside faces down
+				for k: int in ([a, a + 1, a + w, a + 1, a + w + 1, a + w] if dy >= 0.0 else [a, a + w, a + 1, a + 1, a + w, a + w + 1]): st.add_index(k)
+		st.generate_normals()
+		var arr := st.commit_to_arrays(); var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		if ix.is_empty(): for k in arr[Mesh.ARRAY_VERTEX].size(): ix.append(k)
+		var base := V.size()
+		V.append_array(arr[Mesh.ARRAY_VERTEX]); N.append_array(arr[Mesh.ARRAY_NORMAL])
+		for k in ix.size(): ix[k] += base
+		if g == 0: idx = ix
+		else: lods[lod_edge(dists[g - 1])] = ix
+	var out := []; out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = V; out[Mesh.ARRAY_NORMAL] = N; out[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], lods)
+	return m
+
+## The engine switches levels by size on screen; this gives the size that makes one take over at `dist` metres
+## (at the default "PS2" detail setting, 62 degree view; farther with a finer setting).
+static func lod_edge(dist: float) -> float:
+	return dist * 2.0 * tan(deg_to_rad(62.0) * 0.5) * 16.0 / 9.0 * 28.0 / 1920.0
 
 # ───────────── buildings ─────────────
 func platform(pos: Vector3, yaw: float, hw: float, hd: float, h: float, mat: Material = null) -> void:

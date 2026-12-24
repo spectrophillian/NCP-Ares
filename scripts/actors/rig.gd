@@ -127,6 +127,8 @@ func setup(l: Dictionary) -> void:
 	anim.playback_default_blend_time = 0.15
 	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
 	_dress(l)
+	# clothes are layers a few millimetres apart: at the world's coarse detail setting the one beneath pokes through as grey patches
+	for g: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false): g.lod_bias = 2.0
 	if garments and not "nocloth" in OS.get_cmdline_user_args():
 		cloth = ClothSim.new(); skel.add_child(cloth)
 
@@ -891,6 +893,23 @@ func take_root_motion() -> Vector3:
 	_last_rm = now
 	if d.length() > 1.0: return Vector3.ZERO  # looped or restarted
 	return Vector3(-d.x, 0, -d.y) * scale.x
+
+## Animate every `k`th physics tick: far bodies are a few pixels tall, yet each pose moves ~200 bones and re-skins a dozen meshes.
+var _rate := 1
+var _rate_n := 0
+var _rate_dt := 0.0
+func set_rate(k: int) -> void:
+	if k == _rate or anim == null: return
+	_rate = k
+	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS if k == 1 else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_rate_n = randi() % maxi(1, k); set_physics_process(k > 1)
+
+func _physics_process(dt: float) -> void:
+	if _rate <= 1: set_physics_process(false); return
+	_rate_n += 1; _rate_dt += dt
+	if _rate_n % _rate: return
+	if anim: anim.advance(_rate_dt)
+	_rate_dt = 0.0
 
 func set_param(p: String, v: Variant) -> void:
 	for m in mats:

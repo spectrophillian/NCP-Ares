@@ -69,54 +69,75 @@ static func kick(s: float, stop := 0.0) -> void:
 	I.hitstop = maxf(I.hitstop, stop)
 
 # ───────────── particles ─────────────
-## Materials are cached by their settings: a burst used to build two materials, a curve and a mesh every
-## call, and the motes trailing every flying blade and qi bolt called it dozens of times a second.
-static var _pm_cache := {}
-static var _dm_cache := {}
-static func _proc_mat(speed: float, grav: float, up: float) -> ParticleProcessMaterial:
-	var key := Vector3(speed, grav, up)
-	if _pm_cache.has(key): return _pm_cache[key]
+static func burst(pos: Vector3, col: Color, n := 16, speed := 6.0, size := 0.12, life := 0.45, grav := 6.0, up := 0.0, dust := false) -> void:
+	if not I: return
+	var cam := I.get_viewport().get_camera_3d()
+	if cam and cam.global_position.distance_to(pos) > size * 1200.0 + 20.0: return   # under a third of a pixel
+	var key := [col, speed, size, grav, up, dust]
+	if not I._kinds.has(key):
+		if I._kinds.size() > 160: I._kinds.clear()
+		I._kinds[key] = I._burst_kind(col, speed, size, grav, up, dust)
+	var p := GPUParticles3D.new()
+	p.one_shot = true; p.amount = n; p.lifetime = life; p.explosiveness = 1.0; p.position = pos
+	p.process_material = I._kinds[key][0]; p.draw_pass_1 = I._kinds[key][1]
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = true
+	I._track(p, life + 0.2, func(_n, _k): pass)
+
+## The look of a burst: [process material, quad]. Made once per kind and shared, since a fight throws dozens of equal ones a second.
+var _kinds := {}
+func _burst_kind(col: Color, speed: float, size: float, grav: float, up: float, dust: bool) -> Array:
 	var m := ParticleProcessMaterial.new()
 	m.direction = Vector3.UP; m.spread = 180.0; m.initial_velocity_min = speed * 0.4; m.initial_velocity_max = speed
 	m.gravity = Vector3(0, -grav, 0); m.damping_min = 2.0; m.damping_max = 4.0; m.scale_min = 0.6; m.scale_max = 1.3
 	if up > 0.0: m.direction = Vector3.UP; m.spread = 70.0; m.initial_velocity_min += up
-	var curve := Curve.new(); curve.add_point(Vector2(0, 1)); curve.add_point(Vector2(1, 0)); var ct := CurveTexture.new(); ct.curve = curve; m.scale_curve = ct
-	if _pm_cache.size() > 256: _pm_cache.clear()
-	_pm_cache[key] = m
-	return m
-static func _draw_mesh(col: Color, size: float, dust: bool) -> QuadMesh:
-	var key := "%s|%.3f|%s" % [col.to_html(), size, dust]
-	if _dm_cache.has(key): return _dm_cache[key]
+	if _shrink == null:
+		var curve := Curve.new(); curve.add_point(Vector2(0, 1)); curve.add_point(Vector2(1, 0)); _shrink = CurveTexture.new(); _shrink.curve = curve
+	m.scale_curve = _shrink
 	var q := QuadMesh.new(); q.size = Vector2(size, size)
 	var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; sm.albedo_texture = I._soft; sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST; sm.albedo_color = col * 1.4; sm.albedo_color.a = 1.0
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; sm.albedo_texture = _soft; sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST; sm.albedo_color = col * 1.4; sm.albedo_color.a = 1.0
 	sm.proximity_fade_enabled = true; sm.proximity_fade_distance = 0.4
 	if dust:
 		sm.blend_mode = BaseMaterial3D.BLEND_MODE_MIX; sm.albedo_color = Color(col.r, col.g, col.b, 0.45); sm.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	q.material = sm
-	if _dm_cache.size() > 512: _dm_cache.clear()
-	_dm_cache[key] = q
-	return q
-
-static func burst(pos: Vector3, col: Color, n := 16, speed := 6.0, size := 0.12, life := 0.45, grav := 6.0, up := 0.0, dust := false) -> void:
-	if not I: return
-	var p := GPUParticles3D.new()
-	p.one_shot = true; p.amount = n; p.lifetime = life; p.explosiveness = 1.0; p.position = pos
-	p.process_material = _proc_mat(speed, grav, up); p.draw_pass_1 = _draw_mesh(col, size, dust)
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.emitting = true
-	I._track(p, life + 0.2, func(_n, _k): pass)
+	return [m, q]
+var _shrink: CurveTexture
 
 ## A steady trail of motes left behind a moving node (add it as a child; it emits in world space).
 static func trail(col: Color, size := 0.15, life := 0.4, rate := 40) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.amount = maxi(4, int(rate * life)); p.lifetime = life; p.local_coords = false
-	p.process_material = _proc_mat(0.4, 0.0, 0.0); p.draw_pass_1 = _draw_mesh(col, size, false)
+	var key := [col, 0.4, size, 0.0, 0.0, false]
+	if not I._kinds.has(key): I._kinds[key] = I._burst_kind(col, 0.4, size, 0.0, 0.0, false)
+	p.process_material = I._kinds[key][0]; p.draw_pass_1 = I._kinds[key][1]
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
 
 static func motes(pos: Vector3, col: Color, n := 1, size := 0.09, life := 1.0, rise := 1.2) -> void:
 	burst(pos, col, n, 0.4, size, life, -rise)
+
+## Motes that keep coming: one lasting emitter. (Motes thrown one at a time are a particle system each. At the thousandth
+## realm that was 2,400 systems round a meditating cultivator, and 7 frames a second.) The caller sets where they rise.
+static func stream(parent: Node, size: float, life: float) -> GPUParticles3D:
+	var p := GPUParticles3D.new(); p.lifetime = life; p.local_coords = false; p.top_level = true; p.emitting = false
+	var kind: Array = I._burst_kind(Color.WHITE, 0.4, size, 0.0, 0.0, false)
+	var sm: StandardMaterial3D = (kind[1] as QuadMesh).material; sm.vertex_color_use_as_albedo = true
+	p.process_material = kind[0]; p.draw_pass_1 = kind[1]; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(p)
+	return p
+
+## `rate` motes a second in these colours, speeding upward by `rise` m/s2.
+static func set_stream(p: GPUParticles3D, rate: float, rise: float, cols: Array) -> void:
+	var m := p.process_material as ParticleProcessMaterial
+	p.amount = maxi(1, int(rate * p.lifetime)); m.gravity = Vector3(0, rise, 0)
+	var g := Gradient.new(); g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	var at := PackedFloat32Array(); var cs := PackedColorArray()
+	for i in cols.size(): at.append(float(i) / cols.size()); cs.append(Color(cols[i], 1.0))
+	g.offsets = at; g.colors = cs
+	var gt := GradientTexture1D.new(); gt.gradient = g; gt.use_hdr = true; m.color_initial_ramp = gt
+	var h := 0.5 * rise * p.lifetime * p.lifetime + 4.0
+	p.visibility_aabb = AABB(Vector3(-13, -3, -13), Vector3(26, h + 3.0, 26))
 
 # ───────────── shapes ─────────────
 static func ring(pos: Vector3, col: Color, radius: float, life := 0.45, energy := 4.0) -> void:
@@ -221,7 +242,7 @@ static func palm_mesh(col: Color, s: float) -> MeshInstance3D:
 ## trigram seal, a spiral of sparks, lightning around you, and at the top a sky-wide seal and petals.
 static func ascend(at: Vector3, col: Color, tier: int, big: bool) -> void:
 	if not I: return
-	var t := float(tier) * (1.0 if big else 0.45)
+	var t := float(mini(tier, 14)) * (1.0 if big else 0.45)   # made for twelve realms: at the thousandth it was 500 shockwaves and a pillar 7 km high
 	var hot := col.lerp(Color.WHITE, 0.35)
 	ring(at, col, 6.0 + t * 1.6, 0.7 + t * 0.05)
 	burst(at + Vector3(0, 1.2, 0), hot, int(40 + t * 14), 7.0 + t * 0.8, 0.2, 0.9, -2.0)
