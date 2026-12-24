@@ -31,6 +31,8 @@ func _ready() -> void:
 		await tap(KEY_SHIFT); await wait(0.12); check("dodge", ["Roll" + f], "dash")
 		await shot("roll" + f)
 		await wait(0.6); check("run on", ["Jog_Sword" + f]); home()
+		key(KEY_SHIFT, true); await wait(1.3); check("sprint", ["Sprint_Sword" + f]); await shot("sprint" + f)
+		key(KEY_SHIFT, false); await wait(0.6); check("slow to a run", ["Jog_Sword" + f]); home()
 		key(KEY_ALT, true, KEY_LOCATION_LEFT); await wait(0.6); check("walk", ["Walk_Sword" + f])
 		key(KEY_W, false); await wait(0.5); home()
 		var foe: Node3D = m.director.spawn("bandit", p.global_position + p.fwd() * 9.0, 1)

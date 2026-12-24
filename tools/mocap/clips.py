@@ -63,7 +63,7 @@ def put(name,c,fing,loopit=False,extract=False,**m):
     OUT[name]=dict(n=c.n,fps=FPS,loop=loopit,extract=extract,rot={b:np.round(q,5).tolist() for b,q in rot.items()},hip=np.round(h/MS,5).tolist(),fing={b:np.round(r.as_quat(),5).tolist() for b,r in fing.items()},**m)
     print(f'{name:22s} {(c.n-1)/FPS:.2f}s',{k:(round(v,2) if isinstance(v,float) else v) for k,v in m.items()},'hip',np.round(h[-1],2),'err',round(getattr(c,'err',0),2))
 # ───────── gaits
-def gait(name,src,a,b,pmin,pmax,stretch=1.0,drop=0.0,cadence=1.0,lean=0.0,arms=1.0,f=.45,mirror=False):
+def gait(name,src,a,b,pmin,pmax,stretch=1.0,drop=0.0,cadence=1.0,lean=0.0,arms=1.0,f=.45,mirror=False,plant=0):
     c=src if isinstance(src,Clip) else Clip(src,a,b,mirror);d=c.hip[-1]-c.hip[0];c.yaw(-np.arctan2(d[0],d[2]));loop(c,pmin,pmax)
     d=c.hip[-1]-c.hip[0];c.yaw(-np.arctan2(d[0],d[2]))
     v=(c.hip[-1,2]-c.hip[0,2])/c.per;hands(c,.5)
@@ -74,7 +74,16 @@ def gait(name,src,a,b,pmin,pmax,stretch=1.0,drop=0.0,cadence=1.0,lean=0.0,arms=1
         c.R['Neck']=Ro.from_rotvec([-lean*.4,0,0])*c.R['Neck'];c.R['Head']=Ro.from_rotvec([-lean*.85,0,0])*c.R['Head']
     base=np.outer(np.arange(c.n)/FPS,[0,0,v]);cen=c.hip-base;cz=cen[:,2].mean()
     for s in T:
-        t=T[s];rel=t[:,2]-base[:,2]-cz;t=t.copy();t[:,2]=rel*stretch+base[:,2]+cz;t[:,1]=np.maximum(t[:,1],PR[s+'Foot'][1]-.02);T[s]=t;c.ik(t,s)
+        t=T[s];rel=t[:,2]-base[:,2]-cz;t=t.copy();t[:,2]=rel*stretch+base[:,2]+cz;t[:,1]=np.maximum(t[:,1],PR[s+'Foot'][1]-.02);T[s]=t
+        if plant:       # the recording skates: hold the foot still on the ground for this many frames, and ease in and out of it
+            m=c.n-1;q=t[:m]-base[:m];w=v*stretch;toe=P[s+'Toes'][:m,1]-P[s+'Foot'][:m,1]+q[:,1]
+            cost=[max(toe[(k+j)%m] for j in range(plant)) for k in range(m)];k0=int(np.argmin(cost));ii=(k0+np.arange(plant))%m;mid=(plant-1)/2
+            zz=np.median(q[ii,2]+w*(np.arange(plant)-mid)/FPS);off=np.zeros((m,2))
+            for i in range(m):
+                j=(i-k0+m//2)%m-m//2;e=np.clip(j,0,plant-1);a=(k0+e)%m;u=np.clip(1-abs(j-e)/6,0,1);u=u*u*(3-2*u)
+                off[i]=u*(zz-w*(e-mid)/FPS-q[a,2]),u*(PR[s+'Toes'][1]-toe[a])
+            off=np.r_[off,off[:1]];t[:,2]+=off[:,0];t[:,1]=np.maximum(t[:,1]+off[:,1],PR[s+'Foot'][1]-.02);print('plant',s,'from',k0,'moved',np.abs(off).max(0).round(2))
+        c.ik(t,s)
     c.hip=c.hip-base+0;c.hip[:,[0,2]]-=c.hip[:,[0,2]].mean(0);h0=c.hip[0].copy()
     vv=v*stretch*cadence
     if cadence!=1: n=int(round(c.per/cadence*FPS))+1;T0=np.arange(c.n)/FPS;c.time(T0[[0,-1]],[0,(n-1)/FPS],n)
@@ -142,6 +151,8 @@ HIS=dict(who='meshy_m')
 gait('Walk_M',Meshy('Walking',3,**HIS),0,0,1.0,1.06)
 gait('Walk_Back_M',Meshy('Walk_Backward',3,True,**HIS),0,0,.84,.9)
 gait('Jog_Fwd_M',Meshy('Running',4,**HIS),0,0,.6,.66,1.15,.015,f=.6)
+gait('Sprint_F',Meshy('RunFast',5),0,0,.44,.49,1.0,.05,f=.7,plant=6)
+gait('Sprint_M',Meshy('RunFast',5,**HIS),0,0,.44,.49,1.07,.05,f=.7,plant=6)
 def carry(name,base,amt,reach,point):
     """the same gait with a drawn sword: the right arm swings less, held low behind the hip, blade trailing"""
     import copy
@@ -161,7 +172,7 @@ def still(name,src,a,b,pmin,pmax,f,face=True,sword=False,fl=None):
     c.hip[:,[0,2]]-=c.hip[:,[0,2]].mean(0);off=c.hip[0]*[1,0,1];F=curl(f);
     if fl is not None: F.update({k:v for k,v in curl(fl).items() if k.startswith('Left')})
     put(name,c,F,True);OUT[name]['hip']=(np.round((np.array(OUT[name]['hip'])*MS+off)/MS,5)).tolist()
-carry('Walk_Sword','Walk',.6,.05,(-.12,-.55,.8));carry('Walk_Sword_F','Walk_Steady_F',.6,.05,(-.5,-.55,.7));carry('Walk_Back_Sword_F','Walk_Back_F',.6,.05,(-.5,-.55,.7));carry('Jog_Sword_F','Jog_Fwd_F',.75,.75,(-.25,-.2,-.95));carry('Walk_Sword_M','Walk_M',.6,.05,(-.4,-.55,.75));carry('Walk_Back_Sword_M','Walk_Back_M',.6,.05,(-.4,-.55,.75));carry('Jog_Sword_M','Jog_Fwd_M',.75,.75,(-.25,-.2,-.95));carry('Jog_Sword','Jog_Fwd',.75,.75,(-.25,-.2,-.95));carry('Sprint_Sword','Sprint',.85,1.05,(-.2,-.1,-.97))
+carry('Walk_Sword','Walk',.6,.05,(-.12,-.55,.8));carry('Walk_Sword_F','Walk_Steady_F',.6,.05,(-.5,-.55,.7));carry('Walk_Back_Sword_F','Walk_Back_F',.6,.05,(-.5,-.55,.7));carry('Jog_Sword_F','Jog_Fwd_F',.75,.75,(-.25,-.2,-.95));carry('Walk_Sword_M','Walk_M',.6,.05,(-.4,-.55,.75));carry('Walk_Back_Sword_M','Walk_Back_M',.6,.05,(-.4,-.55,.75));carry('Jog_Sword_M','Jog_Fwd_M',.75,.75,(-.25,-.2,-.95));carry('Jog_Sword','Jog_Fwd',.75,.75,(-.25,-.2,-.95));carry('Sprint_Sword','Sprint',.85,1.05,(-.2,-.1,-.97));carry('Sprint_Sword_F','Sprint_F',.85,1.05,(-.2,-.1,-.97));carry('Sprint_Sword_M','Sprint_M',.85,1.05,(-.2,-.1,-.97))
 still('Idle','Male1_A1_Stand',5,900,2.5,6.0,.35)
 still('Sword_Idle','Male2_E8_Bounce',5,200,1.4,2.6,1.0,sword=True,fl=.45)
 # ───────── strikes: (source frame -> game time) keys keep the hit moments the combat code expects

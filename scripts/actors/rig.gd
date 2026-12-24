@@ -919,7 +919,7 @@ func play(n: String, blend := 0.15, speed := 1.0, restart := false) -> void:
 # ───────────── walking and running ─────────────
 # Each captured gait knows the speed its feet really travel at, so the stride can follow the body and the planted foot
 # stays put. All gaits start on the same footfall: changing pace keeps step.
-const GAITS := [["Walk", 0.0, 0.7, 1.75], ["Jog_Fwd", 2.7, 0.62, 1.32], ["Sprint", 8.6, 0.85, 1.24]]   # name, from speed, slowest and fastest playback
+const GAITS := [["Walk", 0.0, 0.7, 1.75], ["Jog_Fwd", 2.7, 0.62, 1.32], ["Sprint", 8.6, 0.78, 1.24]]   # name, from speed, slowest and fastest playback
 # Retargeting changes the stride of the same capture. Cadence corrections from
 # tools/gait_test.gd, ordered as GAITS. The two weapon variants share leg tracks.
 const CADENCE := {

@@ -2,9 +2,10 @@
 
 Newest first. The latest entry is also shown on the release page.
 
-## 24 December 2026, second update: The male hero's own moves
+## 24 December 2026, second update: New sprint, and the male hero's own moves
 
 **New**
+- A new sprint for both heroes: a low, fast dash, with the drawn sword trailing behind. Hold **Shift**.
 - Male heroes have their own run, walk, back-step and dodge roll.
 - Male heroes now train the body (T) with push-ups instead of striking the air.
 - Male emotes: **N** spins on one hand, **J** does a back flip into a sweeping kick.
