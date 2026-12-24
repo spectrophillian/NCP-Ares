@@ -64,7 +64,7 @@ def put(name,c,fing,loopit=False,extract=False,**m):
     print(f'{name:22s} {(c.n-1)/FPS:.2f}s',{k:(round(v,2) if isinstance(v,float) else v) for k,v in m.items()},'hip',np.round(h[-1],2),'err',round(getattr(c,'err',0),2))
 # ───────── gaits
 def gait(name,src,a,b,pmin,pmax,stretch=1.0,drop=0.0,cadence=1.0,lean=0.0,arms=1.0,f=.45,mirror=False):
-    c=Clip(src,a,b,mirror);d=c.hip[-1]-c.hip[0];c.yaw(-np.arctan2(d[0],d[2]));loop(c,pmin,pmax)
+    c=src if isinstance(src,Clip) else Clip(src,a,b,mirror);d=c.hip[-1]-c.hip[0];c.yaw(-np.arctan2(d[0],d[2]));loop(c,pmin,pmax)
     d=c.hip[-1]-c.hip[0];c.yaw(-np.arctan2(d[0],d[2]))
     v=(c.hip[-1,2]-c.hip[0,2])/c.per;hands(c,.5)
     P=c.fk();T={s:P[s+'Foot'].copy() for s in('Left','Right')}
@@ -85,6 +85,32 @@ def gait(name,src,a,b,pmin,pmax,stretch=1.0,drop=0.0,cadence=1.0,lean=0.0,arms=1
 gait('Walk','Male2_B3_Walk',5,125,.95,1.35,1.0,0,1.0)
 gait('Jog_Fwd','Male1_C03_Run',0,44,.6,.85,1.22,.025,1.0,.04,f=.7)
 gait('Sprint','143_01',2,48,.4,.62,1.3,.045,1.0,.10,f=.8)
+class Meshy(Clip):
+    """an in-place walk exported from Meshy on its UE5 Mannequin skeleton (sample_fbx.py -> json), given back its forward travel"""
+    MAP={'Hips':'pelvis','Spine':'spine_01','Chest':'spine_02','UpperChest':'spine_03','Neck':'neck_01','Head':'head'}
+    for s,e in(('Left','_l'),('Right','_r')):
+        for a,b in(('Shoulder','clavicle'),('UpperArm','upperarm'),('LowerArm','lowerarm'),('Hand','hand'),('UpperLeg','thigh'),('LowerLeg','calf'),('Foot','foot'),('Toes','ball')): MAP[s+a]=b+e
+    def __init__(c,path,cycles=3):
+        J=json.load(open(path));N=J['names'];P=np.array(J['P']);R=np.array(J['R']);n=len(P)-1;ix=np.r_[np.tile(np.arange(n),cycles),0];assert abs(J['fps']-FPS)<.01
+        rp={k:np.array(v[0]) for k,v in J['rest'].items()};rr={k:np.array(v[1]) for k,v in J['rest'].items()};m=c.MAP;i=lambda b:N.index(m[b])
+        L=lambda q:np.linalg.norm(q(m['LeftUpperLeg'])-q(m['LeftLowerLeg']))+np.linalg.norm(q(m['LeftLowerLeg'])-q(m['LeftFoot']))
+        k=(np.linalg.norm(PR['LeftUpperLeg']-PR['LeftLowerLeg'])+np.linalg.norm(PR['LeftLowerLeg']-PR['LeftFoot']))/L(lambda b:rp[b]);c.n=len(ix);c.R={}
+        for b in MAIN:
+            D=Ro.from_matrix(R[ix,i(b)]@rr[m[b]].T);T=GR[b]
+            if b in CH: T=mrot(GR[b].apply([0,1,0]),rp[m[CH[b]]]-rp[m[b]])*GR[b]
+            elif b.endswith('Hand'): l=b[:-4]+'LowerArm';T=mrot(GR[l].apply([0,1,0]),rp[m[b]]-rp[m[l]])*GR[b]
+            elif b.endswith('Foot'): d=rp[m[b[:-4]+'Toes']]-rp[m[b]];T=Ro.from_rotvec([0,np.arctan2(d[0],d[2]),0])*GR[b]
+            elif b.endswith('Toes'): d=rp[m[b]]-rp[m[b[:-4]+'Foot']];T=Ro.from_rotvec([0,np.arctan2(d[0],d[2]),0])*GR[b]
+            c.R[b]=D*T
+        for s in('Left','Right'):       # stiff boots: the toes give a little, no more
+            F,B=s+'Foot',s+'Toes';rest=GR[F].inv()*GR[B];c.R[B]=c.R[F]*rest*Ro.from_rotvec((rest.inv()*c.R[F].inv()*c.R[B]).as_rotvec()*.2)
+        c.hip=P[ix,i('Hips')]*k;c.hip[:,1]-=np.percentile(c.sole(),6)
+        # how fast the ground passes under whichever foot carries the weight
+        so=c.sole(each=True);Q=c.fk();v=[]
+        for s in('Left','Right'):
+            o='Right' if s=='Left' else 'Left';w=(so[s]<so[o])&(so[s]<.02);z=np.gradient(Q[s+'Foot'][:,2])*FPS;v+=list(-z[w])
+        c.speed=float(np.median(v));print('meshy walk: ground speed',round(c.speed,2),'spread',np.round(np.percentile(v,[10,90]),2),'leg scale',round(float(k),3));c.hip[:,2]+=c.speed*np.arange(c.n)/FPS
+if os.path.exists(HERE+'walking_woman.json'): gait('Walk_F',Meshy(HERE+'walking_woman.json'),0,0,.9,1.0)
 def carry(name,base,amt,reach,point):
     """the same gait with a drawn sword: the right arm swings less, held low behind the hip, blade trailing"""
     import copy
@@ -104,7 +130,7 @@ def still(name,src,a,b,pmin,pmax,f,face=True,sword=False,fl=None):
     c.hip[:,[0,2]]-=c.hip[:,[0,2]].mean(0);off=c.hip[0]*[1,0,1];F=curl(f);
     if fl is not None: F.update({k:v for k,v in curl(fl).items() if k.startswith('Left')})
     put(name,c,F,True);OUT[name]['hip']=(np.round((np.array(OUT[name]['hip'])*MS+off)/MS,5)).tolist()
-carry('Walk_Sword','Walk',.6,.05,(-.12,-.55,.8));carry('Jog_Sword','Jog_Fwd',.75,.75,(-.25,-.2,-.95));carry('Sprint_Sword','Sprint',.85,1.05,(-.2,-.1,-.97))
+carry('Walk_Sword','Walk',.6,.05,(-.12,-.55,.8));carry('Walk_Sword_F','Walk_F',.6,.05,(-.5,-.55,.7));carry('Jog_Sword','Jog_Fwd',.75,.75,(-.25,-.2,-.95));carry('Sprint_Sword','Sprint',.85,1.05,(-.2,-.1,-.97))
 still('Idle','Male1_A1_Stand',5,900,2.5,6.0,.35)
 still('Sword_Idle','Male2_E8_Bounce',5,200,1.4,2.6,1.0,sword=True,fl=.45)
 # ───────── strikes: (source frame -> game time) keys keep the hit moments the combat code expects
