@@ -4,6 +4,12 @@ UI art is left alone. Run after adding textures, then `godot --headless --path .
 import glob, os, re
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 rules = [   # (glob, limit) - first match wins
+	# Shared face maps visible at player-camera distance.
+	("assets/chars/mh/tex/young_lightskinned_*_diffuse3.png.import", 2048),
+	("assets/chars/mh/tex/brown_eye.png.import", 1024),
+	("assets/chars/mh/tex/eyebrow003.png.import", 512),
+	("assets/chars/mh/tex/eyebrow010.png.import", 512),
+	("assets/chars/mh/tex/eyelashes01.png.import", 512),
 	("assets/chars/mh/tex/*_eye.png.import", 128),
 	("assets/chars/mh/tex/eyebrow*.import", 128),
 	("assets/chars/mh/tex/eyelash*.import", 128),

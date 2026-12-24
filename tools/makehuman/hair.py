@@ -328,9 +328,102 @@ def side_locks(b, h, length=0.1):
 	return out
 
 
+def hero_hair(h, chains, style):
+	"""Combed crown, loose tapered wisps, bound coil and a pinned fall of hair."""
+	female = style["crown"] == "hero_f"
+	out = []
+	def sculpt(name, path, radii, mat="g_hair", sides=8):
+		pc, _ = tube(name, path, radii, sides=sides, mat=mat)
+		pc.faces = [tuple(reversed(f)) for f in pc.faces]
+		pc.w = [{"Head": 1.0}] * len(pc.v)
+		out.append(pc)
+	def lock(ctrl, size):
+		path = catmull(ctrl, 4)
+		sculpt("wisp", path, [size * (1 - (i / (len(path)-1)) ** 1.6) + 0.0004 for i in range(len(path))])
+	z = h.top
+	y = h.cy
+	front = h.nose.y
+	rx = 0.086 if female else 0.09
+	ry = y - front + 0.005
+	rz = z - h.nose.z - 0.008
+	# A swept part with the parting offset from centre. Follow the skull to the nape.
+	for s in (-1, 1):
+		for layer in range(2):
+			P = []; UV = []
+			for j in range(10):
+				v = j / 9
+				row = []
+				for i in range(25):
+					u = i / 24
+					a = s * u * math.pi + (0.07 if female else -0.32) * (1-u)**3
+					edge = 0.98 + 0.4 * math.sin(u * math.pi)**1.4 + 0.97 * smooth(0.52, 0.9, u)
+					edge += (0.12 if female else 0.055) * math.sin(u * 10) * max(0, 1-u*2)
+					p = edge * (0.01 + 0.99 * v) * (1 - layer * 0.18)
+					a += s * (1-v) * math.sin(u*math.pi) * 0.53
+					d = 0.0016 * math.sin(42*u + 3*v) + 0.003*layer
+					row.append(Vector(((rx+d)*math.sin(a)*math.sin(p), y-(ry+d)*math.cos(a)*math.sin(p),
+					                   z-rz+(rz+0.021+d)*math.cos(p))))
+				P.append(row); UV.append([(i/6 + 0.15*v, v*0.9) for i in range(25)])
+			pc = Piece("sweep", "g_hair"); pc.grid(P, UV, flip=s>0)
+			pc.w = [{"Head": 1.0}] * len(pc.v); out.append(pc)
+		n = h.nose.z
+		length = style["locks"] * (1 if s==1 else 0.72)
+		lock([Vector((s*x,front+d,n+dz)) for x,d,dz in [
+			(0.042,0.048,0.112), (0.067,0.035,0.072), (0.076,0.042,0.022),
+			(0.074,0.047,-length*0.47), (0.064,0.058,-length)]], 0.007 if female else 0.004)
+		if female or s==1:
+			lock([Vector((s*x,front+d,n+dz)) for x,d,dz in [
+				(0.019,0.036,0.113), (0.052,0.01,0.083), (0.066,0.018,0.049), (0.064,0.032,0.012)]],0.004)
+	# A coiled knot sits on the swept layers. The band and pin share the garment metal.
+	c = Vector((0, y + 0.037, z+0.038))
+	up = Vector((0,0,1))
+	sculpt("knot",[c+up*d for d in (-0.044,-0.016,0.012,0.032,0.042)], [0.026,0.04,0.046,0.036,0.009], sides=16)
+	for j in range(3):
+		pts = [c+Vector((0.04*math.sin(a),0.04*math.cos(a),0.012*j-0.007+0.01*math.sin(a+j))) for a in [TAU*i/18 for i in range(19)]]
+		sculpt("coil", pts, [0.009]*19)
+	for d,mat,r in [(-0.02,"g_trim",0.042),(-0.026,"g_gold",0.043),(-0.013,"g_gold",0.044)]:
+		w = 0.009 if mat=="g_trim" else 0.002
+		sculpt("binding", [c+up*(d-w),c+up*(d+w)], [r,r], mat, 16)
+	axis = Vector((1,0,0.27 if female else 0.08))
+	sculpt("pin", [c+axis*d for d in (-0.088,-0.06,0.068,0.078)], [0.0005,0.003,0.004,0.007],"g_gold")
+	sculpt("finial",[c+axis*d for d in (0.075,0.087,0.099)], [0.004,0.012,0.001],"g_jade")
+	if female:
+		for x in (0.08,0.094):
+			start = c+axis*x
+			end = start-up*(0.1 if x==0.08 else 0.073)
+			sculpt("chain", [start,end], [0.0014,0.0014],"g_gold",5)
+			sculpt("drop", [end,end-up*0.016,end-up*0.022], [0.002,0.007,0.001],"g_jade")
+	# Place the tail behind the collar and mantle even when the head pitches forward.
+	root = Vector((0,h.back+0.077,z-0.08))
+	length = style["length"]
+	ctrl = [root+Vector((0,0.13*t-0.04*t*t,-length*t)) for t in (0,1/3,2/3,1)]
+	names = chains.add("cl_hair", ctrl, "Head")
+	count = 7 if style["kind"]=="long" else 3
+	for k in range(count):
+		u = (k-(count-1)*0.5) / (count*0.5)
+		sweep = catmull([c-up*0.025, Vector((0,h.back+0.04,z+0.005))]+ctrl, 4)
+		for j,p in enumerate(sweep):
+			t = j/(len(sweep)-1)
+			p.x += u*(0.045 if count==3 else 0.112)*t**0.7
+			p.y -= u*u*t*0.032
+			p.z += t**3*(0.105*u*u+0.023*math.sin(k*2))
+		radii = [0.026 * (1-0.98*smooth(0.56,1,j/(len(sweep)-1))) for j in range(len(sweep))]
+		pc, _ = tube("fall", sweep, radii, sides=7, braid=style["kind"]=="braid")
+		pc.faces = [tuple(reversed(f)) for f in pc.faces]
+		for i in range(len(pc.v)):
+			t = min(1,max(0,(i//8-8)/12))
+			pc.w[i] = top4(blend({"Head":1.0},chain_w(names,None,t),smooth(0,0.23,t)))
+		out.append(pc)
+	return out
+
+
 def make(b, chains, style):
 	"""style: dict(kind=short|ponytail|braid|long|bob, length=m)."""
 	h = Head(b)
+	if style.get("crown"):
+		# Dense facial topology biases the mean towards the eyes. Use the skull bounds.
+		h.cy = (h.nose.y + h.back) * 0.5
+		return [cap(b, h, bulk=0.012)] + hero_hair(h, chains, style)
 	kind = style.get("kind", "short")
 	pieces = [cap(b, h, low=0.035 if kind in ("bob", "long") else style.get("low", 0.0) if isinstance(style.get("low", 0.0), float) else 0.0,
 		bulk=0.02 if kind == "bob" else style.get("bulk", 0.014))]

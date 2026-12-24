@@ -115,13 +115,13 @@ func _ready() -> void:
 func dress() -> void:
 	if rig: rig.queue_free(); remove_child(rig)
 	var r: Dictionary = G.realm_data()
-	var look := {mh = Outfits.hero_id(G.female, G.path), female = G.female, robe = r.robe, trim = r.trim, sword = G.weapon == "jian", saber = G.weapon == "dao", back_weapon = true, hair = Color("17130f"), long_hair = G.realm() > 1,
-		pants = (Color("cdc6b6") if G.female else Color("3e3b36")) if G.realm() < 2 else Color("d9dcd4"), skirt = (r.robe as Color).lerp(Color("efe9da"), 0.75), crown = G.realm() > 2 and G.path in ["", "righteous"]}
-	look.merge(Outfits.PATH_LOOK.get(G.path, {}), true)
-	look.merge(Outfits.SUB_LOOK.get(G.sub, {}), true)
+	var look := Outfits.hero_look(G.female, G.path, G.sub, r)
+	look.merge({sword = G.weapon == "jian", saber = G.weapon == "dao", back_weapon = true,
+		long_hair = G.realm() > 1, crown = G.realm() > 2 and G.path in ["", "righteous"]})
+	if look.crown: look.metal = Color("dcaf5d")
 	if G.pink():   # the price of more than ten permanent health or qi pills
 		var hot := Color("ff3fb4")
-		look.merge({robe = hot, trim = Color("ff8ad8"), pants = hot, skirt = Color("ff9ee0"), skin = Color("ff7ac8"), hair = Color("ff2aa0")}, true)
+		look.merge({robe = hot, trim = Color("ff8ad8"), sash = hot, pants = hot, skirt = Color("ff9ee0"), skin = Color("ff7ac8"), hair = Color("ff2aa0")}, true)
 	make_rig(look)
 	rig.set_sheathed(G.sheathed)
 	lotus = LotusPose.new(); rig.skel.add_child(lotus)
