@@ -934,7 +934,7 @@ func gait(speed: float, armed := false, blend := 0.2) -> void:
 		if v >= GAITS[i][1] * (0.9 if i == _gait else 1.0): g = i   # a little stickiness at the borders
 	var n: String = GAITS[g][0]
 	if armed and library.has_animation(n.trim_suffix("_Fwd") + "_Sword"): n = n.trim_suffix("_Fwd") + "_Sword"
-	if look.get("female", false) and library.has_animation(n + "_F"): n += "_F"   # her own walk (Meshy)
+	n = own(n)
 	if not library.has_animation(n): return
 	var a := library.get_animation(n)
 	var k := clampf(v / float(a.get_meta("speed", 5.6)), GAITS[g][2], GAITS[g][3])
@@ -979,14 +979,15 @@ func guard(velocity_local: Vector3, stepping: bool) -> void:
 	else:
 		play(next, 0.12, rate)
 
-## Her own version of a move, where she has one.
+## This character's own version of a move, where there is one: _F for women, _M for the male heroes (Meshy).
 func own(n: String) -> String:
-	return n + "_F" if look.get("female", false) and library.has_animation(n + "_F") else n
+	var mine := n + ("_F" if look.get("female", false) else "_M")
+	return mine if (look.get("female", false) or is_hero) and library.has_animation(mine) else n
 
-## Stepping back with the eyes ahead. Her clip is stored walking forward, and so is everyone else's: played in reverse.
+## Stepping back with the eyes ahead. The clips are stored walking forward and played in reverse.
 func gait_back(speed: float, armed := false) -> void:
-	var n := "Walk_Back" + ("_Sword" if armed else "") + "_F"
-	if not look.get("female", false) or not library.has_animation(n): n = "Walk_Sword" if armed else "Walk"
+	var n := own("Walk_Back_Sword" if armed else "Walk_Back")
+	if not library.has_animation(n): n = "Walk_Sword" if armed else "Walk"
 	if not library.has_animation(n): return
 	play(n, 0.2, -clampf(speed / maxf(scale.x, 0.1) / float(library.get_animation(n).get_meta("speed", 1.6)), 0.5, 1.75))
 	_gait = -1

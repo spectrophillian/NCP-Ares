@@ -22,7 +22,7 @@ const COMBO_FIST := [
 ]
 const ATK_SPEED := 1.25
 const SWIM_SPEED := 6.2
-const NO_BLADE := ["Pushup_In", "Pushup", "Pushup_Out", "Flip_F", "Dance_F"]   # both hands needed: the blade waits on the back
+const NO_BLADE := ["Pushup_In", "Pushup", "Pushup_Out", "Pushup_In_M", "Pushup_M", "Pushup_Out_M", "Flip_F", "Dance_F", "Flip_M", "Dance_M"]   # both hands needed: the blade waits on the back
 const WALK_SPEED := 1.8   # held Left Alt: a stroll, however fast you have become
 const FLIGHT_CEIL := 420.0   # absolute height sword flight can reach
 const FATIGUE_RATE := 0.45   # training tires more slowly than it used to (was 1.0)
@@ -207,8 +207,8 @@ func _act() -> void:
 		"jump": _jump()
 		"c": _toggle_sit()
 		"t": _toggle_train()
-		"dance": _emote("Dance_F")
-		"flip": _emote("Flip_F")
+		"dance": _emote(rig.own("Dance"))
+		"flip": _emote(rig.own("Flip"))
 		"b": _breach()
 		"q", "e", "r": _art(a)
 		"heavy", "burst", "refine", "pressure": _tech(a)
@@ -252,19 +252,19 @@ func _toggle_sit() -> void:
 func _toggle_train() -> void:
 	if state == "train":
 		_stand()
-		if rig.cur in ["Pushup_In", "Pushup"]: rig.play("Pushup_Out", 0.25, 1.5, true); follow = "Pushup_Out"   # get up again
+		if rig.cur in [rig.own("Pushup_In"), rig.own("Pushup")]: rig.play(rig.own("Pushup_Out"), 0.25, 1.5, true); follow = rig.cur   # get up again
 		return
 	if air or swimming or ride or Main.I.director.trib: return
 	state = "train"; t = 0.0; punch = 0; velocity = Vector3.ZERO; draw_t = 0.0
 	_train_pose(0.2)
 
-## She trains her body with push-ups, he with blows at the air.
-func _pushups() -> bool: return G.female and Rig.library.has_animation("Pushup")
+## The body is trained with push-ups (or blows at the air, should the clip be missing).
+func _pushups() -> bool: return Rig.library.has_animation(rig.own("Pushup"))
 func _train_pose(blend: float) -> void:
-	if _pushups(): rig.play("Pushup_In", blend, 1.5, true)
+	if _pushups(): rig.play(rig.own("Pushup_In"), blend, 1.5, true)
 	else: rig.play("Punch_Jab", blend, 1.1, true)
 
-## N dances, J flips over the hands. Moving, striking or guarding breaks it off.
+## N dances, J flips over the hands (his: a spin on one hand, a back flip into a sweeping kick). Moving, striking or guarding breaks it off.
 func _emote(n: String) -> void:
 	if state == "emote" and rig.cur == n: _stand(); return
 	if air or swimming or ride or Main.I.director.trib or not Rig.library.has_animation(n): return
@@ -806,12 +806,13 @@ func _physics_process(dt: float) -> void:
 					draw_t = 0.0
 					if Main.I.director.draw_challenger(global_position): Fx.say(chest(2.3), "Your qi draws a challenger", Color("f6eddb"), 20)
 		"emote":
-			if wish.length() > 0.3 or guard_held or rig.done(): _stand()
+			var looping: bool = Rig.library.get_animation(rig.cur).loop_mode != Animation.LOOP_NONE   # a dance goes on until you move
+			if wish.length() > 0.3 or guard_held or (rig.done() and not looping): _stand()
 		"train":
 			var z: Dictionary = Main.I.world.training_at(global_position)
 			var push := _pushups()
 			var tk := int(t / 1.24) if push else int(t * 1.9)
-			if push and (rig.cur != "Pushup_In" or rig.done()): rig.play("Pushup", 0.12, 1.2)
+			if push and (rig.cur != rig.own("Pushup_In") or rig.done()): rig.play(rig.own("Pushup"), 0.12, 1.2)
 			if tk != punch:
 				punch = tk
 				if not push: rig.play("Punch_Jab" if punch % 2 == 0 else "Punch_Cross", 0.06, 1.2, true)

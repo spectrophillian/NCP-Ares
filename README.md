@@ -21,7 +21,7 @@ Profiling: `godot --path . -- profile` prints frame times at several spots and w
 | Strike (3-hit combo; in the air: dive) | LMB | X |
 | Guard (tap just before a hit to parry and reflect bolts; you can step slowly while guarding) | RMB | LB / LT |
 | Walk (hold) | Left Alt | Tilt the stick lightly |
-| Emotes: dance / handstand flip (moving or striking breaks them off) | N / J | |
+| Emotes: dance / flip, different for her and him (moving or striking breaks them off) | N / J | |
 | Dodge (tap) / sprint (hold). In the air: Air Dash (QC). While striking: Gale Lunge (Foundation). Again mid-roll: Shadow Step (Golden Core) | Shift | B |
 | Jump / double jump (Qi Condensation) / third press mounts the flying sword (Foundation), or a cloud if the blade is sheathed (Nascent Soul) | Space | A |
 | On the sword: hold to rise / hold to sink (it holds altitude when you let go; sink to the ground to step off). Double-tap forward for full speed; Shift still rolls and you stay on the blade | Space / Ctrl | A / RB |
@@ -98,7 +98,7 @@ For the eight player outfits and three disciples, `tools/makehuman/portrait.py` 
 
 The heroes without a path are `mc_fighter` (male) and `mc_fighter_f` (female): Meshy AI models of 25k triangles, fitted with the game's skeleton, separate fingers, moving coat panels and a ponytail by `tools/meshy/rig_fighters.py`. Setting `Outfits.MALE_DEFAULT` or `FEMALE_DEFAULT` to `""` goes back to `hero_m` / `hero_f`. The earlier pair (`mc_cultivator`, `mc_cultivator_f`) is kept in `art_source/meshy_v1`.
 
-Walking, running, idling, guarding and fighting are motion capture of real people, converted by `tools/mocap` (`clips.py` -> `clips.json` -> `tools/build_mocap.gd` -> `assets/chars/mocap.res`), laid over the UAL library under the same clip names and with the same hit moments. `Rig.gait()` matches the stride to the body's speed. `tools/motion_shot.gd` draws film strips.
+Walking, running, idling, guarding and fighting are motion capture of real people, converted by `tools/mocap` (`clips.py` -> `clips.json` -> `tools/build_mocap.gd` -> `assets/chars/mocap.res`), laid over the UAL library under the same clip names and with the same hit moments. Clips ending in `_F` (women) or `_M` (male heroes) are their own versions, from the Meshy exports in `tools/mocap/meshy` and `meshy_m`; `Rig.own()` picks them. `Rig.gait()` matches the stride to the body's speed. `tools/motion_shot.gd` draws film strips.
 Motion credits: Open Motion Project by ACCAD / The Ohio State University (CC BY 3.0, adapted). Other data used in this project was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. The CMU recordings may be used in a game but not resold as data.
 
 The cast lives in `assets/chars/mh/` (one `.gltf` per character, shared textures in `tex/`). To change or add one:

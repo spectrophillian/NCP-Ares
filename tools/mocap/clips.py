@@ -97,9 +97,9 @@ class Meshy(Clip):
         d=tgt-h;D=np.clip(np.linalg.norm(d,axis=1),abs(a-b)+.02,(a+b)*.995);x=nz(d);o=k-h;o=nz(o-x*(o*x).sum(1)[:,None]);q=np.clip((a*a+D*D-b*b)/(2*a*D),-1,1);nk=h+x*(a*q)[:,None]+o*(a*np.sqrt(1-q*q))[:,None];nf=h+x*D[:,None]
         for bn,u,w in((U,k-h,nk-h),(L,f-k,nf-nk)):
             u,w=nz(u),nz(w);z=np.cross(u,w);sn=np.linalg.norm(z,axis=1);c.R[bn]=Ro.from_rotvec(z/np.maximum(sn,1e-9)[:,None]*np.arctan2(sn,(u*w).sum(1))[:,None])*c.R[bn]
-    def __init__(c,clip,cycles=0,reverse=False):
+    def __init__(c,clip,cycles=0,reverse=False,who='meshy'):
         """cycles=0: a one-off move with its own path over the ground; otherwise that many rounds of a looping gait"""
-        J=np.load(HERE+'meshy/'+clip+'.npz');N=list(J['names']);P=J['P'].astype(float);R=J['R'].astype(float);assert abs(float(J['fps'])-FPS)<.01
+        J=np.load(HERE+who+'/'+clip+'.npz');N=list(J['names']);P=J['P'].astype(float);R=J['R'].astype(float);assert abs(float(J['fps'])-FPS)<.01
         n=len(P)-1;m=c.MAP;i=lambda b:N.index(m[b]);rp={b:J['rp'][i(b)].astype(float) for b in m};rr={b:J['rr'][i(b)].astype(float) for b in m}
         if cycles:
             P=P-np.outer(np.arange(n+1)/n,(P[-1]-P[0])[0]*[1,0,1])[:,None]
@@ -119,6 +119,8 @@ class Meshy(Clip):
             c.hip[:,1]+=PR['LeftFoot'][1]-rp['LeftFoot'][1]*k
             # nothing goes through the floor: the lowest joint keeps its own thickness of flesh above it. Hands that carry
             # weight together with the feet are placed by bending the arms; in a handstand they lift the body instead
+            if c.hip[:,1].min()<0:      # a stunt on the hands, saved with the floor in the wrong place: stand it on the lower hand
+                Q=c.fk();c.hip[:,1]+=gaussian_filter1d(.05-np.minimum(Q['LeftHand'][:,1],Q['RightHand'][:,1]),4,mode='wrap')
             Q=c.fk();th={'Head':.13,'UpperChest':.18,'Hips':.165,'LeftLowerLeg':.06,'RightLowerLeg':.06};so=c.sole(Q)
             need=-np.min([Q[b][:,1]-t for b,t in th.items()]+[so],0);hand=(.05-np.minimum(Q['LeftHand'][:,1],Q['RightHand'][:,1]))*np.clip((so-.12)/.2,0,1)
             up=gaussian_filter1d(np.maximum(np.maximum(need,hand),0),4,mode='nearest');c.hip[:,1]+=up;Q=c.fk();mv=[]
@@ -136,6 +138,10 @@ gait('Walk_F',Meshy('Walking_Woman',3),0,0,.9,1.0)
 gait('Walk_Steady_F',Meshy('Walking',3),0,0,1.0,1.06)
 gait('Walk_Back_F',Meshy('Walk_Backward',3,True),0,0,.84,.9)     # stored walking forward: played in reverse
 gait('Jog_Fwd_F',Meshy('Running',4),0,0,.6,.66,1.15,.015,f=.6)
+HIS=dict(who='meshy_m')
+gait('Walk_M',Meshy('Walking',3,**HIS),0,0,1.0,1.06)
+gait('Walk_Back_M',Meshy('Walk_Backward',3,True,**HIS),0,0,.84,.9)
+gait('Jog_Fwd_M',Meshy('Running',4,**HIS),0,0,.6,.66,1.15,.015,f=.6)
 def carry(name,base,amt,reach,point):
     """the same gait with a drawn sword: the right arm swings less, held low behind the hip, blade trailing"""
     import copy
@@ -155,7 +161,7 @@ def still(name,src,a,b,pmin,pmax,f,face=True,sword=False,fl=None):
     c.hip[:,[0,2]]-=c.hip[:,[0,2]].mean(0);off=c.hip[0]*[1,0,1];F=curl(f);
     if fl is not None: F.update({k:v for k,v in curl(fl).items() if k.startswith('Left')})
     put(name,c,F,True);OUT[name]['hip']=(np.round((np.array(OUT[name]['hip'])*MS+off)/MS,5)).tolist()
-carry('Walk_Sword','Walk',.6,.05,(-.12,-.55,.8));carry('Walk_Sword_F','Walk_Steady_F',.6,.05,(-.5,-.55,.7));carry('Walk_Back_Sword_F','Walk_Back_F',.6,.05,(-.5,-.55,.7));carry('Jog_Sword_F','Jog_Fwd_F',.75,.75,(-.25,-.2,-.95));carry('Jog_Sword','Jog_Fwd',.75,.75,(-.25,-.2,-.95));carry('Sprint_Sword','Sprint',.85,1.05,(-.2,-.1,-.97))
+carry('Walk_Sword','Walk',.6,.05,(-.12,-.55,.8));carry('Walk_Sword_F','Walk_Steady_F',.6,.05,(-.5,-.55,.7));carry('Walk_Back_Sword_F','Walk_Back_F',.6,.05,(-.5,-.55,.7));carry('Jog_Sword_F','Jog_Fwd_F',.75,.75,(-.25,-.2,-.95));carry('Walk_Sword_M','Walk_M',.6,.05,(-.4,-.55,.75));carry('Walk_Back_Sword_M','Walk_Back_M',.6,.05,(-.4,-.55,.75));carry('Jog_Sword_M','Jog_Fwd_M',.75,.75,(-.25,-.2,-.95));carry('Jog_Sword','Jog_Fwd',.75,.75,(-.25,-.2,-.95));carry('Sprint_Sword','Sprint',.85,1.05,(-.2,-.1,-.97))
 still('Idle','Male1_A1_Stand',5,900,2.5,6.0,.35)
 still('Sword_Idle','Male2_E8_Bounce',5,200,1.4,2.6,1.0,sword=True,fl=.45)
 # ───────── strikes: (source frame -> game time) keys keep the hit moments the combat code expects
@@ -199,11 +205,15 @@ if __name__=='__main__':
     strike('Sword_Regular_Combo','Male2_Extended_2',[(125,0),(215,3.0)],3.0,[(0,G),(.4,(.6,.3,.7)),(.9,G),(1.3,(-.7,.3,.6)),(1.7,G),(2.1,(.75,0,.6)),(2.35,(.6,-.1,.8)),(2.5,(-.35,.05,.93)),(2.7,(-.9,-.15,.3)),(3.0,(-.6,-.35,.6))],body=True,fl=.4,face='start')
     gait('Guard_Walk','Male2_E3_Advance',20,170,.8,2.2,1.5,.01,1.6);c=GAITS['Guard_Walk'];blade(c,[(0,(.6,.68,.42))],body=True);h=OUT['Guard_Walk'];put('Guard_Walk',c,curl(1.0),True,speed=h['speed'],steps=h['steps']);OUT['Guard_Walk']['hip']=h['hip']
     # ── from Meshy: dodge, push-ups, emotes
-    c=Meshy('Roll_Dodge_1');c.time([.10,.58,.78,1.07,1.2667],[0,.25,.45,.72,.95]);put('Roll_F',c,curl(.5),False,True)
-    a=Meshy('idle_to_push_up');down=a.hip[-1]-a.hip[0];b=Meshy('push_up');u=Meshy('push_up_to_idle');flat=curl(.12)
+    flat=curl(.12)
     def at(name,c,off):
         h=c.hip-c.hip[0]*[1,0,1]+off*[1,0,1];OUT[name]['hip']=np.round(h/MS,5).tolist()
-    put('Pushup_In',a,flat);loop(b,1.45,1.5,0);put('Pushup',b,flat,True);at('Pushup',b,down);put('Pushup_Out',u,flat);at('Pushup_Out',u,down);print('push-ups end',np.round((np.array(OUT['Pushup_Out']['hip'])[-1]*MS),2))
+    for who,x,y in(('meshy','_F',''),('meshy_m','_M','_M')):
+        c=Meshy('Roll_Dodge_1',who=who);c.time([.10,.58,.78,1.07,1.2667],[0,.25,.45,.72,.95]);put('Roll'+x,c,curl(.5),False,True)
+        a=Meshy('idle_to_push_up',who=who);down=a.hip[-1]-a.hip[0];b=Meshy('push_up',who=who);u=Meshy('push_up_to_idle',who=who)
+        put('Pushup_In'+y,a,flat);loop(b,1.45,1.5,0);put('Pushup'+y,b,flat,True);at('Pushup'+y,b,down);put('Pushup_Out'+y,u,flat);at('Pushup_Out'+y,u,down);print('push-ups end',np.round((np.array(OUT['Pushup_Out'+y]['hip'])[-1]*MS),2))
+    c=Meshy('Backflip_Sweep_Kick',who='meshy_m');put('Flip_M',c,curl(.3),False,True)
+    c=Meshy('Breakdance_1990',who='meshy_m');loop(c,.49,.5,0);mid=c.hip.mean(0);put('Dance_M',c,curl(.1),True);at('Dance_M',c,c.hip[0]-mid)
     c=Meshy('Handstand_Flip');put('Flip_F',c,curl(.2),False,True)
     c=Meshy('All_Night_Dance');loop(c,8.1,8.17,0);mid=c.hip.mean(0);put('Dance_F',c,curl(.35),True);at('Dance_F',c,c.hip[0]-mid)
     del OUT['Walk_Steady_F']

@@ -2,6 +2,20 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 24 December 2026, second update: The male hero's own moves
+
+**New**
+- Male heroes have their own run, walk, back-step and dodge roll.
+- Male heroes now train the body (T) with push-ups instead of striking the air.
+- Male emotes: **N** spins on one hand, **J** does a back flip into a sweeping kick.
+
+**Fixed**
+- Dancing (N) stopped by itself after one round. It now goes on until you move, strike or guard.
+
+**Known issues**
+- A hero's coat can dip into the ground during push-ups.
+- Jumping, swimming and getting hit still use the older animations.
+
 ## 24 December 2026: New heroes, new motion
 
 **New**

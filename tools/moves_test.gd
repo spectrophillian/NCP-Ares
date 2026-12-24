@@ -19,38 +19,39 @@ func home() -> void:
 func _ready() -> void:
 	AudioServer.set_bus_mute(0, true)
 	var m := Main.I; await wait(0.5)
-	for girl in [true, false]:
-		var f := "_F" if girl else ""
+	var only := OS.get_cmdline_user_args()   # "-- run=moves_test male" tries one hero
+	for girl in ([true] if "female" in only else [false] if "male" in only else [true, false]):
+		var f := "_F" if girl else "_M"; var y := "" if girl else "_M"
 		G.slot = "zz_autotest"; G.reset(); G.char_name = "Moves"; G.female = girl; G.sheathed = false
 		m.start(true); await wait(1.0)
 		var p := m.player; p.god = true; p.state = "move"; home(); await wait(0.6)
 		print("— ", "female" if girl else "male")
 		key(KEY_W, true); await wait(0.5); check("run", ["Jog_Sword" + f])
-		if girl: await shot("run")
+		await shot("run" + f)
 		await tap(KEY_SHIFT); await wait(0.12); check("dodge", ["Roll" + f], "dash")
-		if girl: await shot("roll")
+		await shot("roll" + f)
 		await wait(0.6); check("run on", ["Jog_Sword" + f]); home()
 		key(KEY_ALT, true, KEY_LOCATION_LEFT); await wait(0.6); check("walk", ["Walk_Sword" + f])
 		key(KEY_W, false); await wait(0.5); home()
 		var foe: Node3D = m.director.spawn("bandit", p.global_position + p.fwd() * 9.0, 1)
 		if foe:
 			foe.set_physics_process(false); p.lock = foe; key(KEY_S, true); m.cam.yaw = p.yaw + PI; await wait(0.6)
-			var facing: float = p.fwd().dot(p.dir_to(foe)); check("back away from a locked foe", ["Walk_Back_Sword_F" if girl else "Walk_Sword"])
+			var facing: float = p.fwd().dot(p.dir_to(foe)); check("back away from a locked foe", ["Walk_Back_Sword" + f])
 			print("  facing the foe %.2f, moving toward it %.2f m/s, playback %.2f" % [facing, p.velocity.dot(p.dir_to(foe)), p.rig.anim.speed_scale])
 			if facing < 0.9 or p.velocity.dot(p.dir_to(foe)) > -1.2 or p.rig.anim.speed_scale >= 0.0: bad += 1; print("  FAIL")
-			if girl: await shot("back")
+			await shot("back" + f)
 			key(KEY_S, false); p.lock = null; foe.queue_free()
 		else: print("no spawn helper: back-step not checked"); bad += 1
 		key(KEY_ALT, false, KEY_LOCATION_LEFT); await wait(0.5); home()
-		var body0: float = G.bpts; await tap(KEY_T); await wait(0.6); check("train", ["Pushup_In"] if girl else ["Punch_Jab", "Punch_Cross"], "train", not girl)
-		await wait(2.4); check("train on", ["Pushup"] if girl else ["Punch_Jab", "Punch_Cross"], "train", not girl)
-		if girl: await shot("pushup")
+		var body0: float = G.bpts; await tap(KEY_T); await wait(0.6); check("train", ["Pushup_In" + y], "train", false)
+		await wait(2.4); check("train on", ["Pushup" + y], "train", false)
+		await shot("pushup" + f)
 		if G.bpts <= body0: bad += 1; print("  FAIL no body gained")
-		await tap(KEY_T); await wait(0.5); check("stop training", ["Pushup_Out"] if girl else ["Idle", "Sword_Idle"], "move", not girl)
+		await tap(KEY_T); await wait(0.5); check("stop training", ["Pushup_Out" + y], "move", false)
 		await wait(2.2); check("standing", ["Idle", "Sword_Idle"], "move")
-		await tap(KEY_J); await wait(1.7); check("flip", ["Flip_F"], "emote", false)
-		await shot("flip" + f); await wait(2.4); check("flip over", ["Idle", "Sword_Idle"], "move")
-		await tap(KEY_N); await wait(1.0); check("dance", ["Dance_F"], "emote", false)
-		if girl: await shot("dance")
+		await tap(KEY_J); await wait(1.7); check("flip", ["Flip" + f], "emote", false)
+		await shot("flip" + f); await wait(2.4 if girl else 3.8); check("flip over", ["Idle", "Sword_Idle"], "move")
+		await tap(KEY_N); await wait(9.0 if girl else 2.0); check("dance", ["Dance" + f], "emote", false)
+		await shot("dance" + f)
 		key(KEY_W, true); await wait(0.5); check("moving ends it", ["Jog_Sword" + f], "move"); key(KEY_W, false); await wait(0.4)
 	G.wipe(); print("moves FAIL %d" % bad if bad else "moves PASS"); get_tree().quit(bad)
