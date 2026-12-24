@@ -365,16 +365,24 @@ static func realm_rate(r: int, body: bool) -> float:
 			secs += body_secs(l) if body else stage_secs(l)
 		_rate_cache[key] = need_sum / maxf(secs, 0.001)
 	return _rate_cache[key]
+## The ninth stage asks for several times the whole realm before it, so at the realm's one rate it alone took about
+## 80% of the realm. While short of its requirement you gather faster there, enough that it takes PEAK_TIME
+## times as long as the eighth stage did. Past the requirement the rate is the usual one again.
+const PEAK_TIME := 1.5
+static func peak_surge(l: int, body: bool) -> float:
+	if l % MINORS != MINORS - 1: return 1.0
+	return maxf(1.0, (body_need(l) / body_need(l - 1) if body else qi_need(l) / qi_need(l - 1)) / PEAK_TIME)
 ## Qi gained per second while meditating, before the place's multiplier.
 func qi_rate() -> float:
 	var m := method_tier()
 	var k: float = METHODS[method].qi[m] if m >= 0 else 1.0
 	k *= serene_mult() * rep_mult() * core_mult() * blood_mult() * gear_mult("pendant") * buff("qi") * mast_mult("qi")
 	if path == "demonic": k *= 0.75
+	if cult < need(): k *= peak_surge(lvl, false)
 	return realm_rate(realm(), false) * k
 ## Body points per second while training, before the place's multiplier and fatigue.
 func body_rate() -> float:
-	return realm_rate(brealm(), true) * serene_mult() * blood_mult() * gear_mult("weights") * buff("body") * mast_mult("body") * (0.5 if fatigue >= 100.0 else 1.0)
+	return realm_rate(brealm(), true) * (peak_surge(blvl, true) if bpts < bneed() else 1.0) * serene_mult() * blood_mult() * gear_mult("weights") * buff("body") * mast_mult("body") * (0.5 if fatigue >= 100.0 else 1.0)
 ## Breakthrough speed multiplier.
 func btr() -> float:
 	var m := method_tier()

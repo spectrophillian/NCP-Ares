@@ -271,7 +271,7 @@ F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_us
 
 ## Eepy batch 10: progression and menus
 - Realm numbers: Options → "Realms shown as" switches between names and numbers (Qi Rank 1 … 1012, Body Rank 1 … 1012) everywhere, zone signs included.
-- Gathering speed (qi from meditating, body points from training) is now one rate for a whole major realm and rises only at a major breakthrough, by as much as the requirements climb.
+- Gathering speed (qi from meditating, body points from training) is now one rate for a whole major realm and rises only at a major breakthrough, by as much as the requirements climb. The exception is the ninth stage, whose requirement leaps: there you gather faster until you meet it, so it takes 1.5 times as long as the eighth (`PEAK_TIME` in `game_state.gd`; `tools/pace_test.gd` lists the minutes per stage).
 - Qi Pressure (G) is a switch: on until you press G again or your qi runs out (it drains a twentieth of your qi a second). Its reach grows with your qi realm: 6 m, +2 m a realm, up to 60 m.
 - Every cultivation and training ground carries a floating sign with its name, multiplier and the realm it asks for (hidden once you stand in it). Qi grounds and training grounds never overlap; on the isles each has its own sign.
 - Breaking through has its own look: on the qi ladder you stand and rise off the ground inside a tightening spiral of qi under a pillar of light; on the body ladder you crouch and shake as red sparks burst from you. The meditation lotus and disc stay for meditating.

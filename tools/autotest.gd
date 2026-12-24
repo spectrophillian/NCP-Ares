@@ -394,11 +394,11 @@ func _ready() -> void:
 	# eepy batch 10: gain rates per major realm, rank numbers, Qi Pressure switch, breakthrough stance, zone signs
 	var l10 := G.lvl; var c10 := G.cult; var b10 := G.blvl
 	var rates := []
-	for lv10 in [9, 13, 17, 18]: G.lvl = lv10; rates.append(G.qi_rate())
-	print("qi rate at stages 9/13/17 (one realm) then 18: %s / %s / %s -> %s (same within the realm)" % [G.fmt(rates[0]), G.fmt(rates[1]), G.fmt(rates[2]), G.fmt(rates[3])])
+	for lv10 in [9, 13, 16, 18]: G.lvl = lv10; rates.append(G.qi_rate())
+	print("qi rate at stages 9/13/16 (one realm) then 18: %s / %s / %s -> %s (same within the realm)" % [G.fmt(rates[0]), G.fmt(rates[1]), G.fmt(rates[2]), G.fmt(rates[3])])
 	var brates := []
-	for bl10 in [9, 17, 18]: G.blvl = bl10; brates.append(G.body_rate())
-	print("body rate at 9/17 then 18: %s / %s -> %s" % [G.fmt(brates[0]), G.fmt(brates[1]), G.fmt(brates[2])])
+	for bl10 in [9, 16, 18]: G.blvl = bl10; brates.append(G.body_rate())
+	print("body rate at 9/16 then 18: %s / %s -> %s" % [G.fmt(brates[0]), G.fmt(brates[1]), G.fmt(brates[2])])
 	G.lvl = l10; G.cult = c10; G.blvl = b10
 	m.hud.settings.rank_nums = true; m.hud.apply_settings()
 	print("rank numbers: %s %s · %s · top %s / %s" % [G.qname(), G.stage_name(), G.body_name(), G.qname(G.NREALMS - 1), G.bname(G.NREALMS - 1)])

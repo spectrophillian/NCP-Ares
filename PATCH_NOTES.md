@@ -2,6 +2,15 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 25 December 2026: Shorter ninth stages
+
+**Changed**
+- The ninth stage, before a major breakthrough, is much shorter: about 10 times faster when meditating and 13 to 14 times faster when training the body. It now takes one and a half times as long as the eighth stage. The other stages are unchanged.
+
+**Known issues**
+- A hero's coat can dip into the ground during push-ups.
+- Jumping, swimming and getting hit still use the older animations.
+
 ## 24 December 2026, second update: New sprint, and the male hero's own moves
 
 **New**
