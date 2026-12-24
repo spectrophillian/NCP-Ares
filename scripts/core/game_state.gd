@@ -187,7 +187,9 @@ func brealm(b := -1) -> int:
 # ── hard requirements: Max Qi / Max Health needed to break out of a stage ──
 # Qi: 61 to leave Mortal I, ×1.378 a minor stage, ×3.72 more into the next realm (×49 a realm: 61, 3.0K, 148K,
 # 7.3M, 360M, 17.8B, 878B ...). Body: 50 health, ×1.118 a stage, ×2.79 more into the next realm (×5.66 a realm).
-# Past the twelve named realms they grow gently (qi ×1.06, body ×1.03 a stage) so the numbers stay finite.
+# Past the twelve named realms they grow gently (QI_TAIL, BODY_TAIL a stage) so the numbers stay finite.
+const QI_TAIL := 1.075           # near the ceiling: the last qi requirement is ~1e305, and numbers end at 1.8e308
+const BODY_TAIL := 1.0375
 const QI_REQ0 := 61.0
 const QI_MINOR := 1.378
 const QI_PEAK := 3.72
@@ -203,10 +205,10 @@ static func _req(l: int, r0: float, minor: float, peak: float, per_realm: float,
 	return r0 * pow(per_realm, l / MINORS) * pow(minor, s) * (minor * peak if s == MINORS - 1 else 1.0) / (minor if s == MINORS - 1 else 1.0)
 ## Max qi needed to break out of qi stage l.
 static func qi_req(l: int) -> float:
-	return _req(l, QI_REQ0, QI_MINOR, QI_PEAK, QI_REALM, 1.06)
+	return _req(l, QI_REQ0, QI_MINOR, QI_PEAK, QI_REALM, QI_TAIL)
 ## Max health needed to break out of body stage b.
 static func body_req(b: int) -> float:
-	return _req(b, BODY_REQ0, BODY_MINOR, BODY_PEAK, BODY_REALM, 1.03)
+	return _req(b, BODY_REQ0, BODY_MINOR, BODY_PEAK, BODY_REALM, BODY_TAIL)
 ## Where a stage starts: the requirement you met to reach it.
 static func qi_floor(l: int) -> float:
 	return qi_req(l - 1)
@@ -221,7 +223,7 @@ static func body_need(b: int) -> float:
 static func body_curve(b: int) -> float:
 	var r := mini(b, K_TAIL - 1) / MINORS
 	var base := BODY_REQ0 / BODY_MINOR * pow(BODY_REALM, r) * pow(BODY_REALM, float(mini(b, K_TAIL - 1) % MINORS) / MINORS)
-	return base * pow(1.03, maxi(0, b - K_TAIL + 1))
+	return base * pow(BODY_TAIL, maxi(0, b - K_TAIL + 1))
 ## The old (pre-requirement) needs, only to carry old saves' progress over.
 static func _old_qi_need(l: int) -> float:
 	return 30.0 * _ex(l, 1.45, 1.03) * pow(2.8, mini(l, K_TAIL - 1) / 9) * pow(1.3, maxi(0, l - K_TAIL + 1) / 9)
@@ -232,10 +234,10 @@ static func _old_body_need(b: int) -> float:
 ##
 ## Pace: a stage takes target_secs() at the best public grounds of its realm with a decent method (×2):
 ## 40 s at first, 4.2% longer each stage, ~54 min by the last named stage (Golden Immortal IX); then 80 s a
-## stage at the start of the endless ladder, 0.04% longer each stage. Poorer grounds are proportionally slower, path halls and pills faster.
+## stage at the start of the endless ladder, 0.05% longer each stage. Poorer grounds are proportionally slower, path halls and pills faster.
 const PACE_K := 2.0
 static func target_secs(l: int) -> float:
-	return 40.0 * pow(1.042, l) if l < K_TAIL else 80.0 * pow(1.0004, l - K_TAIL)
+	return 40.0 * pow(1.042, l) if l < K_TAIL else 80.0 * pow(1.0005, l - K_TAIL)
 ## The best public qi pool / training ground multiplier for realm r (valley, then the Floating Isles).
 static func qi_ref(r: int) -> float:
 	return [2.0, 4.0, 10.0, 25.0, 25.0, 80.0][r] if r < Isles.FIRST else Isles.qi_mult(r)
@@ -1076,7 +1078,7 @@ func random_name() -> String:
 	return "%s %s" % [NAME_A[randi() % NAME_A.size()], NAME_B[randi() % NAME_B.size()]]
 
 func to_dict() -> Dictionary:
-	return {ver = 3, char_name = char_name, lvl = lvl, cult = cult, ess = ess, blvl = blvl, bpts = bpts, fatigue = fatigue, path = path, sub = sub, rep = rep, core = core,
+	return {ver = 4, char_name = char_name, lvl = lvl, cult = cult, ess = ess, blvl = blvl, bpts = bpts, fatigue = fatigue, path = path, sub = sub, rep = rep, core = core,
 		blood = blood, blood_boost = blood_boost, blood_t = blood_t, method = method, methods = methods, dark = dark, dark_n = dark_n,
 		kills = kills, time = time, won = won, sat = sat, stones = stones, merit = merit,
 		manuals = manuals, mission = mission, mission_n = mission_n, missions_done = missions_done, female = female, met_elder = met_elder,
@@ -1133,6 +1135,10 @@ func load_game() -> bool:
 		# before hard requirements: carry the share of the stage gathered over to the new needs
 		cult = clampf(cult / _old_qi_need(lvl), 0.0, 1.0) * need()
 		bpts = clampf(bpts / _old_body_need(blvl), 0.0, 1.0) * bneed()
+	elif int(d.get("ver", 1)) < 4:
+		# the endless ladder's requirements grew steeper: keep the share of the stage gathered
+		if lvl >= K_TAIL: cult *= need() / (_req(lvl, QI_REQ0, QI_MINOR, QI_PEAK, QI_REALM, 1.06) - _req(lvl - 1, QI_REQ0, QI_MINOR, QI_PEAK, QI_REALM, 1.06))
+		if blvl >= K_TAIL: bpts *= bneed() / (_req(blvl, BODY_REQ0, BODY_MINOR, BODY_PEAK, BODY_REALM, 1.03) - _req(blvl - 1, BODY_REQ0, BODY_MINOR, BODY_PEAK, BODY_REALM, 1.03))
 	# the permanent stat pills were removed: their bonuses go, leftover pills crumble (the count stays, see pink())
 	perm = {hp = 1.0, qi = 1.0, str = 1.0}
 	var pk := {}   # every pill key as recipe:grade:quality (older keys had no quality: take the grade's least)

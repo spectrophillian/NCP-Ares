@@ -40,6 +40,13 @@ func _ready() -> void:
 	await tap(KEY_TAB); await wait(0.3); await shot("sheet"); m.hud.toggle_quests(); await wait(0.2); check("from the record", m.hud.screen == "quests"); m.hud.close_dialog(); await wait(0.2)
 	G.mission = "bandits"; G.mission_n = 6; check("mission ready", m.hud.QuestLog.collect().any(func(q): return q.id == "m_bandits" and q.ready))
 	G.lvl = G.LAST; G.won = true; check("end of the ladder", not "main" in group("active") and "won" in group("done"))
+	# a save from before the endless ladder grew steeper keeps its share of the stage
+	var keep := G.to_dict(); var old := keep.duplicate(true); old.ver = 3; old.lvl = 500; old.blvl = 700
+	old.cult = 0.5 * (G._req(500, G.QI_REQ0, G.QI_MINOR, G.QI_PEAK, G.QI_REALM, 1.06) - G._req(499, G.QI_REQ0, G.QI_MINOR, G.QI_PEAK, G.QI_REALM, 1.06))
+	old.bpts = 0.25 * (G._req(700, G.BODY_REQ0, G.BODY_MINOR, G.BODY_PEAK, G.BODY_REALM, 1.03) - G._req(699, G.BODY_REQ0, G.BODY_MINOR, G.BODY_PEAK, G.BODY_REALM, 1.03))
+	for d: Dictionary in [old, keep]:
+		var f := FileAccess.open(G.PATH, FileAccess.WRITE); f.store_string(JSON.stringify(d)); f.close(); G.load_game()
+		if d == old: check("old save keeps its share", absf(G.cult / G.need() - 0.5) < 0.001 and absf(G.bpts / G.bneed() - 0.25) < 0.001, "%.3f %.3f" % [G.cult / G.need(), G.bpts / G.bneed()])
 	G.lvl = 20; G.won = false
 	# the crew: 3 harvests every 10 s (a harvest may bring two herbs, so count patches)
 	G.hq_on = false; G.assistants = 3
