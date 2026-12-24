@@ -17,7 +17,7 @@ var npcs := []
 
 const KEYS := {
 	move_f = [KEY_W, KEY_UP], move_b = [KEY_S, KEY_DOWN], move_l = [KEY_A, KEY_LEFT], move_r = [KEY_D, KEY_RIGHT],
-	jump = [KEY_SPACE], descend = [KEY_CTRL], dash = [KEY_SHIFT], atk = [], guard = [], lock = [KEY_F], interact = [KEY_F],
+	jump = [KEY_SPACE], descend = [KEY_CTRL], dash = [KEY_SHIFT], walk = [KEY_ALT], atk = [], guard = [], lock = [KEY_F], interact = [KEY_F],
 	q = [KEY_Q], e = [KEY_E], r = [KEY_R], c = [KEY_C], t = [KEY_T], b = [KEY_B],
 	heavy = [KEY_Z], burst = [KEY_X], refine = [KEY_V], pressure = [KEY_G], pause = [KEY_ESCAPE], sheet = [KEY_TAB], inv = [KEY_I], sheathe = [KEY_Y], map = [KEY_M], sense = [KEY_K], pace_down = [KEY_MINUS], pace_up = [KEY_EQUAL],
 	hot1 = [KEY_1], hot2 = [KEY_2], hot3 = [KEY_3], hot4 = [KEY_4], hot5 = [KEY_5],
@@ -36,7 +36,7 @@ static func setup_input() -> void:
 		if InputMap.has_action(a): InputMap.erase_action(a)
 		InputMap.add_action(a, 0.25)
 		for k in KEYS[a]:
-			var ev := InputEventKey.new(); ev.physical_keycode = k; InputMap.action_add_event(a, ev)
+			var ev := InputEventKey.new(); ev.physical_keycode = k; ev.location = KEY_LOCATION_LEFT if k == KEY_ALT else KEY_LOCATION_UNSPECIFIED; InputMap.action_add_event(a, ev)
 		if PAD.has(a):
 			var jb := InputEventJoypadButton.new(); jb.button_index = PAD[a]; InputMap.action_add_event(a, jb)
 		if AXES.has(a):

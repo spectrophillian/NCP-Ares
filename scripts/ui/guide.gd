@@ -43,7 +43,7 @@ const PAGES := [
 		"Flying from a tribulation (on the sword, or hanging high in the air) brings Heaven's Wrath: twice the strikes, twice as fast, twice as wide, three times the bolts."]],
 	["combat", "Combat", [
 		"Left mouse attacks (combos), right mouse guards. Guarding just before a hit parries it and reflects bolts.",
-		"Shift dodges; hold it to sprint. F (or middle mouse) locks on.",
+		"Shift dodges; hold it to sprint. Hold Left Alt to walk. F (or middle mouse) locks on.",
 		"Arts cost qi: Qi Palm (Q), Mountain Fall (E, from Qi Condensation) and Flying Swords (R, from Foundation).",
 		"Foes match your Qi level plus their zone's offset. Their label shows their Qi and Body realm: red means above you.",
 		"Elites (Iron Tiger Wu, the Renegade Sect Master, the Wardens) carry a big health bar and drop gear and manuals.",

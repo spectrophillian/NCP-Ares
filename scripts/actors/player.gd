@@ -22,6 +22,7 @@ const COMBO_FIST := [
 ]
 const ATK_SPEED := 1.25
 const SWIM_SPEED := 6.2
+const WALK_SPEED := 1.8   # held Left Alt: a stroll, however fast you have become
 const FLIGHT_CEIL := 420.0   # absolute height sword flight can reach
 const FATIGUE_RATE := 0.45   # training tires more slowly than it used to (was 1.0)
 const ATK_MOVE := 3.2
@@ -656,6 +657,7 @@ func _physics_process(dt: float) -> void:
 			var sp := (24.0 if ride_fast else 13.0) * flight_mult() if ride else ((SWIM_SPRINT if sprint else SWIM_SPEED) * G.mast_mult("swim") if swimming else (2.2 if block else (11.0 if sprint else 7.0) * G.move_mult()))
 			sp *= (0.5 if slow_t > 0.0 else 1.0) * (1.25 if G.refine_t > 0.0 else 1.0) * (G.buff("speed") if not ride else 1.0)
 			sp *= _pace(ride)
+			if Input.is_action_pressed("walk") and not (sprint or ride or swimming or air or block): sp = minf(sp, WALK_SPEED)
 			var tr = Main.I.director.trib
 			if tr != null and tr.wrath: sp *= 0.1   # Heaven's Wrath: the heavens pin you down
 			want = wish * sp
