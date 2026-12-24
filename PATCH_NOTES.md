@@ -9,7 +9,8 @@ Newest first. The latest entry is also shown on the release page.
 
 **Changed**
 - Each harvesting assistant now gathers once every 10 seconds, so a full crew of three makes 3 harvests every 10 seconds (it was 1).
-- Past the twelfth realm, breakthrough requirements rise 25% more steeply for both qi and body, and so do the times: a ninth stage takes about 12% longer at rank 100, 65% longer at rank 500 and two and a half times as long at rank 1,000. Foes grow along with the body requirements. Saves on the endless ladder keep their share of the current stage.
+- The endless ladder no longer starts over with short stages: realm 13 carries on from realm 12 and the times keep climbing. At the best public grounds with basic gear, a ninth qi stage takes 34 minutes at realms 12 and 13, 51 minutes at realm 100 and about 5 hours at realm 500.
+- Past the twelfth realm, breakthrough requirements and times rise 25% more steeply for both qi and body. Foes grow along with the body requirements. Saves on the endless ladder keep their share of the current stage.
 - The popups for what assistants gather are slightly see-through, and give way when other messages need the room.
 
 **Known issues**

@@ -233,11 +233,26 @@ static func _old_body_need(b: int) -> float:
 ## (gently on the endless ladder, where far richer grounds make up the difference).
 ##
 ## Pace: a stage takes target_secs() at the best public grounds of its realm with a decent method (×2):
-## 40 s at first, 4.2% longer each stage, ~54 min by the last named stage (Golden Immortal IX); then 80 s a
-## stage at the start of the endless ladder, 0.05% longer each stage. Poorer grounds are proportionally slower, path halls and pills faster.
+## 40 s at first, 4.2% longer each stage, ~54 min by the last named stage (Golden Immortal IX). The endless
+## ladder carries on from there (tail_start), 0.05% longer each stage. Poorer grounds are proportionally slower, path halls and pills faster.
 const PACE_K := 2.0
-static func target_secs(l: int) -> float:
-	return 40.0 * pow(1.042, l) if l < K_TAIL else 80.0 * pow(1.0005, l - K_TAIL)
+const PACE_TAIL := 1.0005
+static func target_secs(l: int, body := false) -> float:
+	return 40.0 * pow(1.042, l) if l < K_TAIL else tail_start(body) * pow(PACE_TAIL, l - K_TAIL)
+## Where the endless ladder's pace starts: so that its first ninth stage follows on from the twelfth realm's.
+static var _tail_cache := {}
+static func tail_start(body: bool) -> float:
+	if not _tail_cache.has(body):
+		var r := K_TAIL / MINORS
+		var place := PACE_K * (body_ref(r - 1) if body else qi_ref(r - 1))
+		var peak := (body_need(K_TAIL - 1) if body else qi_need(K_TAIL - 1)) / (realm_rate(r - 1, body) * peak_surge(K_TAIL - 1, body) * place)
+		var need_sum := 0.0; var pace := 0.0
+		for i in MINORS:
+			need_sum += body_need(K_TAIL + i) if body else qi_need(K_TAIL + i)
+			pace += pow(PACE_TAIL, i)
+		var last := body_need(K_TAIL + MINORS - 1) if body else qi_need(K_TAIL + MINORS - 1)
+		_tail_cache[body] = peak * pow(PACE_TAIL, MINORS) * need_sum / (last * pace)
+	return _tail_cache[body]
 ## The best public qi pool / training ground multiplier for realm r (valley, then the Floating Isles).
 static func qi_ref(r: int) -> float:
 	return [2.0, 4.0, 10.0, 25.0, 25.0, 80.0][r] if r < Isles.FIRST else Isles.qi_mult(r)
@@ -246,7 +261,7 @@ static func body_ref(r: int) -> float:
 static func stage_secs(l: int) -> float:
 	return target_secs(l) * PACE_K * qi_ref(l / MINORS)
 static func body_secs(b: int) -> float:
-	return target_secs(b) * PACE_K * body_ref(b / MINORS)
+	return target_secs(b, true) * PACE_K * body_ref(b / MINORS)
 ## Share of a stage a kill is worth, shrinking as stages lengthen (measured against the old pace, so hunting
 ## keeps its worth beside the grounds).
 static func kill_scale(l: int) -> float:
