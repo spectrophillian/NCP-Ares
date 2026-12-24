@@ -369,7 +369,20 @@ func _menu_box(width: float, y := 0.62) -> VBoxContainer:
 	pc.offset_left = -width * 0.5; pc.offset_right = width * 0.5; pc.offset_top = logical.y * y
 	ui.add_child(pc)
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 4); pc.add_child(v)
+	pc.resized.connect(_keep_on_screen.bind(pc, y))
 	return v
+
+## A menu taller than the room below its spot moves up to fit; taller than the screen, its rows close up and
+## then it shrinks to fit.
+func _keep_on_screen(pc: Control, y: float) -> void:
+	var m := 16.0
+	var room := logical.y - 2.0 * m
+	var v := pc.get_child(0) as VBoxContainer
+	if pc.size.y > room and v and v.get_theme_constant("separation") > 0:   # first close up the rows (shrinking blurs the pixel font)
+		v.add_theme_constant_override("separation", 0); return   # resized fires again
+	var k := minf(1.0, room / maxf(1.0, pc.size.y))
+	pc.pivot_offset = Vector2(pc.size.x * 0.5, 0.0); pc.scale = Vector2(k, k)
+	pc.offset_top = clampf(logical.y * y, m, logical.y - m - pc.size.y * k)
 
 func show_game() -> void:
 	screen = "game"; _clear()
