@@ -1106,14 +1106,11 @@ def dress(body_obj, arm, spec):
 	hide = [i for i in range(len(b.co)) if (b.trunk[i] and dom[i].startswith(("pelvis", "spine", "clavicle")) and hide_lo < b.co[i][2] < hide_hi)
 	        or (sleeves != "none" and dom[i].startswith("upperarm"))   # sleeves always cover the upper arm
 	        or (spec.get("boots", True) and dom[i].startswith(("foot", "ball")))   # the low-poly body's toes would poke through
-	        or (legs_hidden and dom[i].startswith(("thigh", "calf")) and (hero or b.co[i][2] > b.z_ankle + 0.06))]
+	        or (legs_hidden and dom[i].startswith(("thigh", "calf")) and (training or b.co[i][2] > b.z_ankle + 0.06))]
 	g.remove(hide)
 
 	if spec.get("hair"):
 		import hair as hairmod
-		if training:
-			import portrait
-			pieces.append(portrait.head(b, hairmod.Head(b), spec["female"]))
 		pieces += hairmod.make(b, chains, spec["hair"])   # the scalp stays under the cap: the game measures the skull for hats and masks
 
 	# the parametric surfaces are wound inconsistently: turn each to face away from the body's centre line, or

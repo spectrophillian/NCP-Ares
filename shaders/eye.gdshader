@@ -11,17 +11,17 @@ void fragment() {
 	vec2 uv = UV;
 	float glint = 0.0;
 	if (detailed) {
-		// The high-poly map has two iris discs on the diagonal. Keep the
+		// The eye map has two iris discs on the diagonal. Keep the
 		// limbus inside the eyelids and add a small, soft catchlight.
 		vec2 center = UV.x > 0.5 ? vec2(0.71, 0.30) : vec2(0.29, 0.70);
 		vec2 d = UV - center;
-		uv += d * 0.17 * (1.0 - smoothstep(0.12, 0.24, length(d)));
-		glint = 1.0 - smoothstep(0.004, 0.019, length(d - vec2(-0.027, -0.035)));
+		uv += d * 0.18 * (1.0 - smoothstep(0.12, 0.24, length(d)));
+		glint = 1.0 - smoothstep(0.006, 0.025, length(d - vec2(-0.032, -0.02)));
 	}
 	vec3 pigment = texture(tex, uv).rgb;
-	if (detailed) pigment *= mix(vec3(0.43, 0.64, 0.8), vec3(0.88), smoothstep(0.12, 0.36, pigment.g));
+	if (detailed) pigment *= mix(vec3(0.32, 0.61, 0.82), vec3(0.73), smoothstep(0.12, 0.36, pigment.g));
 	ALBEDO = pigment * 0.92;
 	ROUGHNESS = 0.08;
 	SPECULAR = 0.7;
-	EMISSION = vec3(1.0, 0.9, 0.85) * flash * 1.6 + vec3(0.46) * glint;
+	EMISSION = vec3(1.0, 0.9, 0.85) * flash * 1.6 + vec3(0.72) * glint;
 }

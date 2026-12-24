@@ -27,8 +27,13 @@ void fragment() {
 	vec3 tex = texture(cloth_d, tuv).rgb;
 	float lum = dot(tex, vec3(0.333));
 	// MakeHuman: COLOR.rgb on skin is a multiplier (white, or the hair colour on the scalp under thin hair)
-	vec3 skin = use_skin_tex ? texture(skin_tex, UV).rgb * base : base;
-	if (complexion.r > 0.0) skin = complexion * (0.65 + 0.35 * smoothstep(0.17,0.23,dot(NORMAL,vec3(0.47,0.53,0.7))));
+	vec3 skin = base;
+	if (use_skin_tex) {
+		// A coarser mip keeps the painted lip and eye tones without fine skin noise.
+		bool painted = complexion.r > 0.0;
+		skin *= texture(skin_tex, UV, painted ? 1.6 : 0.0).rgb;
+		if (painted) skin *= complexion;
+	}
 	vec3 c = mix(skin, base * (0.8 + (lum - 0.55) * 0.7), cloth);
 	ALBEDO = c;
 	ROUGHNESS = 1.0;

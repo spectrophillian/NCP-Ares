@@ -158,17 +158,10 @@ func _dress(l: Dictionary) -> void:
 		var bm := body.mesh.surface_get_material(0) as BaseMaterial3D
 		if bm: skin_tex = bm.albedo_texture
 		_mh_parts(parts, body, l)
-		if practice_uniform:
-			# The new head shares its skin with the tunic. Fit headgear to the skull.
-			for i in garments.mesh.get_surface_count():
-				if garments.mesh.surface_get_material(i).resource_name == "g_face":
-					head_off = _measure_head(garments, i)
-					break
-		else:
-			head_off = _measure_head(body)
+		head_off = _measure_head(body)
 	body_mat = ShaderMaterial.new(); body_mat.shader = preload("res://shaders/character.gdshader")
 	if skin_tex:
-		if practice_uniform: body_mat.set_shader_parameter("complexion", l.get("skin", Color("edbfa8")))
+		if practice_uniform: body_mat.set_shader_parameter("complexion", l.get("skin", Color("e6e3e1")))
 		body_mat.set_shader_parameter("skin_tex", skin_tex); body_mat.set_shader_parameter("use_skin_tex", true)
 	body_mat.set_shader_parameter("cloth_d", load("res://assets/textures/rough_linen/rough_linen_diff.jpg"))
 	body_mat.set_shader_parameter("cloth_n", load("res://assets/textures/rough_linen/rough_linen_nor.jpg"))
@@ -302,7 +295,7 @@ func set_sheathed(on: bool) -> void:
 	if back_sword: back_sword.visible = on
 
 ## Where this skull sits in its Head bone's frame, relative to the mannequin's.
-func _measure_head(body: MeshInstance3D, surface := 0) -> Vector3:
+func _measure_head(body: MeshInstance3D) -> Vector3:
 	var hi := skel.find_bone("Head")
 	var skin := body.skin
 	var head_bind := -1
@@ -314,7 +307,7 @@ func _measure_head(body: MeshInstance3D, surface := 0) -> Vector3:
 	# vertices in the head bone's frame as skinning sees them, then expressed in the rest-global axes _pm uses
 	var to_bone := skin.get_bind_pose(head_bind)
 	var axes := skel.get_bone_global_rest(hi).basis
-	var arr := body.mesh.surface_get_arrays(surface)
+	var arr := body.mesh.surface_get_arrays(0)
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var b: PackedInt32Array = arr[Mesh.ARRAY_BONES]; var w: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
 	var per := b.size() / v.size()
 	var top := -9.0; var back := 9.0
@@ -556,15 +549,6 @@ func _garments(p: MeshInstance3D, l: Dictionary) -> void:
 	for i in p.mesh.get_surface_count():
 		var sm := p.mesh.surface_get_material(i)
 		var key := sm.resource_name if sm else ""
-		if key == "g_face":
-			var face := ShaderMaterial.new()
-			face.shader = preload("res://shaders/portrait.gdshader")
-			face.set_shader_parameter("female", l.get("female", false))
-			face.set_shader_parameter("complexion", l.get("skin", Color("edbfa8")))
-			face.set_shader_parameter("iris", trim)
-			p.set_surface_override_material(i, face)
-			mats.append(face)
-			continue
 		if key == "g_beard": built_beard = true
 		if key == "g_hair" or key == "g_beard" or key == "g_fur":   # PS2 sculpted hair and beards (tools/makehuman/hair.py), pelts
 			var hm := ShaderMaterial.new(); hm.shader = preload("res://shaders/hair_ps2.gdshader")
@@ -604,6 +588,7 @@ func _mh_parts(parts: Array, body: MeshInstance3D, l: Dictionary) -> void:
 		var src := p.mesh.surface_get_material(0) as BaseMaterial3D
 		if n.begins_with("high-poly") or n.begins_with("low-poly"):
 			var em := ShaderMaterial.new(); em.shader = preload("res://shaders/eye.gdshader")
+			em.set_shader_parameter("detailed", practice_uniform)
 			if src: em.set_shader_parameter("tex", src.albedo_texture)
 			p.material_override = em; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mats.append(em)
@@ -725,7 +710,10 @@ func _recolor(body: MeshInstance3D, l: Dictionary) -> ArrayMesh:
 				c = Color(pants.r, pants.g, pants.b, 1.0)
 			elif bn == "Neck" and vtx[v].y < 1.45:
 				c = Color(trim.r, trim.g, trim.b, 1.0)
-			if baked.size() == vtx.size():
+			if practice_uniform and baked.size() == vtx.size():
+				# Authored socket, lip and hairline tones on the simplified skin.
+				c *= Color(baked[v], 1.0)
+			elif baked.size() == vtx.size():
 				var ao := 0.4 + 0.6 * sqrt(baked[v].r)
 				c = Color(c.r * ao, c.g * ao, c.b * ao, c.a)
 			cols[v] = c

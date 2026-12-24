@@ -62,14 +62,26 @@ func check_uniform(rig, id: String) -> bool:
 	for i in rig.garments.mesh.get_surface_count():
 		var key: String = rig.garments.mesh.surface_get_material(i).resource_name
 		var material: ShaderMaterial = rig.garments.get_surface_override_material(i)
-		if key == "g_face" and material.shader != preload("res://shaders/portrait.gdshader"):
-			push_error("Missing portrait shader on " + id)
-			return false
 		if key == "g_tunic" and not material.get_shader_parameter("tunic"):
 			push_error("Missing lapels on " + id)
 			return false
 		found[key] = true
-	if not found.has_all(["g_face", "g_hair", "g_tunic", "g_sash", "g_pants", "g_boots"]) or rig.head_pts.is_empty():
+	# Faces are now continuous with the neck. Check the visible body budget,
+	# fitted eye surfaces and brow cards on each import.
+	for part: MeshInstance3D in rig.skel.find_children("*", "MeshInstance3D", false, false):
+		if part.name == "body":
+			var count: int = (part.mesh as ArrayMesh).surface_get_array_index_len(0) / 3
+			if count > (5200 if rig.is_hero else 3600):
+				push_error("Body triangle budget exceeded on %s (%d)" % [id, count])
+				return false
+			found.body = true
+		elif part.name.begins_with("eyebrow"):
+			found.brows = true
+		elif part.name.begins_with("low-poly"):
+			var eye := part.material_override as ShaderMaterial
+			if eye and eye.get_shader_parameter("detailed") and eye.get_shader_parameter("tex"):
+				found.eyes = true
+	if not found.has_all(["body", "eyes", "brows", "g_hair", "g_tunic", "g_sash", "g_pants", "g_boots"]) or rig.head_pts.is_empty():
 		push_error("Incomplete uniform or head on " + id)
 		return false
 	return true

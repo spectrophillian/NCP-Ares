@@ -92,7 +92,7 @@ The title screen has Continue (the most recently played), New Cultivator (name +
 
 The players and disciples wear single-layer practice tunics, rolled or bound sleeves, tied sashes and loose trousers. The crossing lapel and peak emblem are drawn directly on the tunic in `shaders/fabric.gdshaderinc`. The travel outfits take their accents from the realm. The righteous path uses longer white uniforms, the demonic path uses raised collars and uneven hems, and the beast path uses short hunting tunics and shin wraps.
 
-For these eleven models, `tools/makehuman/portrait.py` fits an angular head to the MakeHuman neck. The face and the tunic share the garment skeleton. The head's UVs carry face coordinates for the eyes, brows and mouth in `shaders/portrait.gdshader`. The hair is built from solid tapered locks in `hair.py`. Run `godot --headless --path . -s tools/hero_test.gd` to check the imported uniforms and player animations.
+For the eight player outfits and three disciples, `tools/makehuman/portrait.py` sculpts the face around the fitted eyes before Blender reduces the visible body mesh. The head and neck share one continuous surface. Painted vertex colours shade the sockets, lips and hairline over the skin texture. The swept hair and loose temple strands are built in `hair.py`. Run `godot --headless --path . -s tools/hero_test.gd` to check the imported uniforms and player animations.
 
 The cast lives in `assets/chars/mh/` (one `.gltf` per character, shared textures in `tex/`). To change or add one:
 1. Edit the `CAST` table in `tools/makehuman/build_chars.py` (body macros, skin, brows, eye colour), the
@@ -144,17 +144,16 @@ The whole game is built to look like a gritty early-2000s PS2 action game:
   Tree leaves are muted, with no normal maps or translucency.
 - **Water:** a murky translucent plane with scrolling ridged ripples, a flat sky sheen, grey bank foam and
   depth-darkening.
-- **Characters:** heroes use about 25–27k triangles, disciples about 12k, and most other characters about 6–8k.
-  - heroes retain the full-resolution visible body. NPCs use MakeHuman's low-poly proxy mesh (`male1591` / `female1605`, ~2.8k triangles). The
+- **Characters:** heroes use about 20–22k triangles, disciples about 13k, and most other characters about 6–8k.
+  - the visible body including the head uses about 4,900 triangles for players and 3,200 for disciples. Other NPCs use MakeHuman's low-poly proxy mesh (`male1591` / `female1605`, ~2.8k triangles). The
     clothes are still tailored on the full base mesh, and the skin they always cover is dropped from the
     proxy. Under long robes and skirts that includes the legs; those characters wear knee boots instead.
   - solid sculpted hair (`tools/makehuman/hair.py`) instead of alpha cards: a helmet cap over the skull with
     an angled hairline, plus a ponytail, braid or long loose hair on a `cl_hair` chain that swings in the
     cloth sim. Beards are solid too: a drooping moustache and a chin beard on a `cl_beard` chain.
     `shaders/hair_ps2.gdshader` paints strands and a shine band along the UVs.
-  - players and disciples use drawn eyes. Other NPCs use low-poly eyes.
-  - pre-lit: the build bakes ambient occlusion into a vertex colour layer (Cycles), which the body, fabric
-    and hair shaders multiply in
+  - the eyes use low-poly meshes. Players and disciples have a small catchlight and muted iris colours.
+  - Cycles bakes ambient occlusion into vertex colours for fabric, hair and unpainted skin
   - fabric uses stepped shadows. Practice uniforms have minimal wear, while other robes pick up grime and dust from the ground.
 - **Textures:** `python3 tools/ps2_textures.py` caps every 3D texture's import size: 256 px, 128 for eyes,
   brows and fabric. Run it after adding textures, then reimport. FX use small posterised textures with

@@ -11,7 +11,7 @@ import bpy, os, sys, json, hashlib
 from mathutils import kdtree
 from bl_ext.user_default.mpfb.services import HumanService, ObjectService
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import hanfu
+import hanfu, portrait
 
 OUT = os.environ.get("NCP_CHAR_OUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "chars", "mh")
 
@@ -22,9 +22,9 @@ def pheno(gender, age, muscle=0.5, weight=0.5, height=0.5, cup=0.5, prop=0.6):
 # age: 0.5 = 25 years, 0.75 = ~50, 1.0 = 90
 CAST = {
 	# the player: adult travelling swordsman and sword adept
-	"hero_m":     (pheno(1.0, 0.52, 0.69, 0.48, 0.625, prop=0.78), "young_asian_male", "ponytail01", "eyebrow003", "brown"),
-	"hero_f":     (pheno(0.0, 0.48, 0.51, 0.43, 0.68, 0.47, prop=0.8), "young_asian_female", "ponytail01", "eyebrow010", "brown"),
-	"disciple_m": (pheno(1.0, 0.44, 0.55, 0.5, 0.5), "young_asian_male", "short02", "eyebrow003", "brown"),
+	"hero_m":     (pheno(1.0, 0.52, 0.69, 0.48, 0.625, prop=0.78), "young_asian_male", "ponytail01", "eyebrow002", "brown"),
+	"hero_f":     (pheno(0.0, 0.48, 0.51, 0.43, 0.68, 0.47, prop=0.8), "young_asian_female", "ponytail01", "eyebrow011", "brown"),
+	"disciple_m": (pheno(1.0, 0.44, 0.55, 0.5, 0.5), "young_asian_male", "short02", "eyebrow004", "brown"),
 	"disciple_m2": (pheno(1.0, 0.5, 0.6, 0.55, 0.58), "young_asian_male", "short04", "eyebrow007", "brownlight"),
 	"disciple_f": (pheno(0.0, 0.44, 0.5, 0.45, 0.45, 0.4), "young_asian_female", "braid01", "eyebrow009", "brownlight"),
 	"elder":      (pheno(1.0, 0.92, 0.35, 0.42, 0.55), "old_asian_male", "long01", "eyebrow002", "brown"),
@@ -36,14 +36,20 @@ CAST = {
 	"boss":       (pheno(1.0, 0.86, 0.85, 0.55, 0.75), "old_asian_male", "long01", "eyebrow002", "brown"),
 }
 
-# Restrained sculpts on the original topology. Preserve the eyelid and lip seams.
+# Shape the socket and jaw before MPFB fits the eyes, brow cards and rig.
 FACE = {
-	"hero_m": [("head-fat-decr", 0.23), ("chin-prominent-incr", 0.18), ("chin-width-decr", 0.13),
-		("l-cheek-volume-decr", 0.18), ("r-cheek-volume-decr", 0.18), ("nose-point-width-decr", 0.22),
-		("nose-flaring-decr", 0.18), ("mouth-lowerlip-middle-up", 0.15)],
-	"hero_f": [("head-oval", 0.34), ("chin-width-decr", 0.33), ("chin-height-decr", 0.13), ("chin-triangle", 0.12),
-		("nose-scale-horiz-decr", 0.21), ("nose-point-width-decr", 0.2), ("mouth-cupidsbow-incr", 0.23),
-		("mouth-angles-up", 0.12), ("l-eye-scale-incr", 0.14), ("r-eye-scale-incr", 0.14)],
+	"hero_m": [("head-fat-decr", 0.39), ("chin-prominent-incr", 0.18), ("chin-width-decr", 0.34),
+		("chin-triangle", 0.21), ("l-cheek-volume-decr", 0.22), ("r-cheek-volume-decr", 0.22),
+		("nose-point-width-decr", 0.36), ("nose-flaring-decr", 0.28), ("nose-scale-horiz-decr", 0.17),
+		("mouth-scale-vert-decr", 0.32), ("mouth-scale-horiz-decr", 0.12), ("mouth-trans-backward", 0.18),
+		("l-eye-scale-incr", 0.25), ("r-eye-scale-incr", 0.25), ("eyebrows-trans-down", 0.17)],
+	"hero_f": [("head-oval", 0.32), ("chin-width-decr", 0.38), ("chin-height-decr", 0.16),
+		("chin-triangle", 0.21), ("nose-scale-horiz-decr", 0.26), ("nose-point-width-decr", 0.26),
+		("mouth-cupidsbow-incr", 0.15), ("mouth-scale-vert-decr", 0.19), ("mouth-scale-horiz-decr", 0.12),
+		("l-eye-scale-incr", 0.2), ("r-eye-scale-incr", 0.2), ("eyebrows-trans-down", 0.18)],
+	"disciple_f": [("chin-width-decr", 0.22), ("nose-scale-horiz-decr", 0.19)],
+	"disciple_m": [("chin-triangle", 0.18), ("mouth-scale-vert-decr", 0.24)],
+	"disciple_m2": [("head-fat-decr", 0.16), ("nose-point-width-decr", 0.22)],
 }
 
 # outfits (see hanfu.py): robe = long wrap robe; ruqun = wrap top under a chest-high pleated skirt
@@ -103,7 +109,7 @@ def build(cid):
 	ph, skin, hair, brow, eyes = CAST[body_of(cid)]
 	bpy.ops.wm.read_homefile(use_empty=True)
 	info = HumanService._create_default_human_info_dict()
-	# PS2 cast: MakeHuman's own low-poly proxy body (clean ~3k-triangle topology), no teeth, lashes or card hair
+	# Most NPCs use MakeHuman’s ~3k-triangle proxy. The uniformed cast is reduced after sculpting.
 	proxy = "male1591/male1591.proxy" if ph["gender"] >= 0.5 else "female1605/female1605.proxy"
 	info.update({"name": cid, "phenotype": ph, "rig": "game_engine", "proxy": proxy,
 		"eyes": "low-poly/low-poly.mhclo", "eyebrows": "%s/%s.mhclo" % (brow, brow),
@@ -111,9 +117,10 @@ def build(cid):
 		"eyes_material_type": "MAKESKIN", "eyes_material_settings": {}, "alternative_materials": {},
 		"targets": [{"target": t, "value": v} for t, v in FACE.get(body_of(cid), [])]})
 	hero = cid.startswith("hero_")
-	if hero or cid.startswith("disciple"):
-		info.update(eyes="", eyebrows="")
-	if hero: info["proxy"] = ""
+	sculpted = hero or cid.startswith("disciple")
+	if sculpted:
+		info["proxy"] = ""
+		if body_of(cid) == "hero_f": info["eyelashes"] = "eyelashes01/eyelashes01.mhclo"
 	settings = HumanService.get_default_deserialization_settings()
 	settings.update({"subdiv_levels": 0})   # keep the joint helpers: the rig is fitted to them
 	body = HumanService.deserialize_from_dict(info, settings)
@@ -124,12 +131,12 @@ def build(cid):
 			if n.type == "TEX_IMAGE" and n.image and "eye" in n.image.name.lower():
 				p = os.path.join(os.path.dirname(n.image.filepath_raw), "%s_eye.png" % eyes)
 				if os.path.exists(bpy.path.abspath(p)): n.image = bpy.data.images.load(p, check_existing=True)
-	# the low-poly eyeballs sit deep in the sockets: bring them 2.5 mm forward (front is where the eyes are)
-	if eye_obj and not hero:
+	# Fitted eyelids need less clearance than those on the low-poly proxies.
+	if eye_obj:
 		me = eye_obj.data
 		ey = sum(v.co.y for v in me.vertices) / max(1, len(me.vertices))
 		by = sum(v.co.y for v in body.data.vertices) / max(1, len(body.data.vertices))
-		fwd = -0.0025 if ey < by else 0.0025
+		fwd = (-1 if ey < by else 1) * (0.00045 if sculpted else 0.0025)
 		if me.shape_keys:
 			for kb in me.shape_keys.key_blocks:
 				for d in kb.data: d.co.y += fwd
@@ -143,22 +150,26 @@ def build(cid):
 	for o in bpy.data.objects:
 		o.name = o.name.replace(cid + ".", "")
 	base = bpy.data.objects["body"]
-	prox = None if hero else next(o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(("male1591", "female1605")))
+	prox = None if sculpted else next(o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(("male1591", "female1605")))
 	if cid in OUTFIT:
 		cut = dict(OUTFIT[cid])
 		if cut["sleeves"] in ("rolled", "bound"):
 			cut.update(training=True, pants=True, ease=0.013, flare=0.08, folds=0.07,
 			           sash_w=0.096, sash_up=0.115, knot_th=0.72, ribbon_w=0.036)
-		hanfu.dress(base, arm, dict(cut, hero=hero, female=ph["gender"]<0.5, hair=dict(HAIR[cid], crown=body_of(cid) if hero or cid.startswith("disciple") else None)))
-	if hero:
+		hanfu.dress(base, arm, dict(cut, hero=hero, hair=dict(HAIR[cid], crown=body_of(cid) if sculpted else None)))
+	if sculpted:
 		# Freeze the sculpt before baking. The body mask hides joint helpers and covered skin.
 		bpy.context.view_layer.objects.active = base
-		if base.data.shape_keys: bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
+		eye_center = portrait.sculpt(base, eye_obj, ph["gender"] < 0.5)
+		# Simplify the visible skin after masking. Keep one continuous neck seam.
+		mod = base.modifiers.new("Game topology", "DECIMATE")
+		mod.ratio = 0.29 if hero else 0.19
 	else:
 		body = to_proxy(base, prox)
 	sheer = bpy.data.objects.get("garments_sheer")
 	if sheer: sheer.hide_render = True
 	bake_ao([body, bpy.data.objects["garments"]])
+	if sculpted: portrait.paint(body, eye_center)
 	if sheer:
 		sheer.hide_render = False
 		a = sheer.data.color_attributes.new("ao", "BYTE_COLOR", "POINT")
@@ -171,7 +182,7 @@ def build(cid):
 	# separate files with one shared texture folder: characters reuse the same skins, eyes and hair
 	bpy.ops.export_scene.gltf(filepath=path, export_format="GLTF_SEPARATE", export_texture_dir="tex", export_tangents=True, export_apply=True, export_animations=False,
 		export_morph=False, export_skins=True, export_yup=True, export_image_format="AUTO", export_vertex_color="ACTIVE")
-	if hero or cid.startswith("disciple"):
+	if sculpted:
 		# Godot watches the scene file even when only the external vertex buffer changed.
 		with open(path) as f: doc = json.load(f)
 		with open(path[:-5] + ".bin", "rb") as f: digest = hashlib.sha256(f.read()).hexdigest()
