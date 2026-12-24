@@ -946,8 +946,11 @@ func _ready() -> void:
 	m.hud.toggle_sheet(); m.hud._show_sheet("status"); await wait(0.3); await shot("sheet"); m.hud.close_dialog()
 	m.pause(true); await wait(0.3); await shot("pause"); m.pause(false)
 	G.wipe()   # removes the zz_autotest file
+	# The test only ever plays its own slot, so the player's save is left as it is: they may be playing it right now
+	# from the same folder, and copying the backup back would undo their progress. Only a missing save is restored.
 	if user_path != "" and FileAccess.file_exists("user://save_backup.json"):
-		DirAccess.rename_absolute(ProjectSettings.globalize_path("user://save_backup.json"), ProjectSettings.globalize_path(user_path))
+		if FileAccess.file_exists(user_path): DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save_backup.json"))
+		else: DirAccess.rename_absolute(ProjectSettings.globalize_path("user://save_backup.json"), ProjectSettings.globalize_path(user_path))
 	G.slot = user_slot
 	AudioServer.set_bus_mute(0, false)
 	print("autotest done")
