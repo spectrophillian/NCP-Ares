@@ -699,15 +699,8 @@ func _physics_process(dt: float) -> void:
 				if rig.cur != "NinjaJump_Start" or rig.done(): rig.play("Jump", 0.2)
 			elif block:
 				grip = 20.0
-				if wish.length() > 0.15 and block_t > 0.12:
-					# footwork while guarding: forward steps, or the same steps reversed when backing off
-					var fw := wish.normalized().dot(fwd())
-					rig.play("Guard_Walk", 0.15, -1.3 if fw < -0.3 else 1.3)
-				elif rig.cur != "Sword_Block":
-					var from_walk := rig.cur == "Guard_Walk"
-					rig.play("Sword_Block", 0.15 if from_walk else 0.08, 2.0, true)
-					if from_walk: rig.anim.seek(rig.length(), true)   # straight back to the held guard
-				elif rig.pos() > 0.32: rig.anim.speed_scale = 0.0
+				var horizontal := Vector3(velocity.x, 0, velocity.z)
+				rig.guard(horizontal.rotated(Vector3.UP, -yaw), wish.length() > 0.15 and block_t > 0.12)
 			elif wish.length() > 0.1:
 				follow = ""
 				if backing: rig.gait_back(Vector2(velocity.x, velocity.z).length(), not G.sheathed)

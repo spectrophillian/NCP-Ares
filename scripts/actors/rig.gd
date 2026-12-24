@@ -116,6 +116,9 @@ var _arm_pts := {"Left": PackedVector3Array(), "Right": PackedVector3Array()}
 const EYE_Y := 0.098
 const EYE_Z := 0.098
 const MOCAP := "res://assets/chars/mocap.res"
+const GuardSteps := preload("res://scripts/actors/guard_steps.gd")
+var _guard_prefix := ""
+var _cadence: Array = []
 
 ## look: {female, robe, trim, pants, skin, hair, boots, hat, beard, sword, saber, mask, scale, sleeves, robe_len, crown}
 func setup(l: Dictionary) -> void:
@@ -134,6 +137,10 @@ func setup(l: Dictionary) -> void:
 	add_child(model)
 	scale = Vector3.ONE * l.get("scale", 1.0)
 	skel = model.find_children("*", "Skeleton3D", true, false)[0]
+	if mh in CADENCE and library.has_animation("Sword_Block") and ResourceLoader.exists(MOCAP):
+		_cadence = CADENCE[mh]
+		_guard_prefix = "Guard_" + mh + "_"
+		GuardSteps.build(library, skel, _guard_prefix)
 	var aps := model.find_children("*", "AnimationPlayer", true, false)
 	if aps.size(): anim = aps[0]
 	else:
@@ -913,6 +920,12 @@ func play(n: String, blend := 0.15, speed := 1.0, restart := false) -> void:
 # Each captured gait knows the speed its feet really travel at, so the stride can follow the body and the planted foot
 # stays put. All gaits start on the same footfall: changing pace keeps step.
 const GAITS := [["Walk", 0.0, 0.7, 1.75], ["Jog_Fwd", 2.7, 0.62, 1.32], ["Sprint", 8.6, 0.85, 1.24]]   # name, from speed, slowest and fastest playback
+# Retargeting changes the stride of the same capture. Cadence corrections from
+# tools/gait_test.gd, ordered as GAITS. The two weapon variants share leg tracks.
+const CADENCE := {
+	"mc_fighter": [1.02, 1.0, 1.02],
+	"mc_fighter_f": [1.08, 1.02, 1.08],
+}
 var _gait := -1
 func gait(speed: float, armed := false, blend := 0.2) -> void:
 	var v := speed / maxf(scale.x, 0.1)
@@ -925,6 +938,7 @@ func gait(speed: float, armed := false, blend := 0.2) -> void:
 	if not library.has_animation(n): return
 	var a := library.get_animation(n)
 	var k := clampf(v / float(a.get_meta("speed", 5.6)), GAITS[g][2], GAITS[g][3])
+	if not _cadence.is_empty() and a.has_meta("speed"): k *= _cadence[g]
 	if n != cur:
 		var same_step := _gait >= 0 and cur != "" and library.has_animation(cur) and library.get_animation(cur).has_meta("speed")
 		var ph := fposmod(pos() / maxf(length(), 0.01), 1.0) if same_step else 0.0
@@ -932,6 +946,38 @@ func gait(speed: float, armed := false, blend := 0.2) -> void:
 		if same_step: anim.seek(ph * a.length, true)
 	else: play(n, blend, k)
 	_gait = g
+
+## Velocity is in the fighter's facing frame, before the rig's visual half turn.
+func guard(velocity_local: Vector3, stepping: bool) -> void:
+	if _guard_prefix.is_empty():
+		if stepping:
+			play("Guard_Walk", 0.15, -1.3 if velocity_local.normalized().z < -0.3 else 1.3)
+		elif cur != "Sword_Block":
+			var moving := cur == "Guard_Walk"
+			play("Sword_Block", 0.15 if moving else 0.08, 2.0, true)
+			if moving: anim.seek(length(), true)
+		elif pos() > 0.32: anim.speed_scale = 0.0
+		return
+	var holding := cur.begins_with(_guard_prefix)
+	if not holding and cur != "Sword_Block":
+		play("Sword_Block", 0.08, 2.0, true)
+		return
+	if not holding and pos() < 0.32: return
+	var speed := velocity_local.length() / maxf(scale.x, 0.1)
+	if not stepping or speed < 0.15:
+		play(_guard_prefix + "Hold", 0.14)
+		return
+	var angle := atan2(velocity_local.x, velocity_local.z)
+	var index := posmod(roundi(angle / GuardSteps.SECTOR), GuardSteps.DIRECTIONS.size())
+	var next: String = _guard_prefix + GuardSteps.DIRECTIONS[index]
+	var clip := library.get_animation(next)
+	var rate := clampf(speed / float(clip.get_meta("speed")), 0.25, 1.65)
+	if cur != next and holding and library.get_animation(cur).has_meta("speed"):
+		var phase := pos() / length()
+		play(next, 0.11, rate)
+		anim.seek(phase * clip.length, true)
+	else:
+		play(next, 0.12, rate)
 
 ## Her own version of a move, where she has one.
 func own(n: String) -> String:
