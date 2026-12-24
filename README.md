@@ -21,6 +21,7 @@ Profiling: `godot --path . -- profile` prints frame times at several spots and w
 | Strike (3-hit combo; in the air: dive) | LMB | X |
 | Guard (tap just before a hit to parry and reflect bolts; you can step slowly while guarding) | RMB | LB / LT |
 | Walk (hold) | Left Alt | Tilt the stick lightly |
+| Emotes: dance / handstand flip (moving or striking breaks them off) | N / J | |
 | Dodge (tap) / sprint (hold). In the air: Air Dash (QC). While striking: Gale Lunge (Foundation). Again mid-roll: Shadow Step (Golden Core) | Shift | B |
 | Jump / double jump (Qi Condensation) / third press mounts the flying sword (Foundation), or a cloud if the blade is sheathed (Nascent Soul) | Space | A |
 | On the sword: hold to rise / hold to sink (it holds altitude when you let go; sink to the ground to step off). Double-tap forward for full speed; Shift still rolls and you stay on the blade | Space / Ctrl | A / RB |

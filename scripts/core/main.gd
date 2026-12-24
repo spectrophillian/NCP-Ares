@@ -19,7 +19,7 @@ const KEYS := {
 	move_f = [KEY_W, KEY_UP], move_b = [KEY_S, KEY_DOWN], move_l = [KEY_A, KEY_LEFT], move_r = [KEY_D, KEY_RIGHT],
 	jump = [KEY_SPACE], descend = [KEY_CTRL], dash = [KEY_SHIFT], walk = [KEY_ALT], atk = [], guard = [], lock = [KEY_F], interact = [KEY_F],
 	q = [KEY_Q], e = [KEY_E], r = [KEY_R], c = [KEY_C], t = [KEY_T], b = [KEY_B],
-	heavy = [KEY_Z], burst = [KEY_X], refine = [KEY_V], pressure = [KEY_G], pause = [KEY_ESCAPE], sheet = [KEY_TAB], inv = [KEY_I], sheathe = [KEY_Y], map = [KEY_M], sense = [KEY_K], pace_down = [KEY_MINUS], pace_up = [KEY_EQUAL],
+	heavy = [KEY_Z], burst = [KEY_X], refine = [KEY_V], pressure = [KEY_G], pause = [KEY_ESCAPE], sheet = [KEY_TAB], inv = [KEY_I], dance = [KEY_N], flip = [KEY_J], sheathe = [KEY_Y], map = [KEY_M], sense = [KEY_K], pace_down = [KEY_MINUS], pace_up = [KEY_EQUAL],
 	hot1 = [KEY_1], hot2 = [KEY_2], hot3 = [KEY_3], hot4 = [KEY_4], hot5 = [KEY_5],
 	look_l = [], look_r = [], look_u = [], look_d = [],
 }
@@ -227,7 +227,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		for j in steps.size(): if absf(steps[j] - G.pace) < absf(steps[i] - G.pace): i = j
 		G.pace = steps[clampi(i + (1 if ev.is_action_pressed("pace_up") else -1), 0, steps.size() - 1)]
 		hud.toast("Pace %d%% of your speed" % roundi(G.pace * 100.0), Color("f6eddb")); return
-	for a in ["atk", "jump", "dash", "lock", "q", "e", "r", "c", "t", "b", "heavy", "burst", "refine", "pressure", "sheathe"]:
+	for a in ["atk", "jump", "dash", "lock", "q", "e", "r", "c", "t", "b", "heavy", "burst", "refine", "pressure", "sheathe", "dance", "flip"]:
 		if ev.is_action_pressed(a): player.press(a); return
 	for i in 5:
 		if ev.is_action_pressed("hot%d" % (i + 1)): player.hot_pill(i); return

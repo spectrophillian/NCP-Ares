@@ -933,6 +933,18 @@ func gait(speed: float, armed := false, blend := 0.2) -> void:
 	else: play(n, blend, k)
 	_gait = g
 
+## Her own version of a move, where she has one.
+func own(n: String) -> String:
+	return n + "_F" if look.get("female", false) and library.has_animation(n + "_F") else n
+
+## Stepping back with the eyes ahead. Her clip is stored walking forward, and so is everyone else's: played in reverse.
+func gait_back(speed: float, armed := false) -> void:
+	var n := "Walk_Back" + ("_Sword" if armed else "") + "_F"
+	if not look.get("female", false) or not library.has_animation(n): n = "Walk_Sword" if armed else "Walk"
+	if not library.has_animation(n): return
+	play(n, 0.2, -clampf(speed / maxf(scale.x, 0.1) / float(library.get_animation(n).get_meta("speed", 1.6)), 0.5, 1.75))
+	_gait = -1
+
 ## Bodies lean: into a turn, forward when pushing off, back when braking. turn = yaw speed (rad/s), push = acceleration ahead (m/s²).
 var _lean := Vector2.ZERO
 func lean(turn: float, push: float, speed: float, dt: float) -> void:

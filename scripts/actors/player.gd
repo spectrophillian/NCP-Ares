@@ -22,6 +22,7 @@ const COMBO_FIST := [
 ]
 const ATK_SPEED := 1.25
 const SWIM_SPEED := 6.2
+const NO_BLADE := ["Pushup_In", "Pushup", "Pushup_Out", "Flip_F", "Dance_F"]   # both hands needed: the blade waits on the back
 const WALK_SPEED := 1.8   # held Left Alt: a stroll, however fast you have become
 const FLIGHT_CEIL := 420.0   # absolute height sword flight can reach
 const FATIGUE_RATE := 0.45   # training tires more slowly than it used to (was 1.0)
@@ -40,6 +41,7 @@ var did := false
 var rush := 0.0
 var follow := ""             # the clip of the last blow, while it is still following through
 var _yaw_was := 0.0
+var _hands_free := false
 var buf := ""
 var buf_t := 0.0
 var cd := {q = 0.0, e = 0.0, r = 0.0, dash = 0.0, lunge = 0.0, heavy = 0.0, burst = 0.0, refine = 0.0, pressure = 0.0}
@@ -126,7 +128,7 @@ func dress() -> void:
 		var hot := Color("ff3fb4")
 		look.merge({robe = hot, trim = Color("ff8ad8"), sash = hot, pants = hot, skirt = Color("ff9ee0"), skin = Color("ff7ac8"), hair = Color("ff2aa0")}, true)
 	make_rig(look)
-	rig.set_sheathed(G.sheathed)
+	rig.set_sheathed(G.sheathed); _hands_free = false
 	lotus = LotusPose.new(); rig.skel.add_child(lotus)
 	rig.set_param("aura_col", r.aura)
 	rig.set_param("aura", minf(0.7, 0.15 * G.realm()))
@@ -148,7 +150,7 @@ func _wish() -> Vector3:
 
 func free_to_act() -> bool:
 	match state:
-		"move", "sit", "train", "breach": return true
+		"move", "sit", "train", "breach", "emote": return true
 		"atk": return t * aspd() > combo_list()[atk].chain
 		"cast": return t > 0.32
 		"tech": return t > 0.6
@@ -205,6 +207,8 @@ func _act() -> void:
 		"jump": _jump()
 		"c": _toggle_sit()
 		"t": _toggle_train()
+		"dance": _emote("Dance_F")
+		"flip": _emote("Flip_F")
 		"b": _breach()
 		"q", "e", "r": _art(a)
 		"heavy", "burst", "refine", "pressure": _tech(a)
@@ -227,7 +231,7 @@ func _jump() -> void:
 ## Y: sheathe the blade on the back (and fight bare-handed) or draw it again.
 func toggle_sheathe() -> void:
 	G.sheathed = not G.sheathed
-	rig.set_sheathed(G.sheathed)
+	rig.set_sheathed(G.sheathed or _hands_free)
 	Sfx.play("clank", -8.0, 1.4 if G.sheathed else 1.1)
 	Fx.say(chest(2.2), "Blade sheathed · bare hands" if G.sheathed else "%s drawn" % G.WEAPONS[G.weapon].n, Color("f6eddb"), 18)
 	G.changed.emit()
@@ -246,10 +250,26 @@ func _toggle_sit() -> void:
 
 ## T: body refining. Strikes at the air (or the dummies) raise the Body realm; the place sets how fast.
 func _toggle_train() -> void:
-	if state == "train": _stand(); return
+	if state == "train":
+		_stand()
+		if rig.cur in ["Pushup_In", "Pushup"]: rig.play("Pushup_Out", 0.25, 1.5, true); follow = "Pushup_Out"   # get up again
+		return
 	if air or swimming or ride or Main.I.director.trib: return
 	state = "train"; t = 0.0; punch = 0; velocity = Vector3.ZERO; draw_t = 0.0
-	rig.play("Punch_Jab", 0.15, 1.1, true)
+	_train_pose(0.2)
+
+## She trains her body with push-ups, he with blows at the air.
+func _pushups() -> bool: return G.female and Rig.library.has_animation("Pushup")
+func _train_pose(blend: float) -> void:
+	if _pushups(): rig.play("Pushup_In", blend, 1.5, true)
+	else: rig.play("Punch_Jab", blend, 1.1, true)
+
+## N dances, J flips over the hands. Moving, striking or guarding breaks it off.
+func _emote(n: String) -> void:
+	if state == "emote" and rig.cur == n: _stand(); return
+	if air or swimming or ride or Main.I.director.trib or not Rig.library.has_animation(n): return
+	state = "emote"; t = 0.0; velocity = Vector3.ZERO; follow = ""
+	rig.play(n, 0.25, 1.0, true)
 
 ## Techniques from manuals: Z Iron Mountain Fist, X Dantian Burst, V Blood-Boiling Art, G Qi Pressure.
 func _tech(k: String) -> void:
@@ -343,7 +363,7 @@ func _stand() -> void:
 ## After a breakthrough: back to meditating or training, whichever you were doing.
 func _resume() -> void:
 	match breach_from:
-		"train": state = "train"; t = 0.0; punch = 0; draw_t = 0.0; rig.play("Punch_Jab", 0.25, 1.1, true)
+		"train": state = "train"; t = 0.0; punch = 0; draw_t = 0.0; _train_pose(0.25)
 		"sit": state = "sit"; t = 0.0; draw_t = 0.0; rig.play("Sitting_Idle", 0.3)
 		_: _stand(); rig.play("Idle", 0.3)
 
@@ -354,7 +374,7 @@ func _start_dash() -> void:
 	dash_dir = wish.normalized() if wish.length() > 0.1 else fwd()
 	yaw = atan2(dash_dir.x, dash_dir.z)
 	combo = 0
-	rig.play("Roll", 0.05, 1.7, true)
+	rig.play(rig.own("Roll"), 0.05, 1.7, true)
 	Sfx.play("dash", -4.0)
 	Fx.burst(global_position + Vector3(0, 0.3, 0), Color("cfc4a8"), 12, 2.5, 0.5, 0.5, 0.0, 0.0, true)
 
@@ -662,7 +682,10 @@ func _physics_process(dt: float) -> void:
 			if tr != null and tr.wrath: sp *= 0.1   # Heaven's Wrath: the heavens pin you down
 			want = wish * sp
 			var near: Node3D = lock if lock else (Main.I.director.nearest_foe(global_position, 9.0) if block else null)
+			# strolling (Left Alt) with a foe locked: step back without turning your back on them
+			var backing: bool = lock != null and Input.is_action_pressed("walk") and not (sprint or ride or swimming or air or block) and wish.length() > 0.1 and wish.normalized().dot(dir_to(lock)) < -0.35
 			if block and near: face(dir_to(near), 18.0, dt)
+			elif backing: face(dir_to(lock), 12.0, dt)
 			elif wish.length() > 0.1: face(wish, 12.0, dt)
 			if ride:
 				qi -= 5.0 * G.qi_k() * dt; grip = 4.0
@@ -687,7 +710,8 @@ func _physics_process(dt: float) -> void:
 				elif rig.pos() > 0.32: rig.anim.speed_scale = 0.0
 			elif wish.length() > 0.1:
 				follow = ""
-				rig.gait(Vector2(velocity.x, velocity.z).length(), not G.sheathed)
+				if backing: rig.gait_back(Vector2(velocity.x, velocity.z).length(), not G.sheathed)
+				else: rig.gait(Vector2(velocity.x, velocity.z).length(), not G.sheathed)
 			else:
 				var foes_near := Main.I.director.nearest_foe(global_position, 13.0, Vector3.ZERO, -1.0, true) != null
 				if follow != "" and rig.cur == follow and not rig.done(): pass   # let the blow finish instead of snapping back to a stance
@@ -788,14 +812,18 @@ func _physics_process(dt: float) -> void:
 				if draw_t > 14.0:
 					draw_t = 0.0
 					if Main.I.director.draw_challenger(global_position): Fx.say(chest(2.3), "Your qi draws a challenger", Color("f6eddb"), 20)
+		"emote":
+			if wish.length() > 0.3 or guard_held or rig.done(): _stand()
 		"train":
 			var z: Dictionary = Main.I.world.training_at(global_position)
-			var tk := int(t * 1.9)
+			var push := _pushups()
+			var tk := int(t / 1.24) if push else int(t * 1.9)
+			if push and (rig.cur != "Pushup_In" or rig.done()): rig.play("Pushup", 0.12, 1.2)
 			if tk != punch:
 				punch = tk
-				rig.play("Punch_Jab" if punch % 2 == 0 else "Punch_Cross", 0.06, 1.2, true)
+				if not push: rig.play("Punch_Jab" if punch % 2 == 0 else "Punch_Cross", 0.06, 1.2, true)
 				Sfx.play("step", -10.0, 0.8 + 0.1 * (punch % 3))
-				Fx.burst(chest(1.2) + fwd() * 0.6, Color("ffd0a0") if z.mult > 1.0 else Color("e8dcc8"), 5, 2.5, 0.08, 0.25)
+				Fx.burst(chest(0.15 if push else 1.2) + fwd() * 0.6, Color("ffd0a0") if z.mult > 1.0 else Color("e8dcc8"), 5, 2.5, 0.08, 0.25)
 				Main.I.world.knock_dummy(global_position)
 			if z.harm > 0.0:
 				hp -= H * z.harm * dt; flash = maxf(flash, 0.3)
@@ -859,10 +887,12 @@ func _physics_process(dt: float) -> void:
 				else: Main.I.director.break_through()
 		"pill":
 			if t > 0.9: state = "move"
+	var free := rig.cur in NO_BLADE
+	if free != _hands_free: _hands_free = free; rig.set_sheathed(free or G.sheathed)
 	# root motion from attacks and reactions, on top of the steering velocity
 	var rm := rig.take_root_motion()
-	if rm != Vector3.ZERO and (state in ["atk", "hurt", "dead", "slam", "dive"] or (state == "move" and follow != "" and rig.cur == follow and wish.length() < 0.1)) and dt > 0.0:
-		want += rig.global_basis * rm / dt * 0.6
+	if rm != Vector3.ZERO and (state in ["atk", "hurt", "dead", "slam", "dive", "emote"] or (state == "move" and follow != "" and rig.cur == follow and wish.length() < 0.1)) and dt > 0.0:
+		want += rig.global_basis * rm / dt * (1.0 if state == "emote" else 0.6)
 	var k := 1.0 - exp(-grip * dt)
 	var ahead := velocity.dot(fwd())
 	velocity.x += (want.x - velocity.x) * k
