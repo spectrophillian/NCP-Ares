@@ -31,3 +31,4 @@ Status is `open` until fixed. One folder per report.
 - [x] `20261223-093654` [Visual] eyes too far back in the sockets — fixed: eyeballs brought 2.5 mm forward in the sockets
 - [x] `20261223-093712` [Visual] eyes vanish at this angle — fixed with the eyes brought forward
 - [x] `20261223-110759` [Visual] time and weather are overlapping with the spirit stones and renown box — fixed: time and weather moved below the stones box
+- [x] `20261224-025344` [UI] graphics screen cut off at the bottom — fixed: menus move up to fit the screen, close up their rows and only then shrink (5120x1440, UI scale up to 1.5)
