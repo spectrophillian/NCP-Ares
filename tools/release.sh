@@ -27,3 +27,4 @@ assert zipfile.ZipFile(zp).testzip() is None
 PY
 ~/.local/bin/gh release upload v0.1-test "build/$zipname.zip" --clobber
 ~/.local/bin/gh release view v0.1-test --json assets --jq '.assets[] | "\(.name) \(.size) \(.state)"'
+tools/post_notes.sh   # patch notes: add an entry at the top of PATCH_NOTES.md before every release

@@ -1,0 +1,25 @@
+# Patch notes
+
+Newest first. The latest entry is also shown on the release page.
+
+## 24 December 2026: New heroes, new motion
+
+**New**
+- Two new default heroes, a male and a female fighter, for characters who haven't chosen a path yet.
+- Hold **Left Alt** to walk. With a foe locked on, you back away while still facing them.
+- Emotes: **N** dances, **J** does a handstand flip. Moving, striking or guarding ends them.
+- Female heroes have their own run, walks, back-step and dodge roll, and train the body (T) with push-ups.
+
+**Changed**
+- Walking, running, sprinting, standing, guarding and fighting are remade from recordings of real people. Feet stay planted, bodies lean into turns, and blows follow through.
+- Guarding has footwork in eight directions and a steadier pose.
+- The third bare-handed blow is now a roundhouse kick.
+- New faces and hair for the path heroes and the sect disciples.
+- The Azure Cloud Sect is redesigned, and the game runs with a large performance update.
+
+**Fixed**
+- Swords were held back to front by every character.
+
+**Known issues**
+- The front of the female hero's coat can dip into the ground during push-ups.
+- Jumping, swimming and getting hit still use the older animations.
