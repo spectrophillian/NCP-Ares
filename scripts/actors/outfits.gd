@@ -19,11 +19,13 @@ const SUB_LOOK := {
 	primal = {wrap = Color("b47a38"), trim = Color("5a2a14"), thread = Color("e0a050")},
 }
 
-## The swordsman without a path wears the one-piece Meshy model (set to "" to go back to hero_m).
+## Heroes without a path wear the one-piece Meshy models (set to "" to go back to hero_m / hero_f).
 const MALE_DEFAULT := "mc_cultivator"
+const FEMALE_DEFAULT := "mc_cultivator_f"
 
 static func hero_id(female: bool, path: String) -> String:
-	if not female and path == "" and MALE_DEFAULT != "" and ResourceLoader.exists("res://assets/chars/mh/%s.gltf" % MALE_DEFAULT): return MALE_DEFAULT
+	var own := FEMALE_DEFAULT if female else MALE_DEFAULT
+	if path == "" and own != "" and ResourceLoader.exists("res://assets/chars/mh/%s.gltf" % own): return own
 	var base := "hero_f" if female else "hero_m"
 	var id := base + ("_" + path if path != "" else "")
 	return id if ResourceLoader.exists("res://assets/chars/mh/%s.gltf" % id) else base

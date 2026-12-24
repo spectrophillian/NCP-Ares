@@ -17,7 +17,8 @@ func _init() -> void:
 			player.dress()
 			var rig = player.rig
 			var id: String = ("hero_f" if female else "hero_m") + ("_" + path if path else "")
-			if id == "hero_m" and Outfits.MALE_DEFAULT != "": id = Outfits.MALE_DEFAULT
+			var own: String = Outfits.FEMALE_DEFAULT if female else Outfits.MALE_DEFAULT
+			if path == "" and own != "": id = own
 			if rig.look.mh != id or not rig.is_hero or not (rig.garments or rig.textured) or not rig.cloth or rig.cloth.chains.is_empty():
 				push_error("Missing player mesh or cloth for " + id)
 				quit(1)

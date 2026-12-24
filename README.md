@@ -94,7 +94,7 @@ The players and disciples wear single-layer practice tunics, rolled or bound sle
 
 For the eight player outfits and three disciples, `tools/makehuman/portrait.py` sculpts the face around the fitted eyes before Blender reduces the visible body mesh. The head and neck share one continuous surface. Painted vertex colours shade the sockets, lips and hairline over the skin texture. The swept hair and loose temple strands are built in `hair.py`. Run `godot --headless --path . -s tools/hero_test.gd` to check the imported uniforms and player animations.
 
-The male hero without a path is `mc_cultivator`, a Meshy AI model reduced from 3.47M to 45k triangles and fitted with the game's skeleton and `cl_*` cloth bones (scripts kept for reference in `tools/meshy/`). Models named `mc_*` keep their painted texture instead of the game's fabric shaders. `Outfits.MALE_DEFAULT = ""` goes back to `hero_m`.
+The heroes without a path are `mc_cultivator` (male) and `mc_cultivator_f` (female), Meshy AI models reduced from over 3M to 45k triangles each and fitted with the game's skeleton and `cl_*` cloth bones (scripts kept for reference in `tools/meshy/`). Models named `mc_*` keep their painted texture instead of the game's fabric shaders. Setting `Outfits.MALE_DEFAULT` or `FEMALE_DEFAULT` to `""` goes back to `hero_m` / `hero_f`.
 
 The cast lives in `assets/chars/mh/` (one `.gltf` per character, shared textures in `tex/`). To change or add one:
 1. Edit the `CAST` table in `tools/makehuman/build_chars.py` (body macros, skin, brows, eye colour), the
