@@ -17,7 +17,8 @@ func _init() -> void:
 			player.dress()
 			var rig = player.rig
 			var id: String = ("hero_f" if female else "hero_m") + ("_" + path if path else "")
-			if rig.look.mh != id or not rig.is_hero or not rig.garments or not rig.cloth or rig.cloth.chains.is_empty():
+			if id == "hero_m" and Outfits.MALE_DEFAULT != "": id = Outfits.MALE_DEFAULT
+			if rig.look.mh != id or not rig.is_hero or not (rig.garments or rig.textured) or not rig.cloth or rig.cloth.chains.is_empty():
 				push_error("Missing player mesh or cloth for " + id)
 				quit(1)
 				return
@@ -26,7 +27,12 @@ func _init() -> void:
 				push_error("Missing full-resolution skin or head bone for " + id)
 				quit(1)
 				return
-			if not check_uniform(rig, id):
+			if rig.textured:
+				if rig.garments or rig.head_pts.is_empty():
+					push_error("Stray clothes or no head on " + id)
+					quit(1)
+					return
+			elif not check_uniform(rig, id):
 				quit(1)
 				return
 			for pose in ["Idle", "Jog_Fwd", "Sword_Regular_A", "Sitting_Idle"]:

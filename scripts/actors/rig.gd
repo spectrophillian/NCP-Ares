@@ -97,6 +97,7 @@ var _last_rm := Vector2.ZERO
 var look := {}
 var is_hero := false
 var practice_uniform := false
+var textured := false   # an imported model (mc_*) with its hair and clothes in one painted mesh
 var is_mh := false   # a MakeHuman body (real skin, eyes and hair) instead of the mannequin
 var head_off := Vector3.ZERO   # MakeHuman head bones sit higher in the skull: shift head attachments to match
 var head_pts := PackedVector3Array()   # head vertices in the Head attachment frame (for fitting beards)
@@ -115,8 +116,9 @@ func setup(l: Dictionary) -> void:
 	if mh == "" or "nomh" in OS.get_cmdline_user_args() or not ResourceLoader.exists(path):
 		mh = ""; path = "res://assets/chars/Mannequin_F.glb" if l.get("female", false) else "res://assets/chars/UAL2.glb"
 	is_mh = mh != ""
-	is_hero = mh.begins_with("hero_")
-	practice_uniform = is_hero or mh.begins_with("disciple")
+	textured = mh.begins_with("mc_")
+	is_hero = mh.begins_with("hero_") or textured
+	practice_uniform = mh.begins_with("hero_") or mh.begins_with("disciple")
 	model = ((_models[mh] if _models.has(mh) else load(path)) as PackedScene).instantiate()
 	model.rotation.y = PI
 	add_child(model)
@@ -132,9 +134,10 @@ func setup(l: Dictionary) -> void:
 	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
 	_dress(l)
 	# clothes are layers a few millimetres apart: at the world's coarse detail setting the one beneath pokes through as grey patches
-	for g: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false): g.lod_bias = 5.0 if is_hero else 2.0
-	if garments and not "nocloth" in OS.get_cmdline_user_args():
+	for g: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false): g.lod_bias = 5.0 if is_hero or textured else 2.0
+	if (garments or textured) and not "nocloth" in OS.get_cmdline_user_args():
 		cloth = ClothSim.new()
+		cloth.long_robe = textured
 		if practice_uniform: cloth.garment_skin = garments.skin
 		skel.add_child(cloth)
 
@@ -178,7 +181,7 @@ func _dress(l: Dictionary) -> void:
 	mats.append(body_mat)
 	var robe: Color = l.get("robe", Color("8d7a5c")); var trim: Color = l.get("trim", Color("3a2a20"))
 	var hair: Color = l.get("hair", Color("17130f"))
-	if garments == null: _proc_clothes(l, robe, trim)
+	if garments == null and not textured: _proc_clothes(l, robe, trim)
 	var hm := Mats.plain(hair, 0.55, 0.0, "hair")
 	_dress_head(l, hm, hair, trim)
 
@@ -235,7 +238,7 @@ func _dress_head(l: Dictionary, hm: Material, hair: Color, trim: Color) -> void:
 			for s: float in [-1.0, 1.0]:
 				var horn := CylinderMesh.new(); horn.top_radius = 0.0; horn.bottom_radius = 0.025; horn.height = 0.16
 				_pm("Head", horn, Mats.plain(Color("2a1a1a"), 0.3), Basis(Vector3.BACK, s * -0.5), Vector3(s * 0.08, 0.3, -0.02))
-		_ when is_mh and (is_hero or not l.get("topknot", true)):
+		_ when is_mh and (is_hero or textured or not l.get("topknot", true)):
 			pass
 		_:
 			var bun := SphereMesh.new(); bun.radius = 0.055; bun.height = 0.1
@@ -671,7 +674,7 @@ func _recolor(body: MeshInstance3D, l: Dictionary) -> ArrayMesh:
 	# scalp under the hair: above the hairline, which slopes down towards the nape
 	var head_o := skel.get_bone_global_rest(skel.find_bone("Head")).origin
 	var hair_line := 9.0; var head_cz := 0.0
-	var scalp_ok: bool = is_mh and not practice_uniform and not head_pts.is_empty() and not l.get("bald", false)
+	var scalp_ok: bool = is_mh and not textured and not practice_uniform and not head_pts.is_empty() and not l.get("bald", false)
 	if scalp_ok:
 		var nose := Vector3(0, 0, -9)
 		for p in head_pts:
@@ -695,7 +698,7 @@ func _recolor(body: MeshInstance3D, l: Dictionary) -> ArrayMesh:
 			if is_mh and (bn in ["Hips", "Spine", "Chest", "UpperChest"] or bn.ends_with("Shoulder") or bn.ends_with("UpperLeg")): torso_pts.append(to_rest[best] * vtx[v])
 			if is_mh and bn.ends_with("UpperArm"): _arm_pts["Left" if bn.begins_with("Left") else "Right"].append(to_rest[best] * vtx[v])
 			var c := Color(robe.r, robe.g, robe.b, 1.0)
-			if practice_uniform or bn in ["Head", "Neck"] or "Thumb" in bn or "Index" in bn or "Middle" in bn or "Ring" in bn or "Little" in bn or bn.ends_with("Hand"):
+			if practice_uniform or textured or bn in ["Head", "Neck"] or "Thumb" in bn or "Index" in bn or "Middle" in bn or "Ring" in bn or "Little" in bn or bn.ends_with("Hand"):
 				c = Color(skin_c.r, skin_c.g, skin_c.b, 0.0)
 				if is_mh:
 					c = Color(1, 1, 1, 0)

@@ -41,6 +41,7 @@ var wind := Vector3(0.6, 0, 0.3)
 # Hero skirts use the original garment bind space. Retargeting pitches the pelvis
 # relative to the thighs, which otherwise moves a long hem behind the calves.
 var garment_skin: Skin
+var long_robe := false             # one-piece robes (mc_* models): the skirt must open with a wide stance
 var inertia := 0.15                # share of the character's own travel the cloth resists (1 = fully world-space)
 var _last_root := Vector3.ZERO
 
@@ -75,7 +76,7 @@ func _ready() -> void:
 			c.stiff = 0.13; c.damp = 0.87; c.grav = 0.1
 			if not panels.has(base.left(8)): panels[base.left(8)] = []
 			panels[base.left(8)].append(c)
-		elif garment_skin and base == "cl_hair":
+		elif (garment_skin and base == "cl_hair") or (long_robe and base.begins_with("cl_hair")):
 			# The high ponytail must recover quickly from turns and rolls.
 			c.stiff = 0.19
 			c.damp = 0.79
@@ -140,10 +141,11 @@ func _ready() -> void:
 			var hip := _skel.get_bone_global_rest(_skel.find_bone("Hips")).origin
 			var dir := Vector2(tip.x - hip.x, tip.z - hip.z).normalized()
 			var fb := absf(dir.y) if not panel else maxf(absf(dir.y), 0.6)
+			if long_robe: fb = maxf(fb, 0.9); follow = 1.0
 			# only the cloth below the hip joint swings with the thigh (a high-waisted skirt's top stays put)
 			for k in pts.size():
 				var below := clampf((hl.y - pts[k].y) / maxf(hl.y - tip.y, 0.05), 0.0, 1.0)
-				c.leg_w.append(follow * fb * pow(below, 0.35 if panel else 0.8))   # panels hug their thigh from just below the hip
+				c.leg_w.append(follow * fb * pow(below, 0.35 if panel or long_robe else 0.8))   # panels hug their thigh from just below the hip
 		for k in pts.size():
 			var rs := PackedFloat32Array()
 			for cp in caps:
@@ -187,7 +189,7 @@ func _targets(c: Chain, xf: Transform3D) -> PackedVector3Array:
 				var by_body := body * c.rest_pts[k]
 				var d := (lx * c.rest_pts[k] - by_body) * (1.0 - c.leg2_share) + (lx2 * c.rest_pts[k] - by_body) * c.leg2_share
 				# cloth swings with a leg's stride, but a wide stance shouldn't spread the panels apart
-				d -= side * d.dot(side) * (0.25 if c.kind.begins_with("cl_fp") else 0.65)   # a panel goes with its own leg
+				d -= side * d.dot(side) * (0.25 if c.kind.begins_with("cl_fp") else 0.1 if long_robe else 0.65)   # a panel goes with its own leg
 				out[k] = out[k] + xf.basis * d * c.leg_w[k]
 		return out
 	for i in c.bones.size():
