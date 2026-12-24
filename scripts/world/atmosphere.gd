@@ -12,6 +12,11 @@ var fog_base := 0.0034
 const FOG := Color("8e968f")
 const SUN_COL := Color("e8dcc4")
 var _post: CanvasLayer
+var _full: ColorRect          # the filter over the whole window
+var _sub: SubViewport         # or: 3D and filter at the picture's own size,
+var _shown: TextureRect       # shown here
+var _small := false
+var _cam_rid := RID()
 var _post_mat: ShaderMaterial
 var _hurt := 0.0
 
@@ -21,13 +26,15 @@ const CLOCK_START := 450.0      # a new game starts mid-morning
 var day_k := 1.0                # 1 in daylight, 0 at night
 # ───── weather: drifts between states every few minutes
 const WEATHER := {
-	clear = {n = "Clear", cover = 0.45, fog = 0.8, rain = 0.0, dark = 0.0, wet = 0.0, thunder = 0.0, w = 3.0},
-	foggy = {n = "Foggy", cover = 0.85, fog = 3.2, rain = 0.0, dark = 0.12, wet = 0.15, thunder = 0.0, w = 1.5},
-	rain = {n = "Rain", cover = 0.9, fog = 1.5, rain = 0.35, dark = 0.3, wet = 0.6, thunder = 0.0, w = 1.5},
-	downpour = {n = "Heavy rain", cover = 0.95, fog = 2.0, rain = 0.8, dark = 0.5, wet = 1.0, thunder = 0.0, w = 1.0},
-	thunder = {n = "Thunderstorm", cover = 0.97, fog = 1.8, rain = 1.0, dark = 0.72, wet = 1.0, thunder = 1.0, w = 0.6},
+	# odds: clear ~74%, any rain ~23%, fog the rarest (~3%)
+	clear = {n = "Clear", cover = 0.45, fog = 0.8, rain = 0.0, dark = 0.0, wet = 0.0, thunder = 0.0, w = 7.0},
+	foggy = {n = "Foggy", cover = 0.85, fog = 3.2, rain = 0.0, dark = 0.12, wet = 0.15, thunder = 0.0, w = 0.3},
+	rain = {n = "Rain", cover = 0.9, fog = 1.5, rain = 0.35, dark = 0.3, wet = 0.6, thunder = 0.0, w = 1.2},
+	downpour = {n = "Heavy rain", cover = 0.95, fog = 2.0, rain = 0.8, dark = 0.5, wet = 1.0, thunder = 0.0, w = 0.6},
+	thunder = {n = "Thunderstorm", cover = 0.97, fog = 1.8, rain = 1.0, dark = 0.72, wet = 1.0, thunder = 1.0, w = 0.4},
 }
 var weather := "clear"
+var forced := ""                # a place that commands the sky (the Crimson Elder's arena): held while set
 var weather_t := 240.0          # seconds until the weather next turns
 var wx := {cover = 0.45, fog = 0.8, rain = 0.0, dark = 0.0, wet = 0.0, thunder = 0.0}   # blended values
 var terrain_mat: ShaderMaterial
@@ -96,23 +103,59 @@ func _ready() -> void:
 func _present() -> void:
 	if _post == null:
 		_post = CanvasLayer.new(); _post.layer = 1
-		var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_post_mat = ShaderMaterial.new(); _post_mat.shader = load("res://shaders/ps2.gdshader"); r.material = _post_mat
-		_post.add_child(r); add_child(_post)
+		_post_mat = ShaderMaterial.new(); _post_mat.shader = load("res://shaders/ps2.gdshader")
+		_full = ColorRect.new(); _full.material = _post_mat
+		# the small view: 3D and filter at the picture's own size, enlarged in one go (see apply_gfx)
+		_sub = SubViewport.new(); _sub.gui_disable_input = true; _sub.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		var cl := CanvasLayer.new(); var r := ColorRect.new(); r.material = _post_mat; cl.add_child(r); _sub.add_child(cl); add_child(_sub)
+		_shown = TextureRect.new(); _shown.texture = _sub.get_texture(); _shown.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; _shown.stretch_mode = TextureRect.STRETCH_SCALE
+		for c: Control in [_full, r, _shown]: c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_post.add_child(_full); _post.add_child(_shown); add_child(_post)
+		RenderingServer.viewport_set_measure_render_time(_sub.get_viewport_rid(), true)
 	apply_gfx()
+
+func _exit_tree() -> void:
+	get_viewport().disable_3d = false
+
+## The small view has no camera of its own: it looks through whichever camera the game is using.
+func _follow_camera() -> void:
+	if not _small: return
+	var c := get_viewport().get_camera_3d(); var id := c.get_camera_rid() if c else RID()
+	if id != _cam_rid: _cam_rid = id; RenderingServer.viewport_attach_camera(_sub.get_viewport_rid(), id)
+
+## GPU time of the last frame, in ms: the 3D picture plus the window it is shown in.
+func gpu_ms() -> float:
+	return RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()) + (RenderingServer.viewport_get_measured_render_time_gpu(_sub.get_viewport_rid()) if _small else 0.0)
+
+func cpu_ms() -> float:
+	return RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + (RenderingServer.viewport_get_measured_render_time_cpu(_sub.get_viewport_rid()) if _small else 0.0)
 
 ## Render resolution, upscaler (bilinear, FSR 1.0, FSR 2.2), anti-aliasing, shadows, view distance,
 ## model detail, glow and the retro filter. The default is the PS2 look: 448 lines, coarse LODs.
 func apply_gfx() -> void:
-	var vp := get_viewport()
-	var h := maxf(vp.get_visible_rect().size.y, 1.0)
+	var win := get_viewport() as Window
+	var h := maxf(win.size.y, 1.0)   # real pixels: the visible rect is in stretched units, 1080 high on every screen, so a 4K window drew 896 lines for "448"
 	var lines: float = {"448": 448.0, "720": 720.0, "1080": 1080.0}.get(gfx.res, h)
 	lines = minf(lines, h)
 	var fsr2: bool = gfx.upscale == "fsr2"
+	# The filter snaps the picture to `lines` rows of hard-edged pixels anyway. So draw, grade and filter it at that size and
+	# enlarge it once, instead of doing glow, tone mapping, a screen copy and the filter for every pixel of the window.
+	_small = gfx.retro and gfx.upscale == "bilinear" and gfx.aa != "fxaa" and lines < h
+	win.disable_3d = _small; _full.visible = not _small; _shown.visible = _small
+	_sub.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _small else SubViewport.UPDATE_DISABLED
+	var vp: Viewport = win
+	if _small:
+		vp = _sub; _sub.size = Vector2i(maxi(16, roundi(lines * win.size.x / h)), int(lines))   # a minimised window can be 0 wide
+		for k in ["positional_shadow_atlas_size", "positional_shadow_atlas_16_bits", "positional_shadow_atlas_quad_0", "positional_shadow_atlas_quad_1",
+			"positional_shadow_atlas_quad_2", "positional_shadow_atlas_quad_3", "use_debanding", "use_occlusion_culling"]: _sub.set(k, win.get(k))
+		_cam_rid = RID(); _follow_camera()
 	vp.scaling_3d_mode = {"bilinear": Viewport.SCALING_3D_MODE_BILINEAR, "fsr": Viewport.SCALING_3D_MODE_FSR, "fsr2": Viewport.SCALING_3D_MODE_FSR2}.get(gfx.upscale, Viewport.SCALING_3D_MODE_BILINEAR)
-	vp.scaling_3d_scale = clampf(lines / h, 0.25, 1.0)
+	vp.scaling_3d_scale = 1.0 if _small else clampf(lines / h, 0.25, 1.0)
 	vp.fsr_sharpness = 0.4
-	vp.mesh_lod_threshold = 28.0 if gfx.detail == "ps2" else (8.0 if gfx.detail == "high" else 1.0)
+	# meant for a window of 1080 lines. It counts the view's own pixels, so scale it with them: otherwise a 4K screen draws
+	# about twice the triangles for the same 448-line picture
+	vp.mesh_lod_threshold = (28.0 if gfx.detail == "ps2" else (8.0 if gfx.detail == "high" else 1.0)) * (vp.size.y / 1080.0 if _small else maxf(1.0, h / 1080.0))
 	vp.texture_mipmap_bias = 0.0 if not fsr2 else log(lines / h) / log(2.0)
 	vp.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED if gfx.retro else Viewport.ANISOTROPY_8X
 	vp.use_taa = gfx.aa == "taa" and not fsr2      # FSR 2 brings its own temporal AA
@@ -160,10 +203,21 @@ func apply_gfx() -> void:
 func flash(k := 1.0) -> void:
 	_flash = maxf(_flash, k)
 
+## The sun, sky and fog move in steps this long. Any change to them makes the engine rebuild the sky's light map (2-3 ms on
+## a laptop GPU), and the clouds drift less than one 448-line pixel a step. Lightning still updates every frame.
+const SKY_STEP := 0.05
+var _sky_clock := 0.0
+var _sky_t := 1.0
+var _lit := false
+
 func _process(dt: float) -> void:
+	_follow_camera()
 	storm = move_toward(storm, storm_target, dt * 0.45)
 	weather_t -= dt
-	if weather_t <= 0.0: _pick_weather()
+	if forced != "":
+		if weather != forced: weather = forced
+		weather_t = maxf(weather_t, 20.0)
+	elif weather_t <= 0.0: _pick_weather()
 	var tw: Dictionary = WEATHER[weather]
 	for k in wx: wx[k] = move_toward(wx[k], tw[k], dt * (0.02 if k == "fog" else 0.03) * maxf(1.0, absf(tw[k] - wx[k]) * 3.0))
 	if wx.thunder > 0.3 and randf() < dt * 0.07 * wx.thunder:   # distant thunderstorm lightning: light and sound only
@@ -178,6 +232,10 @@ func _process(dt: float) -> void:
 	_hurt = move_toward(_hurt, want, dt * 2.0)
 	if _post_mat: _post_mat.set_shader_parameter("hurt", _hurt)
 	_flash = maxf(0.0, _flash - dt * 4.5)
+	_sky_t += dt; _sky_clock += dt
+	if _sky_t < SKY_STEP and _flash <= 0.0 and not _lit: return
+	_sky_t = 0.0; _lit = _flash > 0.0
+	sky_mat.set_shader_parameter("clock", _sky_clock)
 	var st := smoothstep(0.0, 1.0, storm)               # the tribulation's storm
 	var s := maxf(st, wx.dark)                         # how dark and stormy the sky is overall
 	var rain := maxf(st, wx.rain)
@@ -191,17 +249,17 @@ func _process(dt: float) -> void:
 	var lp := Vector3(cos(arc) * 0.85, maxf(0.2, absf(sin(arc)) * 0.8), 0.4).normalized()
 	sun.look_at_from_position(Vector3.ZERO, -lp, Vector3.UP)
 	var dusk := clampf(1.0 - absf(up) * 4.0, 0.0, 1.0) * (1.0 - s)   # warm light near sunrise and sunset
-	var light_e := lerpf(0.5, 1.6, day_k) * (1.0 - 0.15 * dusk)
+	var light_e := lerpf(1.05, 1.6, day_k) * (1.0 - 0.15 * dusk)   # a bright moon: nights stay readable
 	sun.light_energy = lerpf(light_e, light_e * 0.2, s) + _flash * 5.0
 	var day_col := SUN_COL.lerp(Color("ffb070"), dusk * 0.7)
-	sun.light_color = Color("8fa4d8").lerp(day_col, day_k).lerp(Color("b9c6e6"), s).lerp(Color("e6f0ff"), minf(1.0, _flash))
+	sun.light_color = Color("aabde8").lerp(day_col, day_k).lerp(Color("b9c6e6"), s).lerp(Color("e6f0ff"), minf(1.0, _flash))
 	sky_mat.set_shader_parameter("storm", s)
 	sky_mat.set_shader_parameter("flash", _flash * 0.6)
 	sky_mat.set_shader_parameter("night", 1.0 - day_k)
 	sky_mat.set_shader_parameter("dusk", dusk)
 	sky_mat.set_shader_parameter("cover", wx.cover)
-	env.ambient_light_energy = lerpf(0.45, 0.75, day_k) * lerpf(1.0, 0.7, s) + _flash * 1.5
-	var fog_c := Color("2a3244").lerp(FOG.lerp(Color("c89a78"), dusk * 0.35), day_k)
+	env.ambient_light_energy = lerpf(0.8, 0.75, day_k) * lerpf(1.0, 0.7, s) + _flash * 1.5
+	var fog_c := Color("3c4a66").lerp(FOG.lerp(Color("c89a78"), dusk * 0.35), day_k)
 	env.fog_light_color = fog_c.lerp(Color("343a42") * lerpf(0.5, 1.0, day_k), s)
 	env.fog_density = lerpf(fog_base * wx.fog, 0.009, st)
 	env.adjustment_saturation = lerpf(1.0, 0.75, s) * lerpf(0.8, 1.0, day_k)

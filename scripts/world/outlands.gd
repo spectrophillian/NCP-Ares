@@ -79,6 +79,10 @@ static func folk_of(world: World) -> Array:
 			out.append({id = "merchant", xf = Transform3D(Basis(Vector3.UP, PI * 0.5), world.at(mp.x, mp.y, 0.05)),
 				look = {mh = "archivist", robe = Color("7a2a1e"), trim = Color("d0a040"), pants = Color("2a1a14"), beard = true, hair = Color("2a221c"), sword = false, hat = "douli"},
 				name = "Peddler Gao", anim = "Idle_Talking"})
+			var gp2: Vector2 = tw.pos + Vector2(-4.0, 3.0)
+			out.append({id = "gambler", xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), world.at(gp2.x, gp2.y, 0.05)),
+				look = {mh = "bandit", robe = Color("2a2a4a"), trim = Color("e0b040"), pants = Color("1a1a2a"), hair = Color("17130f"), sword = false, robe_len = 0.8},
+				name = "Gambler Qian", anim = "Idle_Talking"})
 	return out
 
 ## Which sects weigh on a place, nearest first, with weights that sum to 1 (inverse square of distance).
@@ -270,7 +274,7 @@ static func path_folk(world: World) -> Array:
 		var robe: Color = ph.robe; var trim: Color = ph.trim
 		var mlook := {mh = {righteous = "archivist", demonic = "disciple_f", beast = "bandit"}[k], female = k == "demonic", robe = robe, trim = trim, pants = robe.darkened(0.4),
 			sword = k != "beast", beard = k != "demonic", hair = Color("d8d4cc") if k == "righteous" else Color("17130f"), crown = true, robe_len = 0.9}
-		out.append({id = "%s_master" % k, xf = Transform3D(Basis(Vector3.UP, face + PI), cp + B * Vector3(0, 0.6, -8.5)), look = mlook, name = PATH_MASTERS[k], anim = "Idle_FoldArms"})
+		out.append({id = "%s_master" % k, xf = Transform3D(Basis(Vector3.UP, face + PI), cp + B * Vector3(0, 1.22, -8.5)), look = mlook, name = PATH_MASTERS[k], anim = "Idle_FoldArms"})
 		var rng := RandomNumberGenerator.new(); rng.seed = hash(k)
 		for j in 5:
 			var p := cp + B * Vector3(rng.randf_range(-10.0, 10.0), 0.05, rng.randf_range(-4.0, 12.0))
@@ -355,9 +359,9 @@ static func chests() -> Array:
 static func zones() -> Array:
 	var z := []
 	for i in 4:
-		z.append({id = "pass%d" % i, lvr = [10, 16], pos = Terrain.PASSES[i] * 480.0, r = 22.0, kinds = ["bandit", "rogue"], max = 3, lv = 1, min = 9, elite = ["tiger"], elite_p = 0.1})
-	z.append({id = "bloodsect", lvr = [20, 26], pos = Terrain.SECT_HOMES.blood.pos, r = 30.0, kinds = ["riverblade", "riverblade", "blood"], max = 6, lv = 4, min = 18, elite = ["master"], elite_p = 0.15})
-	z.append({id = "fangsect", lvr = [20, 26], pos = Terrain.SECT_HOMES.fang.pos, r = 30.0, kinds = ["fang", "fang", "bandit"], max = 6, lv = 4, min = 18, elite = ["tiger"], elite_p = 0.25})
+		z.append({id = "pass%d" % i, lvr = [10, 16], pos = Terrain.PASSES[i] * 480.0, r = 22.0, kinds = ["bandit", "rogue"], max = 5, lv = 1, min = 9, elite = ["banditking"], boss = true})
+	z.append({id = "bloodsect", lvr = [20, 26], pos = Terrain.SECT_HOMES.blood.pos, r = 30.0, kinds = ["riverblade", "riverblade", "blood"], max = 8, lv = 4, min = 18, elite = ["riverpatriarch"], boss = true})
+	z.append({id = "fangsect", lvr = [20, 26], pos = Terrain.SECT_HOMES.fang.pos, r = 30.0, kinds = ["fang", "fang", "bandit"], max = 8, lv = 4, min = 18, elite = ["fangelder"], boss = true})
 	var tw := Terrain.settlements()
 	for i in tw.size():   # the wilds between neighbouring settlements
 		var a: Vector2 = tw[i].pos; var bb: Vector2 = tw[(i + 1) % tw.size()].pos
@@ -366,28 +370,30 @@ static func zones() -> Array:
 		var kinds := ["fox", "bandit"]
 		if near == "blood": kinds = ["fox", "riverblade", "demon"]
 		elif near == "fang": kinds = ["fox", "fang", "bandit"]
-		z.append({id = "wild%d" % i, lvr = [14, 22], pos = mid, r = 40.0, kinds = kinds, max = 4, lv = 2, min = 9, elite = ["assassin"], elite_p = 0.1})
+		z.append({id = "wild%d" % i, lvr = [14, 22], pos = mid, r = 40.0, kinds = kinds, max = 7, lv = 2, min = 9, elite = ["foxqueen"] if near == "" else (["riverpatriarch"] if near == "blood" else ["banditking"]), boss = true})
 	return z
 
 ## Herb patches out there: [centre, radius, herbs, count, age floor].
 static func herbs() -> Array:
 	return [
-		[Terrain.SECT_HOMES.blood.pos + Vector2(60, 40), 30.0, ["bloodlotus", "ghostgrass", "flameorchid"], 5, 2],
-		[Terrain.SECT_HOMES.fang.pos + Vector2(-50, 50), 30.0, ["stoneroot", "lingzhi", "starberry"], 5, 2],
+		[Terrain.SECT_HOMES.blood.pos + Vector2(60, 40), 30.0, ["bloodlotus", "ghostgrass", "flameorchid", "nightbloom"], 6, 2],
+		[Terrain.SECT_HOMES.fang.pos + Vector2(-50, 50), 30.0, ["stoneroot", "lingzhi", "starberry", "dragonmoss"], 6, 2],
 		[Terrain.settlements()[4].pos + Vector2(-40, 0), 30.0, ["ginseng", "moonpetal", "lingzhi"], 5, 1],
 		[Terrain.settlements()[5].pos + Vector2(40, 10), 30.0, ["ginseng", "stoneroot", "moonpetal"], 5, 1],
 		# more in the valley
-		[Vector2(-60, -60), 30.0, ["ginseng", "moonpetal", "ghostgrass"], 5, 0],
-		[Vector2(140, 60), 30.0, ["stoneroot", "lingzhi", "starberry"], 5, 0],
+		[Vector2(-60, -60), 30.0, ["ginseng", "moonpetal", "ghostgrass", "jadeleaf"], 5, 0],
+		[Vector2(140, 60), 30.0, ["stoneroot", "lingzhi", "starberry", "skyreed"], 5, 0],
 		[Vector2(-150, 180), 30.0, ["ghostgrass", "bloodlotus", "ginseng"], 5, 1],
 		[Vector2(260, 100), 28.0, ["moonpetal", "starberry", "flameorchid"], 4, 1],
 		[Vector2(-250, -120), 30.0, ["stoneroot", "lingzhi", "moonpetal"], 5, 1],
-		[Vector2(150, 260), 26.0, ["flameorchid", "bloodlotus", "starberry"], 4, 2],
+		[Vector2(150, 260), 26.0, ["flameorchid", "bloodlotus", "starberry", "frostlily", "embercap"], 5, 2],
 		# and out beyond the passes, older the further you go
 		[Terrain.settlements()[0].pos + Vector2(40, 30), 30.0, ["ginseng", "ghostgrass", "lingzhi"], 5, 1],
 		[Terrain.settlements()[1].pos + Vector2(-40, -30), 30.0, ["moonpetal", "starberry", "stoneroot"], 5, 1],
 		[Terrain.settlements()[2].pos + Vector2(30, -40), 30.0, ["bloodlotus", "ghostgrass", "flameorchid"], 5, 2],
 		[Terrain.settlements()[3].pos + Vector2(-30, 40), 30.0, ["lingzhi", "flameorchid", "stoneroot"], 5, 2],
-		[Vector2.from_angle(1.0) * 740.0, 30.0, ["starberry", "moonpetal", "bloodlotus"], 5, 3],
-		[Vector2.from_angle(3.9) * 740.0, 30.0, ["flameorchid", "lingzhi", "ghostgrass"], 5, 3],
+		[Vector2.from_angle(1.0) * 740.0, 30.0, ["starberry", "cloudorchid", "nightbloom", "dragonmoss"], 6, 3],
+		[Vector2.from_angle(3.9) * 740.0, 30.0, ["flameorchid", "sunpeach", "embercap", "dragonmoss"], 6, 3],
+		[Vector2.from_angle(2.4) * 730.0, 30.0, ["sunpeach", "nightbloom", "cloudorchid", "jadeleaf"], 5, 3],
+		[Vector2.from_angle(5.5) * 730.0, 30.0, ["dragonmoss", "frostlily", "skyreed", "embercap"], 5, 3],
 	]

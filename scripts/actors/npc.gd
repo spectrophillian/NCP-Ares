@@ -29,7 +29,7 @@ const ROLES := {
 	alchemist = ["丹", "Alchemy", Color("8ff0d2")], archivist = ["书", "Methods · Manuals", Color("9fc8ff")],
 	smith = ["铁", "Smith", Color("ffb070")], merchant = ["市", "Shop", Color("ffd35a")],
 	keeper = ["茶", "Tea", Color("d8c8a8")], gate = ["?", "Advice", Color("e8e0d0")],
-	herbmaster = ["!", "Hire assistants", Color("a8f0a0")], courier = ["行", "Fast travel", Color("c8b0ff")],
+	herbmaster = ["!", "Hire assistants", Color("a8f0a0")], gambler = ["赌", "Dice · Stone gambling", Color("ffcf4a")], courier = ["行", "Fast travel", Color("c8b0ff")],
 	righteous_master = ["!", "Righteous Hall", Color("f0f0ff")], beast_master = ["!", "Beast Hall", Color("ffb040")], demonic_master = ["!", "Demonic Hall", Color("e05070")],
 }
 var marker: Node3D
@@ -46,9 +46,36 @@ func _add_marker(r: Array) -> void:
 		l.visibility_range_end = 70.0
 		marker.add_child(l)
 
+## Who a demonic cultivator may cut down: "innocent" (villagers), "sect" (sect disciples), "righteous"
+## (Righteous Path disciples); quest-givers and masters never.
+func victim_kind() -> String:
+	if id.begins_with("folk_"): return "innocent"
+	if id.begins_with("disciple") or id == "gate": return "sect"
+	if id.begins_with("pathdisc_righteous"): return "righteous"
+	return ""
+var slain_t := 0.0
+## Cut down: gone for ten minutes, then someone else stands there.
+func slay() -> void:
+	Fx.burst(global_position + Vector3(0, 1.1, 0), Color("b01020"), 30, 4.0, 0.25, 0.8, 0.0, 6.0)
+	Sfx.play("hit_heavy", -2.0, 0.9)
+	rig.visible = false; slain_t = 600.0   # (not `visible`: the director's LOD owns that)
+	if marker: marker.visible = false
+	if is_in_group("npc"): remove_from_group("npc")
+	for c in get_children():
+		if c is StaticBody3D: (c as StaticBody3D).process_mode = Node.PROCESS_MODE_DISABLED
+
 func _process(dt: float) -> void:
 	var m := Main.I
 	if m == null or m.player == null: return
+	if slain_t > 0.0:
+		slain_t -= dt
+		if slain_t <= 0.0:
+			rig.visible = true
+			if marker: marker.visible = true
+			if talk: add_to_group("npc")
+			for c in get_children():
+				if c is StaticBody3D: (c as StaticBody3D).process_mode = Node.PROCESS_MODE_INHERIT
+		return
 	if marker: marker.position.y = 2.45 + sin(Time.get_ticks_msec() * 0.003) * 0.06
 	if not talk:
 		# sparring disciples run sword forms

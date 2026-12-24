@@ -25,6 +25,7 @@ class Chain:
 	var crad: Array = []
 	var leg := -1                  # thigh bone the skirt chain partly follows
 	var leg_w := PackedFloat32Array()
+	var knee_height := 0.0
 	var leg2 := -1                 # the other thigh, and how much of the follow it gets (front panels sit between the legs)
 	var leg2_share := 0.0
 	var rest_pts := PackedVector3Array()           # per particle: the radius each capsule may push it to (never inside its rest place)                # the animated shape already hangs; skirts only need a little extra weight
@@ -37,6 +38,9 @@ var _skel: Skeleton3D
 var _t := -1.0
 var _reset := true
 var wind := Vector3(0.6, 0, 0.3)
+# Hero skirts use the original garment bind space. Retargeting pitches the pelvis
+# relative to the thighs, which otherwise moves a long hem behind the calves.
+var garment_skin: Skin
 var inertia := 0.15                # share of the character's own travel the cloth resists (1 = fully world-space)
 var _last_root := Vector3.ZERO
 
@@ -91,12 +95,23 @@ func _ready() -> void:
 		var a := _skel.find_bone(pair[0]); var b := _skel.find_bone(pair[1])
 		if a >= 0 and b >= 0: caps.append([a, b, pair[2]])
 	var thl := _skel.find_bone("LeftUpperLeg"); var thr := _skel.find_bone("RightUpperLeg")
+	var to_bind := Transform3D.IDENTITY
+	if garment_skin:
+		var hips := _skel.find_bone("Hips")
+		for i in garment_skin.get_bind_count():
+			if garment_skin.get_bind_name(i) == &"Hips" or garment_skin.get_bind_bone(i) == hips:
+				to_bind = (_skel.get_bone_global_rest(hips) * garment_skin.get_bind_pose(i)).affine_inverse()
+				break
 	for c in chains:
 		var pts := PackedVector3Array()
 		for b in c.bones: pts.append(_skel.get_bone_global_rest(b).origin)
 		pts.append(_skel.get_bone_global_rest(c.bones[-1]) * (c.axes[-1] * c.lens[-1]))
-		c.rest_pts = pts
 		var panel := c.kind.begins_with("cl_fp")
+		if garment_skin and panel:
+			pts = to_bind * pts
+			c.stiff = 0.29
+			c.damp = 0.8
+		c.rest_pts = pts
 		if (c.kind.begins_with("cl_skirt") or panel) and thl >= 0 and thr >= 0:
 			var hl := _skel.get_bone_global_rest(thl).origin; var hr := _skel.get_bone_global_rest(thr).origin
 			var tip := pts[-1]
@@ -107,6 +122,9 @@ func _ready() -> void:
 				var left := c.kind[7] == "L"
 				c.leg = thl if left else thr; c.leg2 = thr if left else thl
 				c.leg2_share = 0.12
+				if garment_skin:
+					var shin := _skel.find_bone("LeftLowerLeg" if left else "RightLowerLeg")
+					c.knee_height = _skel.get_bone_global_rest(shin).origin.y
 				follow = {"F": 1.0, "B": 0.8, "S": 0.35}.get(c.kind[6], 0.8)
 			else:
 				c.leg = thl if dl < dr else thr
@@ -139,13 +157,28 @@ func _targets(c: Chain, xf: Transform3D) -> PackedVector3Array:
 		var body := root_now * root_rest.affine_inverse()
 		var fwd := body.basis * Vector3.FORWARD; fwd.y = 0.0
 		var yaw := Basis.looking_at(fwd.normalized()) if fwd.length() > 0.05 else Basis.IDENTITY
-		var hang := Transform3D(yaw, root_now.origin - yaw * root_rest.origin)
+		var hang := Transform3D(yaw, root_now.origin - yaw * c.rest_pts[0])
 		for k in c.rest_pts.size(): out.append(xf * (hang * c.rest_pts[k]))
 		if c.leg >= 0:
 			var lx := _skel.get_bone_global_pose(c.leg) * _skel.get_bone_global_rest(c.leg).affine_inverse()
 			var lx2 := _skel.get_bone_global_pose(c.leg2) * _skel.get_bone_global_rest(c.leg2).affine_inverse()
 			var side := (yaw * Vector3.RIGHT).normalized()
+			var front := yaw * Vector3.BACK
+			var lift := (lx.basis * Vector3.DOWN).dot(front)
 			for k in range(1, out.size()):
+				if garment_skin and c.kind.begins_with("cl_fp"):
+					# Drape down from the knee. Extending the thigh rotation through the
+					# entire hem flings it upward during a high step or meditation.
+					var p := c.rest_pts[k]
+					p.y = maxf(p.y, c.knee_height)
+					var d := lx * p - hang * p
+					var leading := lift if c.kind[6] == "F" else -lift
+					var follow := lerpf(0.35, 0.95, smoothstep(-0.2, 0.28, leading))
+					d.y *= 0.74
+					if c.kind[6] == "S": follow = 0.48
+					d -= side * d.dot(side) * 0.32
+					out[k] += xf.basis * d * follow
+					continue
 				var by_body := body * c.rest_pts[k]
 				var d := (lx * c.rest_pts[k] - by_body) * (1.0 - c.leg2_share) + (lx2 * c.rest_pts[k] - by_body) * c.leg2_share
 				# cloth swings with a leg's stride, but a wide stance shouldn't spread the panels apart
@@ -196,9 +229,12 @@ func _process_modification() -> void:
 		cw.append([xf * _skel.get_bone_global_pose(cp[0]).origin, xf * _skel.get_bone_global_pose(cp[1]).origin])
 	# carry the particles along with most of the character's travel, so running doesn't sweep the skirt back
 	var root := xf.origin
-	var carry := (root - _last_root) * (1.0 - inertia)
+	var travel := root - _last_root
 	_last_root = root
-	if carry.length() > 1.0: carry = Vector3.ZERO
+	# resist at most ~2 cm of travel a frame: at sword speed the cloth rides along instead of streaming off and
+	# snapping back; a teleport (30 m+) carries everything over whole
+	var resist := minf(travel.length() * inertia, 0.02) if travel.length() < 30.0 else 0.0
+	var carry := travel - travel.normalized() * resist if travel.length() > 1e-6 else Vector3.ZERO
 	for c in chains:
 		for k in c.p.size():
 			c.p[k] += carry; c.prev[k] += carry

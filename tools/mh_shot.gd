@@ -10,8 +10,8 @@ func _init():
 	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(30, 30); fl.mesh = pm; root.add_child(fl)
 	var ids: Array = Array(OS.get_cmdline_user_args()).filter(func(a): return a in looks_ids())
 	var looks := {
-		hero_m = {mh = "hero_m", robe = Color("5f8f80"), trim = Color("1d4446"), sword = true},
-		hero_f = {mh = "hero_f", female = true, robe = Color("dfe3dc"), trim = Color("1c6f7d"), sword = true},
+		hero_m = Outfits.hero_look(false, "", "", {trim = Color("1c6f7d")}),
+		hero_f = Outfits.hero_look(true, "", "", {trim = Color("1c6f7d")}),
 		disciple_m = {mh = "disciple_m", robe = Color("8d7a5c"), trim = Color("4a3526"), sword = true},
 		disciple_f = {mh = "disciple_f", female = true, robe = Color("5f8f80"), trim = Color("1d4446"), sword = true},
 		elder = {mh = "elder", robe = Color("e9e4d6"), trim = Color("1c4f5d"), hair = Color("dcd8cf"), beard = true, crown = true},
@@ -23,6 +23,8 @@ func _init():
 		boss = {mh = "boss", robe = Color("8e1a12"), trim = Color("1d1414"), pants = Color("1d1414"), hair = Color("e8e4da"), beard = true, saber = true, blade_scale = 1.45, crown = true},
 		old_m = {robe = Color("5f8f80"), trim = Color("1d4446"), sword = true},
 	}
+	looks.hero_m.sword = true
+	looks.hero_f.sword = true
 	var cam := Camera3D.new(); root.add_child(cam); cam.fov = 38
 	var rigs := []
 	var n := ids.size()

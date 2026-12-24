@@ -48,6 +48,15 @@ const BB := ["Body", "Frame", "Physique", "Vessel", "Form", "Flesh", "Bones", "C
 	"Marrow", "Blood", "Skeleton", "Shell", "Husk", "Avatar", "Colossus", "Bulwark", "Titan Form", "Saint Body",
 	"God Body", "King Body", "Ancestor Body", "Dao Body", "Immortal Body"]
 
+## What a realm is called on screen: its name, or (Options: realm numbers) "Qi Rank 7" / "Body Rank 7".
+static var rank_nums := false
+func qname(r := -1) -> String:
+	if r < 0: r = realm()
+	return ("Qi Rank %d" % (r + 1)) if rank_nums else str(realm_data(r).n)
+func bname(r := -1) -> String:
+	if r < 0: r = brealm()
+	return ("Body Rank %d" % (r + 1)) if rank_nums else str(body_data(r).n)
+
 ## A realm's name, glyphs, colours and breakthrough text; the first twelve are written out, the rest composed.
 func realm_data(r := -1) -> Dictionary:
 	if r < 0: r = realm()
@@ -68,6 +77,7 @@ static func _ex(x: int, base: float, tail: float) -> float:
 	return pow(base, mini(x, K_TAIL - 1)) * pow(tail, maxi(0, x - K_TAIL + 1))
 const NUMERALS := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"]
 const BOSS_LVL := 27        # Golden Core I: the Crimson Elder comes down to meet you
+const BOSS_FIGHT_LVL := 99 * 9 # ...but he fights at Qi Rank 100, deep in the endless ladder: only a cultivator who has climbed that far can win
 
 # Body realms: a separate ladder (health and damage), raised by training, fighting and taking blows.
 const BODY := [
@@ -113,14 +123,9 @@ const ARTS := [
 	{k = "b", n = "Break Through", g = "破"},
 ]
 
-const PILLS := {
-	heal = {n = "Jade Marrow Pill", g = "愈", price = 6, desc = "Restores half your health over two seconds."},
-	qi = {n = "Spirit Gathering Pill", g = "气", price = 5, desc = "Refills your qi at once."},
-	essence = {n = "Essence Condensing Pill", g = "精", price = 14, desc = "Adds a quarter of a stage as essence. Meditate to refine it."},
-	calm = {n = "Calm Spirit Pill", g = "宁", price = 8, desc = "Clears all fatigue at once."},
-	ward = {n = "Thunder Ward Pill", g = "雷", price = 20, desc = "Lightning of your next tribulation deals 40% less."},
-}
-const PILL_KEYS := ["heal", "qi", "essence", "calm"]  # hotkeys 1-4; the ward is used automatically
+# Every pill is brewed (RECIPES). These five are also sold, at a plain low grade (quality SHOP_Q).
+const SHOP_PILLS := ["heal", "spirit", "calm", "essence", "ward"]
+const SHOP_Q := 50
 
 const MANUALS := {
 	palm = {n = "Azure Palm Scripture", g = "掌", cost = [3, 6, 10], desc = "Qi Palm deals 25% more and grows larger per level."},
@@ -168,7 +173,6 @@ var won := false
 var sat := false
 var stones := 0
 var merit := 0
-var pills := {heal = 1, qi = 1, essence = 0, calm = 1, ward = 0}
 var manuals := {palm = 0, mountain = 0, swords = 0, body = 0, step = 0}
 var mission := ""        # active mission id
 var mission_n := 0
@@ -180,43 +184,137 @@ func realm(l := -1) -> int:
 	return mini(NREALMS - 1, (lvl if l < 0 else l) / MINORS)
 func brealm(b := -1) -> int:
 	return mini(NREALMS - 1, (blvl if b < 0 else b) / MINORS)
+# ── hard requirements: Max Qi / Max Health needed to break out of a stage ──
+# Qi: 61 to leave Mortal I, ×1.378 a minor stage, ×3.72 more into the next realm (×49 a realm: 61, 3.0K, 148K,
+# 7.3M, 360M, 17.8B, 878B ...). Body: 50 health, ×1.118 a stage, ×2.79 more into the next realm (×5.66 a realm).
+# Past the twelve named realms they grow gently (qi ×1.06, body ×1.03 a stage) so the numbers stay finite.
+const QI_REQ0 := 61.0
+const QI_MINOR := 1.378
+const QI_PEAK := 3.72
+const QI_REALM := 49.32          # 1.378^8 × 3.72 × 1.02
+const BODY_REQ0 := 50.0
+const BODY_MINOR := 1.118247
+const BODY_PEAK := 2.7934
+const BODY_REALM := 5.6585       # 1.118247^8 × 2.7934 × 0.82843
+static func _req(l: int, r0: float, minor: float, peak: float, per_realm: float, tail: float) -> float:
+	if l < 0: return r0 / minor
+	if l >= K_TAIL: return _req(K_TAIL - 1, r0, minor, peak, per_realm, tail) * pow(tail, l - K_TAIL + 1)
+	var s := l % MINORS
+	return r0 * pow(per_realm, l / MINORS) * pow(minor, s) * (minor * peak if s == MINORS - 1 else 1.0) / (minor if s == MINORS - 1 else 1.0)
+## Max qi needed to break out of qi stage l.
+static func qi_req(l: int) -> float:
+	return _req(l, QI_REQ0, QI_MINOR, QI_PEAK, QI_REALM, 1.06)
+## Max health needed to break out of body stage b.
+static func body_req(b: int) -> float:
+	return _req(b, BODY_REQ0, BODY_MINOR, BODY_PEAK, BODY_REALM, 1.03)
+## Where a stage starts: the requirement you met to reach it.
+static func qi_floor(l: int) -> float:
+	return qi_req(l - 1)
+static func body_floor(b: int) -> float:
+	return body_req(b - 1)
+## Qi / health to gather through stage l (from its floor up to its requirement).
 static func qi_need(l: int) -> float:
-	return 30.0 * _ex(l, 1.45, 1.03) * pow(2.8, mini(l, K_TAIL - 1) / 9) * pow(1.3, maxi(0, l - K_TAIL + 1) / 9)
+	return qi_req(l) - qi_floor(l)
 static func body_need(b: int) -> float:
+	return body_req(b) - body_floor(b)
+## A smooth health curve over the body ladder (stage starts, without the jump at each new realm): rates foes.
+static func body_curve(b: int) -> float:
+	var r := mini(b, K_TAIL - 1) / MINORS
+	var base := BODY_REQ0 / BODY_MINOR * pow(BODY_REALM, r) * pow(BODY_REALM, float(mini(b, K_TAIL - 1) % MINORS) / MINORS)
+	return base * pow(1.03, maxi(0, b - K_TAIL + 1))
+## The old (pre-requirement) needs, only to carry old saves' progress over.
+static func _old_qi_need(l: int) -> float:
+	return 30.0 * _ex(l, 1.45, 1.03) * pow(2.8, mini(l, K_TAIL - 1) / 9) * pow(1.3, maxi(0, l - K_TAIL + 1) / 9)
+static func _old_body_need(b: int) -> float:
 	return 60.0 * _ex(b, 1.34, 1.03) * pow(2.6, mini(b, K_TAIL - 1) / 9) * pow(1.3, maxi(0, b - K_TAIL + 1) / 9)
 ## Base seconds of plain meditation / training per stage: grows exponentially with every breakthrough
 ## (gently on the endless ladder, where far richer grounds make up the difference).
+##
+## Pace: a stage takes target_secs() at the best public grounds of its realm with a decent method (×2):
+## 40 s at first, 4.2% longer each stage, ~54 min by the last named stage (Golden Immortal IX); then 80 s a
+## stage on the endless ladder. Poorer grounds are proportionally slower, path halls and pills faster.
+const PACE_K := 2.0
+static func target_secs(l: int) -> float:
+	return 40.0 * pow(1.042, l) if l < K_TAIL else 80.0 * pow(1.0003, l - K_TAIL)
+## The best public qi pool / training ground multiplier for realm r (valley, then the Floating Isles).
+static func qi_ref(r: int) -> float:
+	return [2.0, 4.0, 10.0, 25.0, 25.0, 80.0][r] if r < Isles.FIRST else Isles.qi_mult(r)
+static func body_ref(r: int) -> float:
+	return [1.5, 3.0, 6.0, 15.0, 15.0, 40.0][r] if r < Isles.FIRST else Isles.body_mult(r)
 static func stage_secs(l: int) -> float:
-	return 40.0 * _ex(l, 1.08, 1.004)
+	return target_secs(l) * PACE_K * qi_ref(l / MINORS)
 static func body_secs(b: int) -> float:
-	return 40.0 * _ex(b, 1.07, 1.004)
-## Share of a stage a kill is worth, shrinking at the same rate as stages lengthen (against the old pace).
+	return target_secs(b) * PACE_K * body_ref(b / MINORS)
+## Share of a stage a kill is worth, shrinking as stages lengthen (measured against the old pace, so hunting
+## keeps its worth beside the grounds).
 static func kill_scale(l: int) -> float:
-	return 25.0 * _ex(l, 1.045, 1.0) / stage_secs(l)
+	return 25.0 * _ex(l, 1.045, 1.0) / (40.0 * _ex(l, 1.08, 1.004))
 static func kill_scale_body(b: int) -> float:
-	return 25.0 * _ex(b, 1.045, 1.0) / body_secs(b)
+	return 25.0 * _ex(b, 1.045, 1.0) / (40.0 * _ex(b, 1.07, 1.004))
 func need() -> float:
 	return qi_need(lvl)
 func bneed() -> float:
 	return body_need(blvl)
+## Ready: Max Qi (or Max Health) has reached the stage's requirement.
 func full() -> bool:
-	return lvl < LAST and cult >= need()
+	return lvl < LAST and qi_power() >= qi_req(lvl)
 func bfull() -> bool:
-	return blvl < BLAST and bpts >= bneed()
+	return blvl < BLAST and body_power() >= body_req(blvl)
+
+# ── breakthroughs: hard requirements. Cultivating slowly raises Max Qi, training slowly raises Max Health; a
+# breakthrough opens once it reaches the stage's requirement (qi_req / body_req) and never fails. Pills that
+# magnify Max Qi / Max Health count, so they can carry you over several requirements at once (stage leaps).
+# Past the requirement gathering goes on at OVERFLOW speed. cult / bpts: gathered within the current stage.
+const OVERFLOW := 0.35
+func qi_raw() -> float:
+	return qi_floor(lvl) + cult
+func body_raw() -> float:
+	return body_floor(blvl) + bpts
+## What the requirement is checked against: Max Qi / Max Health as shown.
+func qi_power() -> float:
+	return max_qi()
+func body_power() -> float:
+	return max_hp()
+func bt_chance(body: bool) -> float:
+	return 1.0 if (bfull() if body else full()) else 0.0
+## Progress through the stage towards its requirement, 0..1 (the breakthrough bar).
+func bt_progress(body: bool) -> float:
+	var f := body_floor(blvl) if body else qi_floor(lvl)
+	var rq := body_req(blvl) if body else qi_req(lvl)
+	var pw := body_power() if body else qi_power()
+	return clampf((pw - f) / maxf(1e-9, rq - f), 0.0, 1.0)
+## How many stages a breakthrough now would carry you (qi stops before a tribulation).
+func bt_reach(body: bool) -> int:
+	var k := (body_power() / body_raw()) if body else (qi_power() / qi_raw())   # what multiplies the raw total
+	var raw := body_raw() if body else qi_raw()
+	var l := blvl if body else lvl
+	var n := 0
+	while n < 60 and l < (BLAST if body else LAST):
+		if raw * k < (body_req(l) if body else qi_req(l)): break
+		l += 1; n += 1
+		if not body and l % MINORS == MINORS - 1: break   # the next one is a tribulation
+	return n
+## Gathered qi: full speed up to the requirement, OVERFLOW speed past it.
+func gain_cult(x: float) -> void:
+	if lvl >= LAST or x <= 0.0: return
+	var room := maxf(0.0, need() - cult)
+	cult += minf(x, room) + maxf(0.0, x - room) * OVERFLOW
 func major_next() -> bool:
 	return lvl % MINORS == MINORS - 1
 
 # combat numbers: the same formulas rate foes, so a fight between equal ranks is even
-static func hp_at(b: int, l: int) -> float:
-	return 100.0 * _ex(b, 1.17, 1.012) * _ex(l, 1.06, 1.004)
-static func dmg_at(l: int, b: int) -> float:
-	return 10.0 * _ex(l, 1.17, 1.012) * _ex(b, 1.06, 1.004)
+# Health keys on the body ladder, damage on the qi ladder, both on the body requirement curve: an equal-rank
+# foe takes as many blows to fall as you do. (A rank-0 foe: 45 health, 4.5 damage.)
+static func hp_at(b: int, _l: int) -> float:
+	return body_curve(b)
+static func dmg_at(l: int, _b: int) -> float:
+	return 0.1 * body_curve(l)
 
 func path_hp() -> float:
 	var k := 1.0
 	match path:
 		"demonic":
-			k = 1.5 * minf(3.0, 1.0 + 0.5 * log(1.0 + maxf(0.0, -rep)) / log(100.0))
+			k = 1.5 * (1.0 + 2.0 * infamy_k())   # up to ×4.5 at the peak of infamy
 			if sub == "ruthless": k *= 1.4
 		"beast": k = 0.7 * (1.15 if sub == "feral" else 0.8 if sub == "primal" else 1.0)
 		"righteous": k = 1.25 if sub == "steadfast" else 0.8 if sub == "radiant" else 1.0
@@ -233,9 +331,12 @@ func stone_mult() -> float:
 	return 1.0
 
 func max_hp(l := -1, b := -1) -> float:
-	return hp_at(blvl if b < 0 else b, lvl if l < 0 else l) * (1.0 + 0.12 * manuals.body) * path_hp() * gear_mult("robe") * buff("hp") * float(perm.hp)
+	return (body_raw() if b < 0 else body_floor(b)) * (1.0 + 0.12 * manuals.body) * path_hp() * gear_mult("robe") * buff("hp") * float(perm.hp)
 func max_qi(l := -1) -> float:
-	return (60.0 + 12.0 * (lvl if l < 0 else l)) * float(perm.qi) * buff("maxqi")
+	return (qi_raw() if l < 0 else qi_floor(l)) * float(perm.qi) * buff("maxqi")
+## Arts and flight cost qi in proportion to the stage's pool (the old pool was 60 + 12 a stage).
+func qi_k() -> float:
+	return qi_floor(lvl) / (60.0 + 12.0 * lvl)
 func power(l := -1) -> float:
 	return dmg_at(lvl if l < 0 else l, blvl) * (1.0 + 0.08 * manuals.body) * path_dmg() * gear_mult("sword") * buff("str") * refine_mult() * float(perm.str)
 
@@ -252,16 +353,28 @@ func blood_mult() -> float:
 func method_tier(k := "") -> int:
 	return int(methods.get(method if k == "" else k, -1))
 
+## Gathering speed by realm: one rate for a whole major realm (its stages' needs over their times), so it
+## rises only at a major breakthrough, and by as much as the requirements climb.
+static var _rate_cache := {}
+static func realm_rate(r: int, body: bool) -> float:
+	var key := r * 2 + (1 if body else 0)
+	if not _rate_cache.has(key):
+		var need_sum := 0.0; var secs := 0.0
+		for l in range(r * MINORS, mini((r + 1) * MINORS, (BLAST if body else LAST) + 1)):
+			need_sum += body_need(l) if body else qi_need(l)
+			secs += body_secs(l) if body else stage_secs(l)
+		_rate_cache[key] = need_sum / maxf(secs, 0.001)
+	return _rate_cache[key]
 ## Qi gained per second while meditating, before the place's multiplier.
 func qi_rate() -> float:
 	var m := method_tier()
 	var k: float = METHODS[method].qi[m] if m >= 0 else 1.0
 	k *= serene_mult() * rep_mult() * core_mult() * blood_mult() * gear_mult("pendant") * buff("qi") * mast_mult("qi")
 	if path == "demonic": k *= 0.75
-	return need() / stage_secs(lvl) * k
+	return realm_rate(realm(), false) * k
 ## Body points per second while training, before the place's multiplier and fatigue.
 func body_rate() -> float:
-	return bneed() / body_secs(blvl) * serene_mult() * blood_mult() * gear_mult("weights") * buff("body") * mast_mult("body") * (0.5 if fatigue >= 100.0 else 1.0)
+	return realm_rate(brealm(), true) * serene_mult() * blood_mult() * gear_mult("weights") * buff("body") * mast_mult("body") * (0.5 if fatigue >= 100.0 else 1.0)
 ## Breakthrough speed multiplier.
 func btr() -> float:
 	var m := method_tier()
@@ -277,7 +390,7 @@ func bt_time(body := false) -> float:
 func stage_name() -> String:
 	return "Peak" if lvl >= LAST else NUMERALS[lvl % MINORS]
 func body_name() -> String:
-	return "%s %s" % [body_data().n, NUMERALS[blvl % MINORS]]
+	return "%s %s" % [bname(), NUMERALS[blvl % MINORS]]
 
 ## What a breakthrough costs, as a share of max qi (qi) or max health (body): it climbs with every stage and realm.
 func bt_cost_frac(body: bool) -> float:
@@ -286,7 +399,7 @@ func bt_cost_frac(body: bool) -> float:
 	if not body and major_next(): f += 0.15   # a tribulation asks for more
 	return clampf(f, 0.25, 0.92)
 func rank_name(l: int, b: int) -> String:
-	return "%s %s · %s %s" % [realm_data(realm(l)).n, NUMERALS[l % 9], body_data(brealm(b)).n, NUMERALS[b % 9]]
+	return "%s %s · %s %s" % [qname(realm(l)), NUMERALS[l % 9], bname(brealm(b)), NUMERALS[b % 9]]
 
 ## Big numbers the way cultivators count them: 1.2K, 34.5M, 6.7B, 8.9T, then Qa, Qi, Sx...
 static func fmt(x: float) -> String:
@@ -298,14 +411,16 @@ static func fmt(x: float) -> String:
 	return ("-" if x < 0 else "") + ("%.1f" % a if a < 100.0 else "%d" % int(a)) + u[i]
 
 func pill_price(k: String) -> int:
-	return int(roundf(PILLS[k].price * stone_scale()))
+	return int(roundf(RECIPES[k].price * stone_scale()))
 
 func add_body(x: float) -> void:
-	if blvl < BLAST: bpts = minf(bneed(), bpts + x)
+	if blvl >= BLAST or x <= 0.0: return
+	var room := maxf(0.0, bneed() - bpts)
+	bpts += minf(x, room) + maxf(0.0, x - room) * OVERFLOW
 
 func add_essence(x: float) -> void:
 	if lvl < LAST:
-		ess = minf(maxf(0.0, need() - cult), ess + x)
+		ess += x
 	changed.emit()
 
 const DARK := {
@@ -319,7 +434,15 @@ const DARK := {
 
 func on_kill(foe: String) -> void:
 	kills += 1
-	if foe == "guard": rep -= 60.0 * (1 + realm())
+	# renown: cutting down the good (guards, the righteous) is infamy; putting down evil things that attack on sight
+	# earns a little standing back
+	if foe == "guard": rep -= 20.0 * (1 + realm())
+	elif foe == "enforcer": rep -= 25.0 * (1 + realm())
+	elif Foe.TYPES.has(foe) and not Foe.TYPES[foe].get("calm", false) and foe != "boss":
+		rep += (6.0 if Foe.TYPES[foe].get("elite", false) else 1.5) * (1 + realm())
+	# the beast path earns renown hunting the demonic sects
+	if path == "beast" and foe in ["blood", "riverblade", "demon", "master", "ember"]:
+		rep += 25.0 * (1 + realm())
 	# technique-users count toward tasks as their kin
 	if hq_on and assistants < 3 and HERB_QUESTS[assistants].kind == "fox" and foe == "fox": hq_progress()
 	foe = {blood = "demon", master = "demon", ember = "demon", rogue = "bandit", tiger = "bandit", assassin = "bandit", frost = "fox", frostfox = "fox", icewraith = "fox"}.get(foe, foe)
@@ -353,7 +476,7 @@ func dark_rep(m: Dictionary) -> float:
 	return m.rep * (1.0 + realm())
 func dark_turn_in() -> Dictionary:
 	var m: Dictionary = DARK[dark]
-	blood += dark_blood(m); rep -= dark_rep(m); stones += mission_stones({stones = m.blood})
+	gain_blood(dark_blood(m)); rep -= dark_rep(m); stones += mission_stones({stones = m.blood})
 	dark = ""; dark_n = 0
 	changed.emit(); save()
 	return m
@@ -387,33 +510,55 @@ const GEAR_TIER_COL := [Color("b08050"), Color("c8ccd4"), Color("f0c050"), Color
 const WEIGHT_COST := [40, 400, 4000, 25000, 120000, 600000]
 const SMITH_COST := {sword = [30, 300], robe = [30, 300]}   # the smith only forges the first two tiers
 
+# rar: 1 common, 2 uncommon, 3 rare. Rarer herbs brew stronger pills (RAR_MULT) and grow in harsher places.
+# look: the shape of the herb's inventory sprite (see Icons).
 const HERBS := {
-	ginseng = {n = "Mountain Ginseng", aff = "earth", time = 3.0},
-	stoneroot = {n = "Stoneroot Tuber", aff = "earth", time = 4.5},
-	moonpetal = {n = "Moonpetal", aff = "heaven", time = 5.0},
-	starberry = {n = "Starberry Vine", aff = "heaven", time = 6.0},
-	ghostgrass = {n = "Ghost-Whisper Grass", aff = "yin", time = 4.0},
-	bloodlotus = {n = "Blood Lotus", aff = "yin", time = 6.0},
-	lingzhi = {n = "Sun Lingzhi", aff = "yang", time = 4.0},
-	flameorchid = {n = "Flame Orchid", aff = "yang", time = 7.0},
+	ginseng = {n = "Mountain Ginseng", aff = "earth", time = 3.0, rar = 1, look = "root"},
+	stoneroot = {n = "Stoneroot Tuber", aff = "earth", time = 4.5, rar = 1, look = "tuber"},
+	jadeleaf = {n = "Jade Dew Leaf", aff = "earth", time = 3.5, rar = 1, look = "leaf"},
+	dragonmoss = {n = "Dragon-Bone Moss", aff = "earth", time = 8.0, rar = 3, look = "moss"},
+	moonpetal = {n = "Moonpetal", aff = "heaven", time = 5.0, rar = 1, look = "flower"},
+	skyreed = {n = "Sky Reed", aff = "heaven", time = 3.5, rar = 1, look = "reed"},
+	starberry = {n = "Starberry Vine", aff = "heaven", time = 6.0, rar = 2, look = "berries"},
+	cloudorchid = {n = "Cloud-Veil Orchid", aff = "heaven", time = 8.0, rar = 3, look = "orchid"},
+	ghostgrass = {n = "Ghost-Whisper Grass", aff = "yin", time = 4.0, rar = 1, look = "grass"},
+	frostlily = {n = "Frost Lily", aff = "yin", time = 5.5, rar = 2, look = "lily"},
+	bloodlotus = {n = "Blood Lotus", aff = "yin", time = 6.0, rar = 2, look = "lotus"},
+	nightbloom = {n = "Nightbloom Cereus", aff = "yin", time = 8.0, rar = 3, look = "bloom"},
+	lingzhi = {n = "Sun Lingzhi", aff = "yang", time = 4.0, rar = 1, look = "mushroom"},
+	embercap = {n = "Embercap", aff = "yang", time = 5.5, rar = 2, look = "cap"},
+	flameorchid = {n = "Flame Orchid", aff = "yang", time = 7.0, rar = 2, look = "orchid"},
+	sunpeach = {n = "Sun Peach", aff = "yang", time = 8.0, rar = 3, look = "peach"},
 }
+const RAR_MULT := [1.0, 1.0, 1.3, 1.7]
+const RAR_N := ["", "common", "uncommon", "rare"]
 const AFF := {earth = {n = "Earth", col = Color("c8a060")}, heaven = {n = "Heaven", col = Color("cfe6ff")}, yin = {n = "Yin", col = Color("b070e0")}, yang = {n = "Yang", col = Color("ff7a3a")}}
 const AGES := ["1-year", "10-year", "100-year", "1,000-year", "10,000-year", "100,000-year", "1,000,000-year", "10,000,000-year", "100,000,000-year"]
 
-# Alchemy: four herbs in, one elixir out. Grade from the herbs' total potency (10 per age step) and mastery.
+# Alchemy: four named herbs in, one pill out (each pill has its own recipe). Its quality is the herbs' total potency
+# (10 per age step, times the herb's rarity) times alchemy mastery; the grade follows from the quality. Every pill's
+# strength (and a timed pill's duration) grows with its quality.
+# inst: taken at once (no meridian slot); price: also sold by Alchemist Lu and Peddler Gao.
 const RECIPES := {
-	breach = {n = "Barrier-Breaking Pill", g = "破", need = ["earth", "earth", "earth", "earth"], stat = "bt", dur = 600.0, d = "breakthrough speed"},
-	breath = {n = "Heaven's Breath Pill", g = "天", need = ["heaven", "heaven", "earth", "earth"], stat = "qi", dur = 600.0, d = "qi gathering"},
-	marrow = {n = "Iron Marrow Pill", g = "髓", need = ["yang", "yang", "yang", "yang"], stat = "body", dur = 600.0, d = "body training"},
-	tide = {n = "Blood Tide Pill", g = "血", need = ["yin", "yin", "yang", "yang"], stat = "war", dur = 300.0, d = "strike and health"},
-	serene = {n = "Serene Heart Pill", g = "宁", need = ["yin", "yin", "yin", "yin"], stat = "calm", dur = 600.0, d = "clears fatigue and halves new fatigue"},
-	swift = {n = "Swift Wind Pill", g = "风", need = ["heaven", "heaven", "yang", "yang"], stat = "speed", dur = 300.0, d = "movement speed", soft = 0.2},
-	stone = {n = "Stone Skin Pill", g = "石", need = ["earth", "earth", "earth", "yin"], stat = "def", dur = 300.0, d = "toughness (damage taken divided)", soft = 0.4},
+	heal = {n = "Jade Marrow Pill", g = "愈", need = ["jadeleaf", "jadeleaf", "ginseng", "ginseng"], inst = "heal", price = 6, d = "restores health over two seconds", col = Color("6fd88a")},
+	spirit = {n = "Spirit Gathering Pill", g = "气", need = ["skyreed", "skyreed", "moonpetal", "ginseng"], inst = "qi", price = 5, d = "refills qi", col = Color("6fd0f0")},
+	calm = {n = "Calm Spirit Pill", g = "静", need = ["frostlily", "ghostgrass", "ghostgrass", "moonpetal"], inst = "calm", price = 8, d = "clears fatigue", col = Color("a898f0")},
+	essence = {n = "Essence Condensing Pill", g = "精", need = ["cloudorchid", "starberry", "skyreed", "jadeleaf"], inst = "essence", price = 14, d = "adds essence (meditate to refine it)", col = Color("f0c850")},
+	ward = {n = "Thunder Ward Pill", g = "雷", need = ["embercap", "embercap", "dragonmoss", "stoneroot"], inst = "ward", price = 20, d = "weakens the next tribulation's lightning", col = Color("9fb8ff")},
+	focus = {n = "Clear Mind Pill", g = "明", need = ["nightbloom", "cloudorchid", "frostlily", "moonpetal"], stat = "mast", dur = 600.0, d = "mastery gained", col = Color("e8f0ff")},
+	fortune = {n = "Golden Fortune Pill", g = "福", need = ["sunpeach", "nightbloom", "starberry", "jadeleaf"], stat = "stones", dur = 600.0, d = "spirit stones from foes", col = Color("ffd84a")},
+	breach = {n = "Barrier-Breaking Pill", g = "破", need = ["ginseng", "ginseng", "stoneroot", "stoneroot"], stat = "bt", dur = 600.0, d = "breakthrough speed", col = Color("e8a050")},
+	breath = {n = "Heaven's Breath Pill", g = "天", need = ["moonpetal", "moonpetal", "ginseng", "ginseng"], stat = "qi", dur = 600.0, d = "qi gathering", col = Color("cfe6ff")},
+	marrow = {n = "Iron Marrow Pill", g = "髓", need = ["lingzhi", "lingzhi", "flameorchid", "flameorchid"], stat = "body", dur = 600.0, d = "body training", col = Color("d87a4a")},
+	tide = {n = "Blood Tide Pill", g = "血", need = ["bloodlotus", "bloodlotus", "lingzhi", "lingzhi"], stat = "war", dur = 300.0, d = "strike and health", col = Color("d83a3a")},
+	serene = {n = "Serene Heart Pill", g = "宁", need = ["ghostgrass", "ghostgrass", "ghostgrass", "moonpetal"], stat = "calm", dur = 600.0, d = "clears fatigue and halves new fatigue", col = Color("b8a0e0")},
+	swift = {n = "Swift Wind Pill", g = "风", need = ["starberry", "starberry", "lingzhi", "moonpetal"], stat = "speed", dur = 300.0, d = "movement speed", soft = 0.2, col = Color("9ff0d0")},
+	stone = {n = "Stone Skin Pill", g = "石", need = ["stoneroot", "stoneroot", "stoneroot", "ghostgrass"], stat = "def", dur = 300.0, d = "toughness (damage taken divided)", soft = 0.4, col = Color("a8a090")},
 	# stat pills: timed, and their strength and duration grow with herb age and alchemy mastery (the pill's quality)
-	vital = {n = "Ox-Blood Vitality Pill", g = "元", need = ["yang", "yang", "earth", "earth"], stat = "hp", scaled = true, dur = 120.0, d = "max health"},
-	qisea = {n = "Qi Sea Pill", g = "海", need = ["heaven", "heaven", "heaven", "yin"], stat = "maxqi", scaled = true, dur = 120.0, d = "max qi"},
-	tiger = {n = "Tiger Fang Pill", g = "虎", need = ["yang", "yang", "yin", "earth"], stat = "str", scaled = true, dur = 120.0, d = "strike damage"},
-	failed = {n = "Failed Pill", g = "渣", need = [], stat = "qi", dur = 300.0, d = "a little qi gathering"},
+	vital = {n = "Ox-Blood Vitality Pill", g = "元", need = ["flameorchid", "ginseng", "dragonmoss", "bloodlotus"], stat = "hp", scaled = true, dur = 120.0, d = "max health", col = Color("e05a6a")},
+	qisea = {n = "Qi Sea Pill", g = "海", need = ["starberry", "cloudorchid", "moonpetal", "ghostgrass"], stat = "maxqi", scaled = true, dur = 120.0, d = "max qi", col = Color("4a8ae8")},
+	tiger = {n = "Tiger Fang Pill", g = "虎", need = ["flameorchid", "sunpeach", "embercap", "stoneroot"], stat = "str", scaled = true, dur = 120.0, d = "strike damage", col = Color("f08a30")},
+	failed = {n = "Failed Pill", g = "渣", need = [], stat = "qi", dur = 300.0, d = "a little qi gathering", col = Color("707070")},
 	# blessings of the path halls (not brewed: bought with merit from the hall masters)
 	bless_righteous = {n = "Radiant Virtue Blessing", g = "正", need = [], stat = "bt", dur = 900.0, d = "breakthrough speed"},
 	bless_demonic = {n = "Abyssal Lotus Blessing", g = "魔", need = [], stat = "str", dur = 900.0, d = "strike damage"},
@@ -444,6 +589,66 @@ static func stat_mult(q: int) -> float:
 static func stat_dur(q: int) -> float:
 	return minf(3600.0, 120.0 * sqrt(maxf(q, 1) / 40.0))
 
+## A pill's inventory key: recipe, grade and quality.
+static func pill_key(rid: String, gr: int, q: int) -> String:
+	return "%s:%d:%d" % [rid, gr, q]
+static func pill_q(key: String) -> int:
+	return int(key.get_slice(":", 2))
+## How hard an instant pill works for its quality: 1 at quality 40 (four one-year herbs by a novice), ×2 at 160.
+static func inst_power(q: int) -> float:
+	return sqrt(maxf(q, 1) / 40.0)
+## What an instant pill does at quality q: the fraction (heal, qi, calm: of health / qi / fatigue; essence: of a
+## stage; ward: lightning damage taken away).
+static func inst_amount(kind: String, q: int) -> float:
+	var s := inst_power(q)
+	match kind:
+		"heal": return minf(1.0, 0.5 * s)
+		"qi": return minf(1.0, 0.6 * s)
+		"calm": return minf(1.0, 0.7 * s)
+		"essence": return minf(0.6, 0.2 * s)
+		"ward": return minf(0.75, 0.3 * s)
+	return 0.0
+## A timed pill's duration grows with quality, up to six times the base.
+static func timed_dur(rid: String, q: int) -> float:
+	var r: Dictionary = RECIPES[rid]
+	if r.get("scaled", false): return stat_dur(q)
+	return float(r.dur) * clampf(sqrt(maxf(q, 1) / 40.0), 1.0, 6.0)
+## Your best pill of a recipe (highest quality), or "" if you have none.
+func best_pill(rid: String) -> String:
+	var best := ""
+	for k: String in elixirs:
+		if k.get_slice(":", 0) == rid and (best == "" or pill_q(k) > pill_q(best)): best = k
+	return best
+## The pill a hotkey (0-4) would take: the one assigned, or once those run out the strongest of the same kind.
+func hot_pill(i: int) -> String:
+	var k: String = hotbar[i]
+	if k == "": return ""
+	if int(elixirs.get(k, 0)) > 0: return k
+	return best_pill(k.get_slice(":", 0))
+## Put a pill on hotkey `i` (0-4), or take it off if it is already there. It leaves any other key it was on.
+func set_hot(i: int, key: String) -> void:
+	var was: String = hotbar[i]
+	for j in 5: if hotbar[j] == key: hotbar[j] = ""
+	if was != key: hotbar[i] = key
+	changed.emit()
+## Fill empty hotkeys with the pills you carry, the everyday kinds first (new characters and older saves).
+func auto_hotbar() -> void:
+	for rid in ["heal", "spirit", "calm", "essence", "focus"]:
+		var k := best_pill(rid)
+		if k == "" or hotbar.has(k): continue
+		var free := hotbar.find("")
+		if free < 0: return
+		hotbar[free] = k
+func pill_count(rid: String) -> int:
+	var n := 0
+	for k: String in elixirs: if k.get_slice(":", 0) == rid: n += int(elixirs[k])
+	return n
+func add_pill(rid: String, gr: int, q: int, n := 1) -> void:
+	var k := pill_key(rid, gr, q); elixirs[k] = int(elixirs.get(k, 0)) + n; changed.emit()
+func use_pill(key: String) -> void:
+	elixirs[key] = int(elixirs[key]) - 1
+	if elixirs[key] <= 0: elixirs.erase(key)
+
 ## The strength of a timed elixir: soft stats (speed, toughness) take only part of the grade's multiplier.
 func elixir_mult(rid: String, gr: int) -> float:
 	if rid == "failed": return 1.1
@@ -451,14 +656,22 @@ func elixir_mult(rid: String, gr: int) -> float:
 	var r: Dictionary = RECIPES[rid]
 	return 1.0 + (gm - 1.0) * float(r.get("soft", 1.0))
 
-## One line saying what an elixir in the inventory does.
+## One line saying what a pill in the inventory does.
 func elixir_text(key: String) -> String:
-	var rid := key.get_slice(":", 0); var gr := int(key.get_slice(":", 1))
+	return pill_text(key.get_slice(":", 0), int(key.get_slice(":", 1)), pill_q(key))
+func pill_text(rid: String, gr: int, q: int) -> String:
 	var r: Dictionary = RECIPES[rid]
-	if r.get("scaled", false):
-		var q := int(key.get_slice(":", 2))
-		return "%s ×%.2f for %d min (quality %d)" % [r.d, stat_mult(q), roundi(stat_dur(q) / 60.0), q]
-	return "%s ×%.2f for %d min" % [r.d, elixir_mult(rid, gr), int(r.dur / 60.0)]
+	if r.has("inst"):
+		var a := inst_amount(r.inst, q)
+		match r.inst:
+			"heal": return "restores %d%% of your health over two seconds" % roundi(a * 100.0)
+			"qi": return "refills %d%% of your qi at once" % roundi(a * 100.0)
+			"calm": return "clears %d%% of your fatigue" % roundi(a * 100.0)
+			"essence": return "adds %d%% of a stage as essence (meditate to refine it)" % roundi(a * 100.0)
+			"ward": return "your next tribulation's lightning deals %d%% less (taken by itself when it strikes)" % roundi(a * 100.0)
+	var mult := stat_mult(q) if r.get("scaled", false) else elixir_mult(rid, gr)
+	var dur := timed_dur(rid, q)
+	return "%s ×%.2f for %s" % [r.d, mult, ("%d min" % roundi(dur / 60.0)) if dur >= 90.0 else "%d s" % roundi(dur)]
 const GRADES := ["Low", "Middle", "High", "Expert", "Master", "Peak"]
 const GRADE_MIN := [40, 80, 120, 160, 200, 240]
 const GRADE_MULT := [1.3, 1.6, 2.0, 2.6, 3.4, 4.5]
@@ -469,7 +682,7 @@ const TECHS := {
 	heavy = {n = "Iron Mountain Fist", g = "拳", key = "Z", qi = 10.0, cd = 6.0, d = "A slow, crushing blow for four times your strike.", from = "Valley Guards", req = "1 body breakthrough"},
 	burst = {n = "Dantian Burst", g = "爆", key = "X", qi = 30.0, cd = 12.0, d = "Release all your qi at once. Range and damage grow with the qi spent.", from = "Iron Tiger Wu", req = "3 qi breakthroughs"},
 	refine = {n = "Blood-Boiling Art", g = "沸", key = "V", cd = 25.0, d = "Burn 30% of your qi: for 10 s strike, speed and toughness surge (more with a stronger body).", from = "Shadow Assassins", req = "Skin Tempering complete"},
-	pressure = {n = "Qi Pressure", g = "压", key = "G", cd = 20.0, d = "Spend half your qi to crush the air around you for 6 s: foes slow and suffer. Two realms below you, they wither; six below, they die.", from = "the Renegade Sect Master", req = "10 qi breakthroughs"},
+	pressure = {n = "Qi Pressure", g = "压", key = "G", cd = 0.5, d = "Press G to let your qi press down on everything around you, again to stop; it drains qi while it lasts. Foes inside slow and suffer; two realms below you they wither, six below they die. The higher your qi realm, the wider it reaches.", from = "the Renegade Sect Master", req = "10 qi breakthroughs"},
 }
 const TECH_KEYS := ["heavy", "burst", "refine", "pressure"]
 
@@ -488,6 +701,7 @@ const MASTERIES := {
 	body = {n = "Body Training", g = "练", per = 0.01, d = "body points from training", how = "Train your body (T)."},
 	alchemy = {n = "Alchemy", g = "丹", per = 0.03, d = "pill potency (higher grades) and success", how = "Concoct pills at the cauldron. From Master (50) on, a pill may come out a grade higher."},
 	gather = {n = "Herb Gathering", g = "采", per = 0.03, d = "herb gathering speed, older herbs and double finds", how = "Gather herbs by hand (F at a glowing patch)."},
+	swim = {n = "Swimming", g = "泳", per = 0.01, d = "swimming speed", how = "Swim (faster while sprinting)."},
 }
 const MAST_RANKS := [[0, "Novice"], [10, "Adept"], [25, "Expert"], [50, "Master"], [75, "Grandmaster"], [100, "Perfected"], [150, "Sage"], [200, "Saint"], [250, "Immortal"], [300, "Transcendent"]]
 const MAST_MAX := 300
@@ -496,16 +710,14 @@ var gear := {sword = -1, robe = -1, pendant = -1, ring = -1, weights = -1}
 var weapon := "jian"          # the equipped blade
 var weapons := {jian = true}  # blades owned
 var sheathed := false
-var full_t := 0.0   # seconds spent meditating with a full qi bar (raises the chance to leap a stage; not saved)
-const AUTO_BREAK_PER_SEC := 0.0005   # 0.05% a second, while meditating on a full bar, to break through by itself
-func leap_chance() -> float:
-	return clampf((full_t - 60.0) / 1800.0, 0.0, 0.5)   # starts after a minute, 50% at 31 minutes
-var mast := {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0}   # mastery xp
+var full_t := 0.0   # (old stage-leap timer; leaps now come from surplus power, see bt_reach)
+var mast := {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0, gather = 0.0, swim = 0.0}   # mastery xp
 var herbs := {}        # "ginseng:2" -> count
 var elixirs := {}      # "breach:3" -> count  (recipe:grade)
 var buffs := []        # [{k, stat, mult, t}]
 var techs := {}        # id -> true
 var seen := {}         # one-time tutorials already shown (id -> true)
+var hotbar := ["", "", "", "", ""]   # pill keys on the 1-5 keys (assigned in the inventory)
 var harvest_xp := 0
 var alch_xp := 0
 var chest_t := {}      # chest id -> G.time when it refills
@@ -545,7 +757,7 @@ func mast_mult(k: String) -> float:
 	return 1.0 + MASTERIES[k].per * mast_lvl(k)
 func add_mast(k: String, x: float) -> void:
 	var was := mast_lvl(k)
-	mast[k] = float(mast.get(k, 0.0)) + x
+	mast[k] = float(mast.get(k, 0.0)) + x * buff("mast")
 	var now := mast_lvl(k)
 	if now > was:
 		var rk := mast_rank(k)
@@ -572,8 +784,37 @@ func weapon_name() -> String:
 ## Land speed: every body realm adds 4% (Undying Body runs ×1.44).
 ## Running speed from the body: +0.6% per body stage (×1.64 at the top of the ladder).
 func move_mult() -> float:
-	return 1.0 + 0.006 * blvl
-var pace := 1.0        # the share of your gained speed you choose to use (- and = keys), 0.2 to 1
+	return (1.0 + 0.006 * blvl) * (1.0 + beast_k())
+
+## Demonic infamy's gift (0..1): climbs exponentially with infamy up to its peak at INFAMY_PEAK, then fades
+## slowly (×0.74 at ten times the peak, ×0.59 at a hundred). Raises blood stones gained (up to ×3) and health
+## (up to ×4.5 with the path).
+const INFAMY_PEAK := 50000.0
+func infamy_k() -> float:
+	if path != "demonic" or rep >= 0.0: return 0.0
+	var x := -rep / INFAMY_PEAK
+	if x <= 1.0: return (exp(3.0 * x) - 1.0) / (exp(3.0) - 1.0)
+	return 1.0 / (1.0 + 0.35 * log(x) / log(10.0))
+func blood_gain_mult() -> float:
+	return 1.0 + 2.0 * infamy_k()
+## Blood stones, magnified by infamy (fractions round by chance).
+func gain_blood(n: float) -> int:
+	var x := n * blood_gain_mult()
+	var got := int(x) + (1 if randf() < x - int(x) else 0)
+	blood += got
+	return got
+## Beast renown (0..0.8): +10% movement and gathering speed per tenfold renown.
+func beast_k() -> float:
+	if path != "beast" or rep <= 0.0: return 0.0
+	return minf(0.8, 0.1 * log(1.0 + rep) / log(10.0))
+## Strike down an innocent (demonic path only): villagers, sect disciples and righteous disciples.
+func on_innocent(kind: String) -> void:
+	var w: float = {innocent = 12.0, sect = 24.0, righteous = 36.0}.get(kind, 12.0)
+	rep -= w * (1.0 + realm())
+	var got := gain_blood(1.0 if kind == "innocent" else 2.0)
+	toast.emit("%s falls. Infamy +%s%s" % [{innocent = "An innocent", sect = "A sect disciple", righteous = "A righteous disciple"}.get(kind, "Someone"), fmt(w * (1.0 + realm())), "  ·  +%d blood stone%s" % [got, "" if got == 1 else "s"] if got > 0 else ""], Color("e0465a"))
+	changed.emit()
+var pace := 1.0        # the share of your gained speed you choose to use (- and = keys), 0.01 to 1
 var sense_on := true   # Qi Sense switched on (K)
 var ways := {}         # waystones attuned: id -> true
 func sense() -> bool:
@@ -583,14 +824,19 @@ func harvest_lvl() -> int:
 	return 1 + mast_lvl("gather")
 func alch_lvl() -> int:
 	return 1 + mast_lvl("alchemy")
+## A random herb for drops and chests: rare ones turn up a fifth as often as common ones.
+static func random_herb() -> String:
+	var tot := 0.0
+	for k in HERBS: tot += [0.0, 1.0, 0.5, 0.2][int(HERBS[k].rar)]
+	var r := randf() * tot
+	for k in HERBS:
+		r -= [0.0, 1.0, 0.5, 0.2][int(HERBS[k].rar)]
+		if r <= 0.0: return k
+	return "ginseng"
 func herb_key(id: String, age: int) -> String:
 	return "%s:%d" % [id, age]
 func add_herb(id: String, age: int, n := 1) -> void:
 	var k := herb_key(id, age); herbs[k] = int(herbs.get(k, 0)) + n; changed.emit()
-func herb_count(aff: String) -> int:
-	var n := 0
-	for k in herbs: if HERBS[k.get_slice(":", 0)].aff == aff: n += int(herbs[k])
-	return n
 ## Pick four herbs for a recipe (best or weakest first). Returns [] if you lack them.
 func pick_herbs(rid: String, best: bool) -> Array:
 	var need: Array = RECIPES[rid].need
@@ -602,15 +848,66 @@ func pick_herbs(rid: String, best: bool) -> Array:
 		var cand := []
 		for kk in pool:
 			var k: String = pool[kk]
-			if taken.has(kk) or HERBS[k.get_slice(":", 0)].aff != aff: continue
+			var hid := k.get_slice(":", 0)
+			if taken.has(kk) or (hid != aff if HERBS.has(aff) else HERBS[hid].aff != aff): continue   # a herb by name (or, old style, by nature)
 			cand.append(kk)
 		if cand.is_empty(): return []
 		cand.sort_custom(func(a, b): return int(pool[a].get_slice(":", 1)) > int(pool[b].get_slice(":", 1)) if best else int(pool[a].get_slice(":", 1)) < int(pool[b].get_slice(":", 1)))
 		taken[cand[0]] = true; used.append(pool[cand[0]])
 	return used
+# ── gambling with Gambler Qian at Red Lantern Market: three-dice Big/Small and stone gambling (buy raw spirit
+# ore, cut it open). Stakes grow with your realm; the house keeps a small edge.
+func gamble_stakes() -> Array:
+	var b := maxi(10, roundi(10.0 * stone_scale()))
+	return [b, b * 10, b * 100]
+## Big (11-17) or small (4-10) pay 1:1, any triple loses them; "triple" pays 30:1.
+func dice(bet: String, stake: int) -> Dictionary:
+	if stones < stake: return {ok = false}
+	var d := [randi_range(1, 6), randi_range(1, 6), randi_range(1, 6)]
+	var sum: int = d[0] + d[1] + d[2]
+	var triple: bool = d[0] == d[1] and d[1] == d[2]
+	var win := false; var gain := 0
+	match bet:
+		"big": win = sum >= 11 and not triple; gain = stake
+		"small": win = sum <= 10 and not triple; gain = stake
+		"triple": win = triple; gain = stake * 30
+	stones += gain if win else -stake
+	changed.emit(); save()
+	return {ok = true, dice = d, sum = sum, triple = triple, win = win, net = gain if win else -stake}
+## Cut a rough spirit stone bought at `price`. Most are duds; a few hold a fortune or an ancient herb.
+func cut_stone(price: int) -> Dictionary:
+	if stones < price: return {ok = false}
+	stones -= price
+	var r := randf(); var got := 0; var what := "dud"; var herb := ""
+	if r < 0.57: pass
+	elif r < 0.80: got = roundi(price * randf_range(0.3, 1.2)); what = "chips"
+	elif r < 0.92: got = price * 2; what = "vein"
+	elif r < 0.97: got = price * 5; what = "core"
+	elif r < 0.99:
+		var hid: String = random_herb()
+		var age := mini(AGES.size() - 1, 3 + randi() % 4 + (1 if price >= gamble_stakes()[2] else 0))
+		add_herb(hid, age); herb = "%s %s" % [AGES[age], HERBS[hid].n]; what = "herb"
+	elif r < 0.998: got = price * 20; what = "heart"
+	else: got = price * 80; what = "jackpot"
+	stones += got
+	changed.emit(); save()
+	return {ok = true, got = got, what = what, herb = herb, net = got - price}
+
+## The recipe's herbs as {herb id: count}.
+func recipe_herbs(rid: String) -> Dictionary:
+	var out := {}
+	for h in RECIPES[rid].need: out[h] = int(out.get(h, 0)) + 1
+	return out
+## How many of a herb (any age) you carry; a nature name (earth, yin...) counts every herb of that nature.
+func herb_count(hid: String) -> int:
+	var n := 0
+	for k in herbs:
+		var h := str(k).get_slice(":", 0)
+		if h == hid or (not HERBS.has(hid) and HERBS[h].aff == hid): n += int(herbs[k])
+	return n
 func potency(picked: Array) -> float:
 	var p := 0.0
-	for k: String in picked: p += 10.0 * (int(k.get_slice(":", 1)) + 1)
+	for k: String in picked: p += 10.0 * (int(k.get_slice(":", 1)) + 1) * float(RAR_MULT[int(HERBS[k.get_slice(":", 0)].rar)])
 	return p * mast_mult("alchemy")
 func grade_of(p: float) -> int:
 	var g := -1
@@ -629,7 +926,7 @@ func concoct(rid: String, best: bool) -> Dictionary:
 	if lucky: gr += 1
 	alch_xp += maxi(1, gr + 1)
 	add_mast("alchemy", 4.0 * (maxi(gr, 0) + 2))
-	var key := ("%s:%d:%d" % [rid, gr, roundi(potency(picked))] if RECIPES[rid].get("scaled", false) else "%s:%d" % [rid, gr]) if ok else "failed:0"
+	var key := pill_key(rid, gr, roundi(potency(picked))) if ok else "failed:0:0"
 	elixirs[key] = int(elixirs.get(key, 0)) + 1
 	changed.emit(); save()
 	return {ok = ok, rid = rid if ok else "failed", grade = maxi(gr, 0), lucky = lucky}
@@ -641,14 +938,15 @@ func hq_progress() -> void:
 
 func buff_limit() -> int:
 	return mini(5, 1 + brealm() / 3)
-## Take an elixir. Fails when every active slot is full (a stronger dose of the same pill replaces the old).
+## Take a timed pill. Fails when every active slot is full (a stronger dose of the same pill replaces the old).
+## Instant pills go through Player.take_pill.
 func take_elixir(key: String) -> String:
 	var rid := key.get_slice(":", 0); var gr := int(key.get_slice(":", 1))
 	var r: Dictionary = RECIPES[rid]
+	if r.has("inst"): return "%s works at once: take it from the inventory." % r.n
 	var mult: float = elixir_mult(rid, gr)
-	var dur: float = r.dur
-	if r.get("scaled", false):
-		var q := int(key.get_slice(":", 2)); mult = stat_mult(q); dur = stat_dur(q)
+	var dur: float = timed_dur(rid, pill_q(key)) if rid != "failed" else float(r.dur)
+	if r.get("scaled", false): mult = stat_mult(pill_q(key))
 	for b in buffs:
 		if b.k == rid:
 			if b.mult > mult: return "A stronger %s is already working." % r.n
@@ -687,6 +985,9 @@ func tick_buffs(dt: float) -> void:
 func refine_mult() -> float:
 	return minf(3.0, 1.5 + 0.1 * brealm()) if refine_t > 0.0 else 1.0
 
+## How far Qi Pressure reaches: 6 m, +2 m every qi realm, up to 60 m.
+func pressure_r() -> float:
+	return minf(6.0 + 2.0 * realm(), 60.0)
 func tech_ready(k: String) -> bool:
 	if not techs.has(k): return false
 	match k:
@@ -701,6 +1002,9 @@ func learn_tech(k: String) -> bool:
 	return true
 
 ## Stone values grow with rank so prices keep pace: about ×2 per major realm.
+## Spirit stones a defeated foe of level l is worth, per stone: ×3.2 a realm, so stronger foes pay far better.
+func foe_stone_worth(l: int) -> float:
+	return stone_scale(l) * pow(1.6, mini(l, K_TAIL) / 9.0) * (1.0 + maxi(0, l - K_TAIL) * 0.02)
 func stone_scale(l := -1) -> float:
 	var x := lvl if l < 0 else l
 	return pow(2.0, mini(x, K_TAIL) / 9.0) * (1.0 + maxi(0, x - K_TAIL) * 0.02)
@@ -764,12 +1068,12 @@ func random_name() -> String:
 	return "%s %s" % [NAME_A[randi() % NAME_A.size()], NAME_B[randi() % NAME_B.size()]]
 
 func to_dict() -> Dictionary:
-	return {ver = 2, char_name = char_name, lvl = lvl, cult = cult, ess = ess, blvl = blvl, bpts = bpts, fatigue = fatigue, path = path, sub = sub, rep = rep, core = core,
+	return {ver = 3, char_name = char_name, lvl = lvl, cult = cult, ess = ess, blvl = blvl, bpts = bpts, fatigue = fatigue, path = path, sub = sub, rep = rep, core = core,
 		blood = blood, blood_boost = blood_boost, blood_t = blood_t, method = method, methods = methods, dark = dark, dark_n = dark_n,
 		kills = kills, time = time, won = won, sat = sat, stones = stones, merit = merit,
-		pills = pills, manuals = manuals, mission = mission, mission_n = mission_n, missions_done = missions_done, female = female, met_elder = met_elder,
+		manuals = manuals, mission = mission, mission_n = mission_n, missions_done = missions_done, female = female, met_elder = met_elder,
 		gear = gear, herbs = herbs, elixirs = elixirs, buffs = buffs, techs = techs, harvest_xp = harvest_xp, alch_xp = alch_xp, chest_t = chest_t, seen = seen,
-		weapon = weapon, weapons = weapons, sheathed = sheathed, mast = mast, perm = perm, perm_n = perm_n, pace = pace, sense_on = sense_on, ways = ways, assistants = assistants, hq_on = hq_on, hq_n = hq_n}
+		weapon = weapon, weapons = weapons, sheathed = sheathed, mast = mast, perm = perm, perm_n = perm_n, pace = pace, sense_on = sense_on, ways = ways, assistants = assistants, hq_on = hq_on, hq_n = hq_n, hotbar = hotbar}
 
 func save() -> void:
 	if slot == "": return
@@ -785,12 +1089,19 @@ func load_game() -> bool:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	if typeof(d) != TYPE_DICTIONARY: return false
 	reset()
+	elixirs = {}
 	for k in d:
-		if k in ["pills", "manuals", "methods", "gear", "herbs", "elixirs"]:
+		if k == "pills":   # before every pill was brewed: shop pills by name
+			for kk in d[k]:
+				var nr: String = {qi = "spirit"}.get(kk, kk)
+				if RECIPES.has(nr) and int(d[k][kk]) > 0: add_pill(nr, 0, SHOP_Q, int(d[k][kk]))
+		elif k in ["manuals", "methods", "gear", "herbs", "elixirs"]:
 			var dst: Dictionary = get(k)
 			for kk in d[k]: dst[kk] = int(d[k][kk])
 		elif k in ["lvl", "blvl", "kills", "stones", "merit", "mission_n", "core", "blood", "dark_n", "harvest_xp", "alch_xp"]:
 			set(k, int(d[k]))
+		elif k == "hotbar":
+			for i in mini(5, (d[k] as Array).size()): hotbar[i] = str(d[k][i])
 		elif k in ["missions_done", "techs", "chest_t", "seen", "weapons", "ways"]:
 			set(k, d[k])
 		elif k == "mast":
@@ -810,13 +1121,24 @@ func load_game() -> bool:
 		# old saves: 4 realms of 3 stages. Map each old stage onto three new ones and start the body where it was.
 		lvl = lvl * 3; cult = 0.0; ess = 0.0; blvl = lvl / 2
 	lvl = clampi(lvl, 0, LAST); blvl = clampi(blvl, 0, BLAST)
+	if int(d.get("ver", 1)) < 3:
+		# before hard requirements: carry the share of the stage gathered over to the new needs
+		cult = clampf(cult / _old_qi_need(lvl), 0.0, 1.0) * need()
+		bpts = clampf(bpts / _old_body_need(blvl), 0.0, 1.0) * bneed()
 	# the permanent stat pills were removed: their bonuses go, leftover pills crumble (the count stays, see pink())
 	perm = {hp = 1.0, qi = 1.0, str = 1.0}
-	for ek in elixirs.keys():
-		if not RECIPES.has(str(ek).get_slice(":", 0)): elixirs.erase(ek)
+	var pk := {}   # every pill key as recipe:grade:quality (older keys had no quality: take the grade's least)
+	for ek in elixirs:
+		var parts := str(ek).split(":")
+		if not RECIPES.has(parts[0]): continue
+		var gr := int(parts[1]) if parts.size() > 1 else 0
+		var nk := pill_key(parts[0], gr, int(parts[2]) if parts.size() > 2 else int(GRADE_MIN[clampi(gr, 0, GRADE_MIN.size() - 1)]))
+		pk[nk] = int(pk.get(nk, 0)) + int(elixirs[ek])
+	elixirs = pk
 	for bi in range(buffs.size() - 1, -1, -1):
 		if buffs[bi].k != "meal" and not RECIPES.has(buffs[bi].k): buffs.remove_at(bi)
 	if not METHODS.has(method): method = "still"
+	if not d.has("hotbar"): auto_hotbar()
 	if not d.has("mast"): mast.alchemy = alch_xp * 6.0   # alchemy xp from before masteries
 	if not d.has("mast") or not d.mast.has("gather"): mast.gather = harvest_xp * 10.0   # harvesting from before it was a mastery
 	if not WEAPONS.has(weapon) or weapon == "fist" or not weapons.has(weapon): weapon = "jian"
@@ -828,13 +1150,14 @@ func reset() -> void:
 	lvl = 0; cult = 0.0; ess = 0.0; kills = 0; time = 0.0; won = false; sat = false; stones = 0; merit = 0
 	blvl = 0; bpts = 0.0; fatigue = 0.0; path = ""; sub = ""; rep = 0.0; core = 0; blood = 0; blood_boost = 0.0; blood_t = 0.0
 	method = "still"; methods = {still = 0, gather = -1, pierce = -1}; serene = 0.0; dark = ""; dark_n = 0
-	pills = {heal = 1, qi = 1, essence = 0, calm = 1, ward = 0}
 	manuals = {palm = 0, mountain = 0, swords = 0, body = 0, step = 0}
 	mission = ""; mission_n = 0; missions_done = {}; met_elder = false
 	gear = {sword = -1, robe = -1, pendant = -1, ring = -1, weights = -1}; herbs = {}; elixirs = {}; buffs = []; techs = {}
 	harvest_xp = 0; alch_xp = 0; chest_t = {}; refine_t = 0.0; seen = {}
+	elixirs = {pill_key("heal", 0, SHOP_Q): 1, pill_key("spirit", 0, SHOP_Q): 1, pill_key("calm", 0, SHOP_Q): 1}   # a starting kit
+	hotbar = ["", "", "", "", ""]; auto_hotbar()
 	weapon = "jian"; weapons = {jian = true}; sheathed = false
-	mast = {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0, gather = 0.0}
+	mast = {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0, gather = 0.0, swim = 0.0}
 	perm = {hp = 1.0, qi = 1.0, str = 1.0}; perm_n = {hp = 0, qi = 0, str = 0}
 	assistants = 0; hq_on = false; hq_n = 0; pace = 1.0; sense_on = true; ways = {}
 	changed.emit()

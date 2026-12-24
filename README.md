@@ -69,7 +69,7 @@ A long, grindy climb (systems loosely inspired by Roblox cultivation games, all 
 - **Chests:** 28 (13 in the valley, 15 out beyond the passes) (Weathered, Bronze-Bound, Treasure), richer in harsher places (the summit, the ridge, the pass, the cloud terrace). They refill after 5, 12 or 30 minutes of play.
 - **Herbs:** eight herbs in four natures (Earth, Heaven, Yin, Yang) glow in patches. F gathers (takes a few seconds; Beast path twice as fast). Age (1-year … 100,000,000-year, nine tiers, each older one rarer) rolls from the place and your harvest mastery. The Beast path can eat herbs raw for a qi boost. 23 patches (12 more added: valley and outer lands, older further out).
 - **Harvesting assistants:** Herb-mistress Yun (by Alchemist Lu) gives three tasks (gather 12 herbs, hand over six 100-year+ herbs, drive off 15 fox spirits); each hires an assistant. Assistants gather from ready patches on their own; each extra one doubles the crew's pace (1 herb / 120 s, then /30 s, then /10 s).
-- **Alchemy** (Alchemist Lu's cauldron): four herbs of the right natures make an elixir. Five recipes boost breakthrough speed, qi, training, strike and health, or clear fatigue. Grade (Low … Peak, ×1.3–×4.5) comes from herb age and alchemy mastery, and a careless hand makes a Failed Pill. You can have 1 + body realm ÷ 3 elixirs active at once. New: Swift Wind (speed) and Stone Skin (toughness) elixirs. Stat pills are timed now: Ox-Blood Vitality (max health), Qi Sea (max qi) and Tiger Fang (strike). Their strength (1 + 0.12·(q/40)^0.7) and duration (2 min·√(q/40), max 60 min) grow with the brew's quality q = herb ages × alchemy mastery. The old permanent pills and their bonuses are gone; anyone who took more than ten permanent health or qi pills glows bright pink for ever.
+- **Alchemy** (Alchemist Lu's cauldron): every pill has its own recipe of four named herbs, listed at the cauldron with how many you carry. Five recipes boost breakthrough speed, qi, training, strike and health, or clear fatigue. Grade (Low … Peak, ×1.3–×4.5) comes from herb age and alchemy mastery, and a careless hand makes a Failed Pill. You can have 1 + body realm ÷ 3 elixirs active at once. New: Swift Wind (speed) and Stone Skin (toughness) elixirs. Stat pills are timed now: Ox-Blood Vitality (max health), Qi Sea (max qi) and Tiger Fang (strike). Their strength (1 + 0.12·(q/40)^0.7) and duration (2 min·√(q/40), max 60 min) grow with the brew's quality q = herb ages × alchemy mastery. The old permanent pills and their bonuses are gone; anyone who took more than ten permanent health or qi pills glows bright pink for ever.
 - **Techniques:** manuals dropped by particular foes or found in chests. Qi Sense (Rogue Disciples; shows foe ranks and health, and puts zones on the compass), Iron Mountain Fist (Valley Guards), Dantian Burst (Iron Tiger Wu), Blood-Boiling Art (Shadow Assassins), Qi Pressure (the Renegade Sect Master). Each has a requirement before you can use it.
 - **Foes with techniques:** Rogue Disciples throw qi bolts; Shadow Assassins vanish and reappear behind you for a backstab; Blood Cultivators' bolts heal them and they detonate when you close in; Iron Tiger Wu leaps and bursts at the camp; the Renegade Sect Master's pressure slows you while he blinks and fans swords; the Ember Warden (ridge) burns and the Frost Warden (pass) slows with novas. Elites show a health bar and drop gear.
 
@@ -193,3 +193,92 @@ textures come from `python3 tools/gen_fabric.py`.
 `godot --headless --path . --export-release "Windows Desktop" build/windows/NineCloudPeak.exe` (needs the 4.8 export
 templates in `~/.local/share/godot/export_templates/4.8.stable/`). It leaves out `tools/`, `shots/` and `bugs/`. The
 F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_userdata\Nine Cloud Peak\bugs`.
+
+## Eepy batch 1
+- Weather: clear skies ~74% of the time, rain (any kind) ~23%, fog the rarest (~3%).
+- The Crimson Elder's arena forces a thunderstorm with lightning striking the stones while you stand in it.
+- Foes no longer show levels anywhere: the map shows their qi and body realms (hunting grounds and foe dots). Map key 3 / the ★ button: ring the best qi pool, training ground and hunting ground for any major realm.
+- Training fatigue builds at 45% of the old rate.
+- Flight is always on the sword (no cloud). Path hall masters stand on their hall floor. Debug menu: Respawn boss.
+- The body ladder runs on past Undying Body IX (Starsteel Body and beyond).
+
+## Eepy batch 2: breakthroughs at any time
+- No breakthrough bars. Press B whenever you like: the odds are (gathered ÷ need)³ (50% of the need ≈ 12%), shown on the HUD. Shift+B forces the body ladder. Failing scatters a quarter of what you gathered, hurts and adds 35 fatigue.
+- Gathering never stops: past the need it goes on at 35% speed, the surplus raises max qi / max health (+10% per need's worth, up to +90%), and at the breakthrough the leftover carries you through further stages (qi: up to the next tribulation; body: unlimited).
+- Qi Sea and Vitality pills multiply breakthrough power, so heavy alchemy can skip stretches of the ladder.
+- Pace: a stage takes 40 s at first at the best grounds, 4.2% longer each stage, ~54 min by Golden Immortal IX, then ~80 s a stage on the endless ladder; poorer grounds are proportionally slower. Hunting keeps its old worth.
+
+## Eepy batch 3
+- Herb-specific recipes (e.g. Barrier-Breaking: 2 Mountain Ginseng + 2 Stoneroot Tuber); the cauldron lists each pill's herbs in green (enough) or red (missing).
+- Swimming mastery (泳): +1% swim speed per level, raised by swimming (faster while sprinting).
+- Gambling: Gambler Qian at Red Lantern Market. Three-dice Big/Small (1:1, triples lose) or a Triple (30:1), and stone gambling: buy a rough spirit stone and cut it (mostly duds; chips, veins, cores, ancient herbs, a rare Stone Heart ×20 or Immortal's Marrow ×80). Stakes grow with your realm.
+
+## Eepy batch 4: renown by path
+- Demonic: your strikes cut down villagers, sect disciples and Righteous disciples too (infamy +40/80/120 × (realm+1), and blood stones); they come back after ten minutes. Infamy's gift climbs exponentially to its peak at 50K infamy (blood stones ×3, health ×4.5 with the path), then fades slowly (×0.74 of it at 500K, ×0.59 at 5M).
+- Beast: renown from missions and from killing demonic-sect foes (Blood River disciples, blood and demonic cultivators, masters, Ember Wardens; +25 × (realm+1)). Renown speeds movement and herb gathering: +10% per tenfold, up to +80%.
+
+## Eepy batch 5: vistas and blade styles
+- Six vistas in the outer lands, drawn from Chinese landscapes: the Stone Forest of Ten Thousand Spires (karst pillars), Dragon-Spine Terraces (rice terraces round a pavilion), Moonlit Pagoda Lake (pagoda, arched bridge, lantern pavilion), Hanging Cloud Monastery (red-pillared halls pinned to a cliff), Ridge of the Long Wall (wall and watchtowers along a ridge) and the Cliff of the Carved Sage (a seated stone sage in a cliff face). Each has a gate, braziers, and a mark on the map.
+- Not every realm floats now: every other realm from 7 on (7, 9, 11 ...) has its cultivation grounds and hunting ground at a vista on the ground; the others keep their sky isles. The map's best-grounds filter points at whichever it is.
+- Jian and dao fight differently: the jian keeps its quick three-cut flow; the dao has its own heavier chain: a hooking slash, a broad cut, then a big overhead chop (more damage and knockback per swing, slower).
+- tools/vista_shot.gd: `godot --path . -- run=vista_shot [kind ...]` photographs the vistas with a throwaway character.
+
+## Eepy batch 6: hard requirements
+- Meditating slowly raises Max Qi; training slowly raises Max Health. Every stage has a hard requirement, following the qi and body realm tables of the Soul Cultivation Trello (Max Qi 61 to leave Mortal I, ×1.378 a stage, ×3.72 more into the next realm, ×49 a realm; Max Health 50, ×1.118 a stage, ×2.79 more into a new realm, ×5.66 a realm). Our realms have nine stages: the ninth takes the table's step into the next realm. Past the twelve named realms they grow gently (×1.06 / ×1.03 a stage).
+- Breakthroughs no longer roll odds and never fail: B works once you meet the requirement. Max Qi / Max Health pills count, and enough for several stages leaps them (never a tribulation). Gathering past the requirement runs at 35%.
+- Breakthrough bars are back: they show how far Max Qi / Max Health has come from the stage's floor to its requirement.
+- Foes' health and damage are rebased on the body requirement curve (health keys on the body ladder, damage on the qi ladder), so equal-rank fights stay as even as before. Arts and flight cost qi in proportion to your stage's pool.
+- Qi Sense marks only the best cultivation spot and the best training spot open to you.
+- Pace (- / =) now goes below 20%: 15, 10, 5, 2 and 1%.
+- Old saves keep the share of their current stage. `-- run=zone_list` prints every cultivation and training zone with its multiplier.
+
+## Eepy batch 7: fixes and comfort
+- Bug reports: hair sits close to the skull (no helmet), eyes brought forward in their sockets, time and weather no longer overlap the stones box.
+- The body breakthrough can always be attempted (Shift+B): short of the Max Health requirement the tempering drains you until you die.
+- Pills no longer interrupt meditation, training or a breakthrough, and can be taken in quick succession.
+- Training no longer builds fatigue.
+- The sheathed sword crosses the middle of the back.
+- The map no longer marks chests; herb patches show their names.
+- Brighter moonlight and night ambience.
+- The flying cloud is gone (flight is always the sword); fast flight no longer makes the robe stream off and snap back.
+- Foes heal fully when you leave their range or they lose you.
+
+## Eepy batch 8: foes and the Frost Pass
+- Valley Guards and the new Righteous Enforcers (at the Hall of Radiant Virtue) leave you be, unless you walk the demonic path: then they hunt you on sight.
+- Renown: infamy grows more gently (innocents 12, sect disciples 24, righteous 36, guards 20, enforcers 25, × realm); putting down evil foes (the ones that attack on sight) earns a little renown back (bosses more).
+- Every regular foe returns 4 s after one dies. Each hunting ground now has its own overworld boss, back 30 s after it falls: Bandit King Zhao, the Nine-Tailed Matriarch, the Shrine Demon Lord, the Blood River Patriarch and the Iron Fang Elder join Iron Tiger Wu, the Renegade Sect Master and the Wardens.
+- Bigger populations everywhere (valley, outer lands, isles), and nothing spawns within 32 m of a qi or training ground.
+- Spirit stones from foes scale with their level (×3.2 a realm).
+- The Crimson Elder is far stronger: he fights at Golden Immortal VI with half again his old health and more damage (since batch 12: Qi Rank 100).
+- Tribulations pick a random shape for each volley (a bolt where you'll be, a ring with one gap, a line across your path, a cross, a scatter) on an uneven rhythm.
+- The Frost Pass is now a broad snowy shelf on the summit's flank (flat, so foes stay put), with stone stairways up from the valley and on to the summit gate; snow covers the whole mountain.
+
+## Eepy batch 9: one pill system, herbs, inventory
+- Pills and elixirs are one thing now: **pills**, all in the inventory's Pills tab. Every pill can be brewed at Alchemist Lu's cauldron, including the ones he and Peddler Gao sell (healing, qi, calm, essence, Thunder Ward); the shops still sell plain low-grade ones.
+- A pill's quality = herb age × herb rarity × alchemy mastery. Quality sets its strength, and a timed pill's duration (up to six times longer).
+- The 1–4 pill keys are gone. Take pills from the inventory (I), as many as you like one after another; healing pills taken back to back add up. The strongest Thunder Ward is swallowed by itself when tribulation lightning strikes.
+- Eight new herbs (Jade Dew Leaf, Sky Reed, Frost Lily, Embercap; rare: Dragon-Bone Moss, Cloud-Veil Orchid, Nightbloom Cereus, Sun Peach). Rare herbs grow on the Frost Pass, the Scorched Ridge, the shrine and the far outer lands, and turn up in drops a fifth as often as common ones. Two new pills: Clear Mind (mastery gain) and Golden Fortune (stones from foes).
+- Inventory items have pixel sprites: a plant for each herb (old ones glow), pills in their recipe's colour with their own markings and a gold halo at higher grades, crystals for stones, gear icons. A Sort button lists everything A–Z.
+- Old saves: shop pills and old elixirs carry over.
+
+## Eepy batch 10: progression and menus
+- Realm numbers: Options → "Realms shown as" switches between names and numbers (Qi Rank 1 … 1012, Body Rank 1 … 1012) everywhere, zone signs included.
+- Gathering speed (qi from meditating, body points from training) is now one rate for a whole major realm and rises only at a major breakthrough, by as much as the requirements climb.
+- Qi Pressure (G) is a switch: on until you press G again or your qi runs out (it drains a twentieth of your qi a second). Its reach grows with your qi realm: 6 m, +2 m a realm, up to 60 m.
+- Every cultivation and training ground carries a floating sign with its name, multiplier and the realm it asks for (hidden once you stand in it). Qi grounds and training grounds never overlap; on the isles each has its own sign.
+- Breaking through has its own look: on the qi ladder you stand and rise off the ground inside a tightening spiral of qi under a pillar of light; on the body ladder you crouch and shake as red sparks burst from you. The meditation lotus and disc stay for meditating.
+- Menus: Options grouped into Display and text / Controls / Sound / Comfort, in two columns; the pause menu grouped; the Cultivation sheet split into Qi, Body, Strength, Possessions, Path and Manuals. New "Bold text" option (on by default) thickens the pixel font; UI scale goes up to 150%.
+
+## Eepy batch 11: isles, the Carved Sage, performance
+- Floating isles: jagged undersides with hanging crags and drifting shards, boulders round the rim; each cultivation isle has a meditation hall, a pavilion, pines, lanterns, rim posts, a brazier and a gate; each hunting isle a ruined outpost with broken walls, pillars and braziers. An arched, railed stone bridge joins the two, flush with both tops.
+- The isles (and the Cloud Sea Terrace) are solid all the way down: you can no longer fly up through their undersides.
+- The Cliff of the Carved Sage: a craggy, broken cliff with an arched niche, and a seated sage made of rounded forms (lotus pedestal, crossed legs, folded hands, long ears, topknot, a halo).
+- Performance: at most one foe is built per frame (zones used to respawn together and stutter); hunting grounds far from you lie dormant and refill as you approach; live foes are counted in one pass; curved roofs are built once per size and reused, and an isle now builds in ~70 ms instead of ~360 ms, one per second, nearest first. On a test flight, frames over 25 ms fell from 120 to 50.
+- Tools: `run=hitch` (frame-time hunt along a route), `run=isle_cost` (what an isle costs to build).
+
+## Eepy batch 12: hotkeys, the tempering, the Elder, the swords
+- Pill hotkeys 1-5: select a pill in the inventory and click a number under it (or press 1-5 there) to put it on that key; click again to take it off. In play, 1-5 take it at once, even mid-fight or mid-meditation. When the exact pill runs out the key takes your strongest of the same kind. The five slots sit beside the arts bar with the pill's sprite and count. New characters (and older saves) start with their pills filled in.
+- A body breakthrough short of its requirement no longer kills: at 1 health the tempering fails, you are knocked down and your fatigue is set to 100.
+- The Crimson Elder now fights at Qi Rank 100 (Dao Ancestor I), deep in the endless ladder: only a cultivator who has climbed that far can win.
+- Homing Swords run lighter: the swords are copied from one prebuilt blade, each trails one particle emitter (instead of a new particle system per blade per frame), targets are found once per volley, and their hits no longer each freeze time (17 hitstops a volley read as stutter). Every effect's particle materials are now cached. Frames over 25 ms during volleys fell from about 340 to 85 on the test.
+- Tool: `run=swords_cost` (frame times while casting volleys).

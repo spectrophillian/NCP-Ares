@@ -87,10 +87,11 @@ func _refresh() -> void:
 	else:
 		body.visible = on; glow.visible = on
 
-var _t := 0.0
+var _t := randf()
 func _process(dt: float) -> void:
 	_t += dt
 	if _t > 1.0: _t = 0.0; _refresh()
+	if Main.I == null or Main.I.player == null or global_position.distance_squared_to(Main.I.player.global_position) > 4900.0: return   # no sparkles past 70 m
 	if kind == "waystone":
 		if randf() < dt * 2.0: Fx.motes(global_position + Vector3(randf_range(-0.4, 0.4), 2.0, randf_range(-0.4, 0.4)), glow.light_color, 1, 0.08, 1.2, 0.8)
 	elif available() and randf() < dt * (1.5 if kind == "herb" else (0.6 if rarity == "common" else 2.0)):
@@ -98,7 +99,7 @@ func _process(dt: float) -> void:
 
 ## Seconds of gathering this herb takes (beasts are quicker).
 func gather_time() -> float:
-	return float(G.HERBS[herb].time) * (0.5 if G.path == "beast" else 1.0) / G.mast_mult("gather")
+	return float(G.HERBS[herb].time) * (0.5 if G.path == "beast" else 1.0) / G.mast_mult("gather") / (1.0 + G.beast_k())
 
 func open_chest() -> void:
 	if not available(): return
@@ -115,8 +116,7 @@ func open_chest() -> void:
 	var st := int(G.stone_scale() * {common = 15.0, rare = 50.0, treasure = 200.0}[rarity] * randf_range(0.7, 1.3))
 	G.stones += st; lines.append("%s spirit stones" % G.fmt(st))
 	for i in {common = 2, rare = 3, treasure = 4}[rarity]:
-		var ids := G.HERBS.keys()
-		var hid: String = ids[randi() % ids.size()]
+		var hid: String = G.random_herb()
 		var age := clampi(randi_range(lo - 1, hi - 1), 0, 5)
 		G.add_herb(hid, age); lines.append("%s %s" % [G.AGES[age], G.HERBS[hid].n])
 	if rarity != "common" and randf() < (0.12 if rarity == "rare" else 0.25):

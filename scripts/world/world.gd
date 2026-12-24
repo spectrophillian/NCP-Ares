@@ -2,11 +2,14 @@ class_name World
 extends Node3D
 ## Builds the valley: terrain, water, atmosphere, the sect, the camps and ruins, flora and far mountains.
 
+## The redesigned Azure Cloud Sect (scripts/world/azure_sect.gd) is the default; `-- sect_classic` builds the original.
+var sect_remake := not "sect_classic" in OS.get_cmdline_user_args()
 var atmo: Atmosphere
 var terrain: Terrain
 var flora: Flora
 var water_mat: ShaderMaterial
 var arrays := []        # qi zones: [{pos, r, mult, mat, name, req}], req = Qi realm needed to draw on it
+var signs := []         # [Label3D, Callable giving its text]: zone signs, rewritten when realm names/numbers switch
 var train_zones := []   # body zones: [{pos, r, mult, req, tire, name}], req = Body realm needed to bear it
 var dummies := []       # training dummies in the sect yard
 var pickups := []       # chests and herb patches
@@ -51,6 +54,7 @@ func build(progress: Callable) -> void:
 	_summit()
 	var to := Time.get_ticks_msec()
 	Outlands.build(self)
+	Vistas.build(self)
 	folk = Outlands.folk_of(self) + Outlands.path_folk(self)
 	print("outlands in %d ms" % (Time.get_ticks_msec() - to))
 	_mist()
@@ -137,13 +141,27 @@ func _array(pos: Vector3, radius: float, mult: float, col := Color("73f2c6"), ti
 	cs.shape = sh; body.add_child(cs); body.position = pos; add_child(body)
 	var l := OmniLight3D.new(); l.light_color = col; l.light_energy = 0.8; l.omni_range = radius * 1.8; l.position = pos + Vector3(0, 1.2, 0); add_child(l)
 	arrays.append({pos = pos + Vector3(0, 0.36, 0), r = radius, mult = mult, mat = m, light = l, name = title, req = req})
+	zone_sign(pos + Vector3(0, 4.2, 0), func(): return "%s\nQi cultivation ×%s\n%s" % [title, G.fmt(mult), "open to all" if req <= 0 else "needs " + G.qname(req)], col.lightened(0.3), null, 120.0, radius + 6.0)
+
+## A floating sign over a cultivation or training ground: its name, multiplier and the realm it asks for.
+## It hides once you are close (the HUD names the ground you stand in).
+func zone_sign(pos: Vector3, text: Callable, col: Color, parent: Node = null, far := 120.0, near := 12.0) -> Label3D:
+	var lb := Label3D.new(); lb.text = text.call(); lb.position = pos; lb.visibility_range_begin = near
+	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lb.font_size = 64; lb.pixel_size = 0.02; lb.modulate = col
+	lb.outline_size = 14; lb.outline_modulate = Color(0, 0, 0, 0.85); lb.visibility_range_end = far
+	(parent if parent else self).add_child(lb)
+	signs.append([lb, text])
+	return lb
+func refresh_signs() -> void:
+	signs = signs.filter(func(sg): return is_instance_valid(sg[0]))
+	for sg in signs: sg[0].text = sg[1].call()
 
 ## Ornamental trees inside the compound, each in a stone planter (planted by Flora).
 const SECT_BLOSSOMS := [Vector2(-18, -160), Vector2(18, -160), Vector2(-56, -185), Vector2(52, -180), Vector2(-20, -232), Vector2(20, -232)]
 const SECT_PINES := [Vector2(-58, -122), Vector2(58, -122), Vector2(-62, -228), Vector2(62, -228)]
 
 func _sect() -> void:
-	var b := Builder.new(self, "Sect")
+	var b: Builder = AzureSect.new(self, "Sect") if sect_remake else Builder.new(self, "Sect")
 	var top := at(0, Terrain.STAIR_TOP.y)
 	# great stairway
 	var bot := at(0, Terrain.STAIR_BOT.y + 2.0)
@@ -201,15 +219,18 @@ func _sect() -> void:
 	# great incense burner on the axis before the main hall
 	var ip := Vector3(0, cy + 0.25, -168.0)
 	b.cyl(2.2, 2.4, 0.5, ip + Vector3(0, 0.25, 0), Mats.stone(), 16, true)
-	b.cyl(1.3, 1.0, 1.4, ip + Vector3(0, 1.2, 0), Mats.bronze(), 16, true)
-	b.cyl(1.45, 1.4, 0.18, ip + Vector3(0, 1.95, 0), Mats.bronze(), 16, false)
-	for k in 3:
-		var a := k * TAU / 3.0 + 0.3
-		b.cyl(0.16, 0.12, 0.8, ip + Vector3(sin(a) * 0.85, 0.75, cos(a) * 0.85), Mats.bronze(), 8, false)
-	b.cyl(0.9, 1.2, 1.1, ip + Vector3(0, 2.6, 0), Mats.bronze(), 8, false)
-	b.roof(ip + Vector3(0, 3.2, 0), 0.0, 1.3, 1.3, 0.8, 0.05, false)
+	if b is AzureSect:
+		b.great_censer(ip + Vector3.UP * 0.5)
+	else:
+		b.cyl(1.3, 1.0, 1.4, ip + Vector3(0, 1.2, 0), Mats.bronze(), 16, true)
+		b.cyl(1.45, 1.4, 0.18, ip + Vector3(0, 1.95, 0), Mats.bronze(), 16, false)
+		for k in 3:
+			var a := k * TAU / 3.0 + 0.3
+			b.cyl(0.16, 0.12, 0.8, ip + Vector3(sin(a) * 0.85, 0.75, cos(a) * 0.85), Mats.bronze(), 8, false)
+		b.cyl(0.9, 1.2, 1.1, ip + Vector3(0, 2.6, 0), Mats.bronze(), 8, false)
+		b.roof(ip + Vector3(0, 3.2, 0), 0.0, 1.3, 1.3, 0.8, 0.05, false)
+		_smoke(ip + Vector3(0, 2.2, 0))
 	fire_spots.append(ip + Vector3(0, 2.0, 0))
-	_smoke(ip + Vector3(0, 2.2, 0))
 	for p: Vector2 in SECT_BLOSSOMS + SECT_PINES:
 		b.box(Vector3(3.2, 0.7, 3.2), Vector3(p.x, cy + 0.2, p.y), Mats.wall_stone())
 		b.box(Vector3(2.6, 0.1, 2.6), Vector3(p.x, cy + 0.55, p.y), Mats.pbr("stony_dirt_path", 2.0, Color("6a5a48")), 0, false)
@@ -224,6 +245,7 @@ func _sect() -> void:
 	b.hall(Vector3(36, cy, -236), 0.0, 7.0, 5.0, 4.0, 1)
 	b.pagoda(Vector3(-76, cy, -205), 7, 5.0)
 	b.pavilion(Vector3(68, cy, -200), 3.6)
+	if b is AzureSect: b.courts()
 	b.commit()
 	# pond by the pavilion
 	var pond := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(20, 14); pond.mesh = pm; pond.material_override = water_mat
@@ -256,7 +278,7 @@ func _sect() -> void:
 	npc_spots.alchemist = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-32.5, cy + 0.15, -155))
 	npc_spots.herbmaster = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-32.5, cy + 0.15, -147))
 	npc_spots.archivist = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(40.2, cy + 1.3, -156.0))   # on the scripture hall platform, between the front columns
-	npc_spots.gate = Transform3D(Basis(Vector3.UP, PI), Vector3(4, cy + 0.15, -106))
+	npc_spots.gate = Transform3D(Basis(Vector3.UP, PI), Vector3(4.85 if sect_remake else 4.0, cy + 0.15, -106))
 	for i in 4:
 		npc_spots["disciple%d" % i] = Transform3D(Basis(Vector3.UP, PI * (0.15 + 0.3 * i)), Vector3(-26 + (i % 2) * 6, cy + 0.15, -118 - (i / 2) * 6))
 
@@ -289,8 +311,16 @@ func _sect_floor(b: Builder, cy: float) -> void:
 		idx.append_array([outer + j, o + j, outer + j1, outer + j1, o + j, o + j1])
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nn; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = idx
+	var floor_mat := Mats.court_floor()
+	if sect_remake:
+		# The polar grid winds downward. Face the weathered surface upward while
+		# preserving the original double-sided collision faces below.
+		var top_indices := idx.duplicate()
+		top_indices.reverse()
+		arr[Mesh.ARRAY_INDEX] = top_indices
+		floor_mat = Mats.pbr("leafy_grass", 6.0, Color("5c694f"), -1.0, "azure", false, .82)
 	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	b.mesh(am, Mats.court_floor(), Transform3D.IDENTITY)
+	b.mesh(am, floor_mat, Transform3D.IDENTITY)
 	var faces := PackedVector3Array()
 	for t in range(0, idx.size() - segs * 6, 3):    # walkable top only (not the skirt)
 		faces.append(v[idx[t]]); faces.append(v[idx[t + 1]]); faces.append(v[idx[t + 2]])
@@ -558,11 +588,30 @@ func _summit_arena(c: Vector3, st: Material) -> void:
 		b.beacon(c + Vector3(cos(a), 0, sin(a)) * 28.5, Color("ff3020"))
 	b.commit()
 
+## Stone steps up the Frost Pass stairways (the terrain beneath is the graded walking surface).
+func _frost_stairs() -> void:
+	var b := Builder.new(self, "FrostStairs")
+	var st := Mats.pbr("monastery_stone_floor", 2.0, Color("c8ccd0"))
+	for rp in Terrain.FROST_RAMPS:
+		var a: Vector2 = rp[0]; var e: Vector2 = rp[1]
+		var n := int(a.distance_to(e) / 0.9)
+		var yaw := atan2(e.x - a.x, e.y - a.y)
+		for k in n:
+			var q := a.lerp(e, (k + 0.5) / n)
+			var hy := lerpf(rp[2], rp[3], (k + 0.5) / n)
+			b.box(Vector3(rp[4] * 2.0 - 0.6, 0.32, 0.95), Vector3(q.x, hy - 0.08, q.y), st, yaw, false)
+		for sd in [-1.0, 1.0]:   # low balustrade posts every few metres
+			var sv: Vector2 = Vector2(cos(-yaw), sin(-yaw)) * float(sd) * float(rp[4])
+			for k in range(0, n, 4):
+				var q: Vector2 = a.lerp(e, (k + 0.5) / n) + sv
+				b.box(Vector3(0.35, 1.0, 0.35), Vector3(q.x, lerpf(rp[2], rp[3], (k + 0.5) / n) + 0.4, q.y), Mats.wall_stone(), yaw, false)
+	b.commit()
+
 ## Snow drifting down over the Frost Pass and the summit.
 func _snowfall() -> void:
 	var ps := GPUParticles3D.new(); ps.name = "Snowfall"
 	ps.amount = 2500; ps.lifetime = 9.0; ps.preprocess = 9.0
-	ps.position = Vector3(48, Terrain.h(48, 300) + 28.0, 300)
+	ps.position = Vector3(62, Terrain.h(62, 300) + 28.0, 300)
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(70, 2, 70)
 	pm.direction = Vector3(0.2, -1, 0.1); pm.spread = 15.0; pm.initial_velocity_min = 2.0; pm.initial_velocity_max = 3.5
@@ -599,8 +648,8 @@ func _cultivation_sites() -> void:
 	var b := Builder.new(self, "Terrace")
 	var rock := Mats.pbr("cliff_side", 2.0, Color("9a948a"))
 	b.cyl(10.5, 10.0, 2.4, tp + Vector3(0, -1.2, 0), Mats.wall_stone(), 20, true)
-	b.cyl(10.0, 3.0, 9.0, tp + Vector3(0, -6.9, 0), rock, 14, false)
-	b.cyl(3.0, 0.4, 6.0, tp + Vector3(0, -14.4, 0), rock, 10, false)
+	b.cyl(10.0, 3.0, 9.0, tp + Vector3(0, -6.9, 0), rock, 14, true)   # solid underneath too
+	b.cyl(3.0, 0.4, 6.0, tp + Vector3(0, -14.4, 0), rock, 10, true)
 	for k in 8:
 		var a := k * TAU / 8.0
 		b.box(Vector3(0.9, 3.6, 0.9), tp + Vector3(cos(a) * 9.3, 1.8, sin(a) * 9.3), Mats.wall_stone(), a, true)
@@ -610,7 +659,8 @@ func _cultivation_sites() -> void:
 	_train_ring(at(-28.3, 7.5), 6.0, Color("9fd8ff"), "Cold Torrent Ford", 3.0, 1, 1.0, false)
 	_train_ring(at(94.0, 102.8), 6.0, Color("ff9a5a"), "Ember Spring", 6.0, 2, 1.2, true)
 	_train_ring(at(-223.5, 279.0), 7.0, Color("ff5a2a"), "Scorched Ridge", 15.0, 3, 1.5, true)
-	_train_ring(at(54.7, 295.0), 7.0, Color("dff4ff"), "Frost Pass", 40.0, 5, 1.8, false)
+	_train_ring(at(36.0, 278.0), 7.0, Color("dff4ff"), "Frost Pass", 40.0, 5, 1.8, false)
+	_frost_stairs()
 
 ## Treasure chests and herb patches. Chest ids are stable so their refill times survive in the save.
 func _pickups() -> void:
@@ -620,7 +670,7 @@ func _pickups() -> void:
 		["tea", Vector2(44, 84), "common"], ["road", Vector2(-62, 70), "common"], ["pines", Vector2(252, -18), "common"],
 		["meadow", Vector2(104, 28), "common"], ["ford", Vector2(-40, -24), "common"],
 		["camp", Vector2(-218, 96), "rare"], ["shrine", Vector2(214, 162), "rare"], ["south", Vector2(24, 204), "rare"], ["glade", Vector2(240, -60), "rare"],
-		["ridge", Vector2(-230, 284), "treasure"], ["frost", Vector2(60, 300), "treasure"], ["summit", Vector2(40, 340), "treasure"],
+		["ridge", Vector2(-230, 284), "treasure"], ["frost", Vector2(108, 288), "treasure"], ["summit", Vector2(40, 340), "treasure"],
 	] + Outlands.chests()
 	# waystones at the major places: the sect, the valley crossroads and every settlement
 	var ways := [["sect", "Azure Cloud Sect", at(8.5, Terrain.STAIR_BOT.y + 12.0)], ["valley", "Valley Crossroads", at(12.0, 61.0)]]
@@ -642,13 +692,15 @@ func _pickups() -> void:
 	pickups.append(tp)
 	# herb patches: [centre, radius, herbs, count, age floor]
 	var patches := [
-		[Vector2(220, -40), 55.0, ["ginseng", "moonpetal", "starberry"], 7, 0],
-		[Vector2(70, 60), 40.0, ["ginseng", "stoneroot", "ghostgrass", "lingzhi"], 6, 0],
-		[Vector2(-120, 90), 40.0, ["stoneroot", "lingzhi", "ghostgrass"], 4, 0],
-		[Vector2(200, 140), 28.0, ["ghostgrass", "bloodlotus"], 5, 1],
-		[Vector2(94, 103), 14.0, ["lingzhi", "flameorchid"], 3, 1],
-		[Vector2(-223, 279), 24.0, ["flameorchid", "bloodlotus", "lingzhi"], 4, 2],
-		[Vector2(54, 295), 22.0, ["moonpetal", "starberry"], 4, 3],
+		[Vector2(220, -40), 55.0, ["ginseng", "moonpetal", "starberry", "jadeleaf", "skyreed"], 9, 0],
+		[Vector2(70, 60), 40.0, ["ginseng", "stoneroot", "ghostgrass", "lingzhi", "jadeleaf"], 7, 0],
+		[Vector2(-120, 90), 40.0, ["stoneroot", "lingzhi", "ghostgrass", "skyreed"], 5, 0],
+		[Vector2(-30, 120), 30.0, ["jadeleaf", "skyreed", "moonpetal"], 5, 0],
+		[Vector2(200, 140), 28.0, ["ghostgrass", "bloodlotus", "frostlily", "nightbloom"], 6, 1],
+		[Vector2(94, 103), 14.0, ["lingzhi", "flameorchid", "embercap"], 4, 1],
+		[Vector2(-223, 279), 24.0, ["flameorchid", "bloodlotus", "embercap", "sunpeach"], 5, 2],
+		[Vector2(100, 268), 14.0, ["moonpetal", "starberry", "cloudorchid", "frostlily"], 5, 3],
+		[Vector2(76, 296), 12.0, ["frostlily", "cloudorchid", "dragonmoss"], 4, 3],
 	] + Outlands.herbs()
 	var n := 0
 	for pt in patches:
@@ -680,6 +732,7 @@ func _train_ring(pos: Vector3, r: float, col: Color, title: String, mult: float,
 	if smoke:
 		for k in 2: _smoke(pos + Vector3(randf_range(-2, 2), 0.3, randf_range(-2, 2)))
 	train_zones.append({pos = pos, r = r, mult = mult, req = req, tire = tire, name = title})
+	zone_sign(pos + Vector3(0, 4.2, 0), func(): return "%s\nBody training ×%s\n%s" % [title, G.fmt(mult), "open to all" if req <= 0 else "needs " + G.bname(req)], col.lightened(0.3), null, 120.0, r + 6.0)
 
 func _dummy(pos: Vector3, yaw: float) -> void:
 	var n := Node3D.new(); n.position = pos; n.rotation.y = yaw; add_child(n)
@@ -717,17 +770,18 @@ func _zones() -> void:
 	_cultivation_sites()
 	_pickups()
 	spawn_zones = [
-		{id = "camp", lvr = [0, 5], pos = Vector2(Terrain.CAMP.x, Terrain.CAMP.y), r = 22.0, kinds = ["bandit"], max = 6, lv = -2, elite = ["tiger"], elite_p = 0.2},
-		{id = "road", lvr = [1, 4], pos = Vector2(-80, 92), r = 18.0, kinds = ["bandit"], max = 2, lv = -2, elite = ["rogue", "assassin"]},
-		{id = "forest", lvr = [2, 7], pos = Vector2(Terrain.FOREST.x, Terrain.FOREST.y), r = 70.0, kinds = ["fox"], max = 5, lv = -1, elite = ["assassin"]},
-		{id = "meadow", lvr = [1, 5], pos = Vector2(80, 40), r = 30.0, kinds = ["fox", "bandit", "rogue"], max = 2, lv = -1},
-		{id = "shrine", lvr = [9, 15], pos = Vector2(Terrain.SHRINE.x, Terrain.SHRINE.y), r = 24.0, kinds = ["demon", "blood", "fox"], max = 5, lv = 2, min = 9},
-		{id = "south", lvr = [12, 18], pos = Vector2(15, 190), r = 30.0, kinds = ["demon", "bandit", "fox"], max = 3, lv = 3, min = 9, elite = ["master", "assassin"], elite_p = 0.2},
-		{id = "post", lvr = [6, 10], pos = Vector2(18, 36), r = 10.0, kinds = ["guard"], max = 3, lv = 4, min = 4},
-		{id = "ridge", lvr = [27, 33], pos = Vector2(-223, 279), r = 26.0, kinds = ["blood", "bandit", "demon"], max = 3, lv = 3, min = 27, elite = ["ember"], elite_p = 0.35},
-		{id = "pass", lvr = [45, 51], pos = Vector2(54, 295), r = 26.0, kinds = ["frostfox", "frostfox", "icewraith"], max = 8, lv = 4, min = 45, elite = ["frost"], elite_p = 0.3, respawn = 4.0},
-		{id = "pass_low", lvr = [42, 47], pos = Vector2(40, 262), r = 22.0, kinds = ["frostfox", "icewraith"], max = 5, lv = 3, min = 45, respawn = 5.0},
-		{id = "pass_high", lvr = [49, 54], pos = Vector2(72, 318), r = 18.0, kinds = ["frostfox", "icewraith", "icewraith"], max = 4, lv = 5, min = 45, respawn = 5.0},
+		{id = "camp", lvr = [0, 5], pos = Vector2(Terrain.CAMP.x, Terrain.CAMP.y), r = 24.0, kinds = ["bandit"], max = 8, lv = -2, elite = ["tiger"], boss = true},
+		{id = "road", lvr = [1, 4], pos = Vector2(-80, 92), r = 22.0, kinds = ["bandit", "bandit", "rogue"], max = 5, lv = -2, elite = ["rogue", "assassin"]},
+		{id = "forest", lvr = [2, 7], pos = Vector2(Terrain.FOREST.x, Terrain.FOREST.y), r = 70.0, kinds = ["fox"], max = 10, lv = -1, elite = ["foxqueen"], boss = true},
+		{id = "meadow", lvr = [1, 5], pos = Vector2(80, 40), r = 30.0, kinds = ["fox", "bandit", "rogue"], max = 5, lv = -1, elite = ["banditking"], boss = true},
+		{id = "shrine", lvr = [9, 15], pos = Vector2(Terrain.SHRINE.x, Terrain.SHRINE.y), r = 26.0, kinds = ["demon", "blood", "fox"], max = 8, lv = 2, min = 9, elite = ["demonlord"], boss = true},
+		{id = "south", lvr = [12, 18], pos = Vector2(15, 190), r = 30.0, kinds = ["demon", "bandit", "fox"], max = 6, lv = 3, min = 9, elite = ["master"], boss = true},
+		{id = "post", lvr = [6, 10], pos = Vector2(18, 36), r = 10.0, kinds = ["guard"], max = 4, lv = 4, min = 4},
+		{id = "righteous", lvr = [10, 16], pos = Terrain.PATH_HALLS.righteous.pos, r = 22.0, kinds = ["enforcer"], max = 5, lv = 3, min = 9},
+		{id = "ridge", lvr = [27, 33], pos = Vector2(-223, 279), r = 30.0, kinds = ["blood", "bandit", "demon"], max = 7, lv = 3, min = 27, elite = ["ember"], boss = true},
+		{id = "pass", lvr = [45, 51], pos = Vector2(100, 282), r = 14.0, kinds = ["frostfox", "frostfox", "icewraith"], max = 9, lv = 4, min = 45, elite = ["frost"], boss = true, shelf = true},
+		{id = "pass_low", lvr = [42, 47], pos = Vector2(82, 264), r = 10.0, kinds = ["frostfox", "icewraith"], max = 6, lv = 3, min = 45, shelf = true},
+		{id = "pass_high", lvr = [49, 54], pos = Vector2(86, 300), r = 9.0, kinds = ["frostfox", "icewraith", "icewraith"], max = 5, lv = 5, min = 45, shelf = true},
 	] + Outlands.zones()
 
 ## The richest qi zone you can draw on, and the harshest training ground you can bear (Qi Sense).

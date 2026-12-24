@@ -26,7 +26,7 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 
 void fragment() {
 	float aspect = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
-	vec2 res = vec2(floor(lines * aspect), lines);
+	vec2 res = vec2(floor(lines * aspect + 0.5), lines);
 	vec2 cell = floor(SCREEN_UV * res);
 	vec2 uv = (cell + 0.5) / res;
 	vec3 c = texture(screen, uv).rgb;

@@ -7,6 +7,13 @@ const COMBO := [
 	{anim = "Sword_Regular_B", hit = 0.27, chain = 0.36, end = 0.53, mul = 1.15, reach = 2.6, kb = 4.0, rec = "Sword_Regular_B_Rec", tilt = 0.4, arc = 2.4},
 	{anim = "Sword_Regular_C", hit = 0.65, chain = 0.95, end = 1.15, mul = 2.0, reach = 3.2, kb = 11.0, rec = "", tilt = -0.1, arc = 4.4},
 ]
+# the dao fights differently from the jian: a hooking slash, a great diagonal cleave, an overhead chop.
+# Slower and heavier: more damage and knockback, wider arcs.
+const COMBO_DAO := [
+	{anim = "Melee_Hook", hit = 0.25, chain = 0.36, end = 0.47, mul = 1.1, reach = 2.5, kb = 5.0, rec = "Melee_Hook_Rec", tilt = 0.3, arc = 3.0},
+	{anim = "Sword_Attack", hit = 0.38, chain = 0.62, end = 0.85, mul = 1.45, reach = 2.9, kb = 7.0, rec = "", tilt = -0.3, arc = 3.4},
+	{anim = "TreeChopping", hit = 0.17, chain = 0.5, end = 0.7, mul = 2.3, reach = 3.0, kb = 12.0, rec = "", tilt = 0.0, arc = 3.0},
+]
 # bare hands (blade sheathed): jab, cross, hook
 const COMBO_FIST := [
 	{anim = "Punch_Jab", hit = 0.2, chain = 0.3, end = 0.46, mul = 0.8, reach = 2.0, kb = 2.5, rec = "", tilt = 0.0, arc = 1.2},
@@ -15,7 +22,8 @@ const COMBO_FIST := [
 ]
 const ATK_SPEED := 1.25
 const SWIM_SPEED := 6.2
-const FLIGHT_CEIL := 420.0   # absolute height sword and cloud flight can reach
+const FLIGHT_CEIL := 420.0   # absolute height sword flight can reach
+const FATIGUE_RATE := 0.45   # training tires more slowly than it used to (was 1.0)
 const ATK_MOVE := 3.2
 const SWIM_SPRINT := 9.0
 
@@ -45,6 +53,9 @@ var sprint := false
 var dash_dir := Vector3.FORWARD
 var draw_t := 0.0
 var heal_t := 0.0
+var _bt_fx := 0.0       # breakthrough effects timer
+var lift := 0.0         # how far the body floats while breaking through on the qi ladder
+var heal_rate := 0.25   # share of max health per second while heal_t runs
 var wish := Vector3.ZERO
 var lotus: LotusPose
 var board: Node3D
@@ -85,8 +96,6 @@ func spend_stamina(cost: float) -> bool:
 var stam_flash_t := 0.0
 func roll_cost() -> float:
 	return 25.0 - 3.0 * G.manuals.step
-var cloud := false          # flying on a cloud (no sword) instead of the blade
-var cloud_fx: Node3D
 var _dash_press := -9.0     # time of the last Shift press (Shadow Step: press again mid-roll)
 var _lunge_hit := {}
 var _lunge_k := 1.0
@@ -102,32 +111,17 @@ func _ready() -> void:
 	var steel := (board.get_node("Blade") as MeshInstance3D).material_override.duplicate() as StandardMaterial3D
 	steel.emission_enabled = true; steel.emission = Color("7fe0ff"); steel.emission_energy_multiplier = 1.4
 	(board.get_node("Blade") as MeshInstance3D).material_override = steel
-	cloud_fx = _make_cloud(); cloud_fx.visible = false; add_child(cloud_fx)
-
-## A soft heap of cloud under the feet for Cloud Soaring.
-func _make_cloud() -> Node3D:
-	var root := Node3D.new()
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.95, 0.97, 1.0, 0.82); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.emission_enabled = true; m.emission = Color("cfe8ff"); m.emission_energy_multiplier = 0.6; m.roughness = 1.0
-	var rng := RandomNumberGenerator.new(); rng.seed = 9
-	for i in 9:
-		var s := SphereMesh.new(); var r := rng.randf_range(0.32, 0.6); s.radius = r; s.height = r * 1.3; s.radial_segments = 8; s.rings = 4
-		var mi := MeshInstance3D.new(); mi.mesh = s; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var a := i * TAU / 9.0
-		mi.position = Vector3(cos(a) * rng.randf_range(0.2, 0.75), -0.12 + rng.randf_range(-0.08, 0.05), sin(a) * rng.randf_range(0.2, 0.9))
-		root.add_child(mi)
-	return root
 
 func dress() -> void:
 	if rig: rig.queue_free(); remove_child(rig)
 	var r: Dictionary = G.realm_data()
-	var look := {mh = Outfits.hero_id(G.female, G.path), female = G.female, robe = r.robe, trim = r.trim, sword = G.weapon == "jian", saber = G.weapon == "dao", back_weapon = true, hair = Color("17130f"), long_hair = G.realm() > 1,
-		pants = (Color("cdc6b6") if G.female else Color("3e3b36")) if G.realm() < 2 else Color("d9dcd4"), skirt = (r.robe as Color).lerp(Color("efe9da"), 0.75), crown = G.realm() > 2 and G.path in ["", "righteous"]}
-	look.merge(Outfits.PATH_LOOK.get(G.path, {}), true)
-	look.merge(Outfits.SUB_LOOK.get(G.sub, {}), true)
+	var look := Outfits.hero_look(G.female, G.path, G.sub, r)
+	look.merge({sword = G.weapon == "jian", saber = G.weapon == "dao", back_weapon = true,
+		long_hair = G.realm() > 1, crown = G.realm() > 2 and G.path in ["", "righteous"]})
+	if look.crown: look.metal = Color("dcaf5d")
 	if G.pink():   # the price of more than ten permanent health or qi pills
 		var hot := Color("ff3fb4")
-		look.merge({robe = hot, trim = Color("ff8ad8"), pants = hot, skirt = Color("ff9ee0"), skin = Color("ff7ac8"), hair = Color("ff2aa0")}, true)
+		look.merge({robe = hot, trim = Color("ff8ad8"), sash = hot, pants = hot, skirt = Color("ff9ee0"), skin = Color("ff7ac8"), hair = Color("ff2aa0")}, true)
 	make_rig(look)
 	rig.set_sheathed(G.sheathed)
 	lotus = LotusPose.new(); rig.skel.add_child(lotus)
@@ -156,7 +150,7 @@ func free_to_act() -> bool:
 		"cast": return t > 0.32
 		"tech": return t > 0.6
 		"call": return t > 0.4
-		"pill": return t > 0.6
+		"pill": return t > 0.12
 	return false
 
 func _act() -> void:
@@ -181,7 +175,7 @@ func _act() -> void:
 		var again := now - _dash_press < 0.4
 		_dash_press = now
 		# Shadow Step: Shift again mid-roll (Golden Core)
-		if state == "dash" and again and G.realm() >= 3 and qi >= 6.0:
+		if state == "dash" and again and G.realm() >= 3 and qi >= 6.0 * G.qi_k():
 			if spend_stamina(22.0): _shadow_step()
 			buf = ""; return
 		# Gale Lunge: Shift during a strike (Foundation)
@@ -211,7 +205,6 @@ func _act() -> void:
 		"b": _breach()
 		"q", "e", "r": _art(a)
 		"heavy", "burst", "refine", "pressure": _tech(a)
-		"pill1", "pill2", "pill3", "pill4": _pill(G.PILL_KEYS[int(a.substr(4)) - 1])
 
 ## Space: jump, double jump (Qi Condensation), then a third press mounts the flying sword (Foundation).
 ## On the sword: hold Space to climb, hold Ctrl to sink, let go to hold that altitude; sink to the ground to step off.
@@ -224,12 +217,9 @@ func _jump() -> void:
 		velocity.y = 10.5; jumps = 2; state = "move"; Sfx.play("dash", -6.0, 1.4)
 		Fx.ring(global_position, Color("d6fff0"), 1.6, 0.3)
 		rig.play("NinjaJump_Start", 0.05, 1.6, true)
-	elif G.realm() > 1 and qi > 5.0 and state == "move":
+	elif G.realm() > 1 and qi > 5.0 * G.qi_k() and state == "move":
 		ride = true; ride_y = global_position.y + 1.0
-		# blade sheathed and a Nascent Soul: soar on a cloud instead of the sword
-		cloud = G.sheathed and G.realm() >= 4
-		if G.sheathed and not cloud: Fx.say(chest(2.2), "Cloud Soaring needs Nascent Soul: the blade carries you", Color("f6eddb"), 16)
-		Sfx.play("cast", -6.0, 1.3); Fx.ring(global_position, Color("e8f4ff") if cloud else Color("7fe0ff"), 2.2, 0.3)
+		Sfx.play("cast", -6.0, 1.3); Fx.ring(global_position, Color("7fe0ff"), 2.2, 0.3)
 
 ## Y: sheathe the blade on the back (and fight bare-handed) or draw it again.
 func toggle_sheathe() -> void:
@@ -240,7 +230,7 @@ func toggle_sheathe() -> void:
 	G.changed.emit()
 
 func combo_list() -> Array:
-	return COMBO_FIST if G.sheathed else COMBO
+	return COMBO_FIST if G.sheathed else (COMBO_DAO if G.weapon == "dao" else COMBO)
 func aspd() -> float:
 	return ATK_SPEED * G.strike_speed()
 
@@ -267,14 +257,14 @@ func _tech(k: String) -> void:
 	var d := Main.I.director
 	match k:
 		"heavy":
-			if qi < tc.qi: Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
-			qi -= tc.qi
+			if qi < tc.qi * G.qi_k(): Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
+			qi -= tc.qi * G.qi_k()
 			state = "tech"; t = 0.0; did = false; buf = ""
 			var e := lock if lock else d.nearest_foe(global_position, 6.0, fwd(), 0.2)
 			if e: yaw = atan2(dir_to(e).x, dir_to(e).z)
 			rig.play("Punch_Cross", 0.06, 0.8, true); Sfx.play("dash", -4.0, 0.6)
 		"burst":
-			if qi < tc.qi: Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
+			if qi < tc.qi * G.qi_k(): Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
 			var spent := qi; qi = 0.0
 			var radius := minf(12.0, 4.0 + spent / 40.0)
 			state = "cast"; t = 0.0; did = true
@@ -290,10 +280,8 @@ func _tech(k: String) -> void:
 			Fx.burst(chest(), Color("ff5a4a"), 40, 6.0, 0.14, 0.6, -2.0)
 			Fx.say(chest(2.4), "Blood boils ×%.1f" % G.refine_mult(), Color("ff7a6a"), 26)
 		"pressure":
-			if qi < 10.0: Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
-			qi *= 0.5
+			if not d.pressure_on and qi < max_qi() * 0.1: Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
 			d.start_pressure(self)
-			Sfx.play("thunder", -8.0, 0.6); Fx.ring(global_position, G.realm_data().aura, 6.0 + G.realm(), 0.7)
 	cd[k] = tc.cd
 
 ## F at a herb: crouch and gather for a few seconds. Moving or being hit stops it.
@@ -306,20 +294,26 @@ func start_gather(pk: Node) -> void:
 func gather_k() -> float:
 	return clampf(t / gather_node.gather_time(), 0.0, 1.0) if state == "gather" and is_instance_valid(gather_node) else 0.0
 
-## B: channel a breakthrough. Qi first when it is full, else the body. Fatigue above 20 refuses.
+## B: break through once Max Qi (or Max Health, Shift+B or when only the body is ready) meets the stage's
+## requirement. Fatigue above 20 refuses.
 func _breach() -> void:
 	var d := Main.I.director
 	if d.trib or air or ride or swimming: return
-	if not G.full() and not G.bfull():
-		Fx.say(chest(2.2), "Your cultivation is not full", Color("f6eddb"), 20); return
+	if G.lvl >= G.LAST and G.blvl >= G.BLAST: return
+	var want_body := Input.is_key_pressed(KEY_SHIFT) or (G.bfull() and not G.full()) or G.lvl >= G.LAST
+	if not want_body and not G.full():
+		var cur := G.body_power() if want_body else G.qi_power()
+		var rq := G.body_req(G.blvl) if want_body else G.qi_req(G.lvl)
+		Fx.say(chest(2.2), "%s %s / %s needed" % ["Max health" if want_body else "Max qi", G.fmt(cur), G.fmt(rq)], Color("ff9080") if want_body else Color("9fe9ff"), 20)
+		Main.I.hud.toast(("Train (T) to raise your max health." if want_body else "Meditate (C) to raise your max qi.") + "  Pills that raise it count too.", Color("e8dcc0")); return
 	if G.fatigue > 20.0:
 		Fx.say(chest(2.2), "Too fatigued to break through (%d)" % int(G.fatigue), Color("ffb080"), 20)
 		Main.I.hud.toast("Rest, meditate or take a Calm Spirit Pill (4) to clear fatigue.", Color("ffb080")); return
-	breach_body = not G.full()
+	breach_body = want_body
 	# the breakthrough is paid for: qi for the qi ladder, health for the body
 	var cost := bt_cost(breach_body)
-	if breach_body and hp <= cost + 1.0:
-		Fx.say(chest(2.2), "Not enough health to temper the body (needs %s)" % G.fmt(cost), Color("ff9080"), 20); return
+	if breach_body and not G.bfull():   # you may always try the body: short of the requirement it fails at 1 health
+		Main.I.hud.toast("Max health %s of %s: the tempering will fail, leaving you at 1 health and exhausted." % [G.fmt(G.body_power()), G.fmt(G.body_req(G.blvl))], Color("ff9080"))
 	if not breach_body and qi < cost:
 		Fx.say(chest(2.2), "Not enough qi to break through (needs %s)" % G.fmt(cost), Color("9fe9ff"), 20); return
 	breach_from = state if state in ["sit", "train"] else "move"
@@ -327,12 +321,12 @@ func _breach() -> void:
 		qi -= cost
 		d.break_through(); return          # a major realm: straight into the tribulation
 	state = "breach"; t = 0.0; velocity = Vector3.ZERO
-	rig.play("Sitting_Idle", 0.3)
+	rig.play("Crouch_Idle" if breach_body else "Spell_Simple_Idle", 0.3)   # its own stance, not the meditation seat
 	Sfx.play("gong", -14.0, 1.6, 0.0)
 
-## Flight speed grows with your qi pool: +1× per 500 max qi above 60, up to ×4.
+## Flight speed grows with your qi pool: +2.4% a qi stage (more with Max Qi pills), up to ×4.
 func flight_mult() -> float:
-	return clampf(1.0 + (max_qi() - 60.0) / 500.0, 1.0, 4.0)
+	return clampf(1.0 + 0.024 * G.lvl * max_qi() / maxf(1.0, G.qi_raw()), 1.0, 4.0)
 
 func bt_cost(body: bool) -> float:
 	return G.bt_cost_frac(body) * (max_hp() if body else max_qi())
@@ -387,7 +381,7 @@ func _lunge() -> void:
 
 ## Shadow Step: vanish mid-roll and reappear a few metres on, leaving an afterimage.
 func _shadow_step() -> void:
-	qi -= 6.0
+	qi -= 6.0 * G.qi_k()
 	var from := global_position
 	var dir := dash_dir if dash_dir.length() > 0.1 else fwd()
 	var dist: float = 7.0 + 0.5 * G.manuals.step
@@ -430,11 +424,11 @@ func ground_y_at(p: Vector3) -> float:
 func _art(k: String) -> void:
 	var i := ["q", "e", "r"].find(k)
 	var a: Dictionary = G.ARTS[i]
-	if G.realm() < a.r: Fx.say(chest(2.2), "Needs " + G.realm_data(a.r).n, Color("f6eddb"), 20); return
+	if G.realm() < a.r: Fx.say(chest(2.2), "Needs " + G.qname(a.r), Color("f6eddb"), 20); return
 	if cd[k] > 0.0: return
-	if qi < a.qi: Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
+	if qi < a.qi * G.qi_k(): Fx.say(chest(2.2), "Not enough qi", Color("8fe9cb"), 20); return
 	if k == "e" and air: return
-	qi -= a.qi; cd[k] = a.cd
+	qi -= a.qi * G.qi_k(); cd[k] = a.cd
 	var d := Main.I.director
 	match k:
 		"q":
@@ -454,19 +448,45 @@ func _art(k: String) -> void:
 			rig.play("OverhandThrow", 0.08, 1.5, true); Sfx.play("swords", -2.0)
 			d.flying_swords(self, 7 + 2 * G.manuals.swords)
 
-func _pill(id: String) -> void:
-	if int(G.pills.get(id, 0)) <= 0:
-		Fx.say(chest(2.2), "No %s left" % G.PILLS[id].n, Color("f6eddb"), 18); return
-	G.pills[id] -= 1
-	state = "pill"; t = 0.0
-	rig.play("Consume", 0.1, 1.6, true)
-	match id:
-		"heal": heal_t = 2.0; Fx.burst(chest(), Color("8ff0a0"), 20, 2.0, 0.15, 1.0, -1.0)
-		"qi": qi = max_qi(); Fx.burst(chest(), Color("7fe0ff"), 20, 2.0, 0.15, 1.0, -1.0)
-		"essence": G.add_essence(G.need() * 0.25); Fx.burst(chest(), Color("ffd35a"), 24, 2.0, 0.15, 1.0, -1.0)
-		"calm": G.fatigue = 0.0; Fx.burst(chest(), Color("c8b8ff"), 20, 2.0, 0.15, 1.0, -1.0)
+## Swallow a pill from the inventory (key recipe:grade:quality). Returns "" or why it could not be taken.
+## Any number may be taken one after another; meditating or training goes on while you swallow it.
+## 1-5: take the pill on that hotkey (any time you are alive, even mid-fight or mid-meditation).
+func hot_pill(i: int) -> void:
+	if state == "dead": return
+	var k := G.hot_pill(i)
+	if k == "":
+		Fx.say(chest(2.2), "No pill on key %d: assign one in the inventory (I)" % (i + 1) if G.hotbar[i] == "" else "None left", Color("f6eddb"), 18)
+		return
+	var nm: String = G.RECIPES[k.get_slice(":", 0)].n
+	var msg := take_pill(k)
+	if msg != "": Main.I.hud.toast(msg, Color("ff9070"))
+	else: Fx.say(chest(2.2), nm, G.RECIPES[k.get_slice(":", 0)].get("col", Color("8ff0d2")), 16)
+
+func take_pill(key: String) -> String:
+	if int(G.elixirs.get(key, 0)) <= 0: return "None left."
+	var rid := key.get_slice(":", 0); var q := G.pill_q(key)
+	var r: Dictionary = G.RECIPES[rid]
+	if r.has("inst"):
+		if r.inst == "ward": return "A Thunder Ward is swallowed by itself when tribulation lightning strikes."
+		G.use_pill(key)
+		var a := G.inst_amount(r.inst, q)
+		match r.inst:
+			"heal":   # pills taken one after another add up: what is still to come plus this one, over two seconds
+				var left := heal_rate * maxf(heal_t, 0.0) + a
+				heal_t = 2.0; heal_rate = left / 2.0
+			"qi": qi = minf(max_qi(), qi + max_qi() * a)
+			"essence": G.add_essence(G.need() * a)
+			"calm": G.fatigue = maxf(0.0, G.fatigue * (1.0 - a) - 0.01)
+	else:
+		var msg: String = G.take_elixir(key)
+		if msg != "": return msg
+	if not state in ["sit", "train", "breach"]:
+		state = "pill"; t = 0.0
+		rig.play("Consume", 0.1, 1.6, true)
+	Fx.burst(chest(), r.get("col", Color("8ff0d2")), 20, 2.0, 0.15, 1.0, -1.0)
 	Sfx.play("orb0", -6.0, 0.8)
 	G.changed.emit()
+	return ""
 
 func strike() -> void:
 	var d := Main.I.director
@@ -498,7 +518,7 @@ func hurt(dmg: float, src: Vector3, hard := false, foe: Node = null, shot := fal
 			Sfx.play("parry", -2.0); Fx.kick(0.2, 0.1)
 			Fx.burst(chest(1.3) + fwd() * 0.5, Color("ffd35a"), 30, 9.0, 0.14, 0.35, 4.0)
 			Fx.say(chest(2.2), "Parry", Color("ffd35a"), 34)
-			qi = minf(max_qi(), qi + 14.0); inv = 0.25
+			qi = minf(max_qi(), qi + 14.0 * G.qi_k()); inv = 0.25
 			if foe and foe.has_method("parried"): foe.parried()
 			rig.play("Sword_Block", 0.02, 2.0, true)
 			return "reflect" if shot else false
@@ -551,17 +571,17 @@ func _step_cultivation(dt: float) -> void:
 	var z: Dictionary = w.training_at(global_position)
 	zone_note = ""
 	if z.name != "":
-		zone_note = z.name + ("  ·  too harsh: needs %s" % G.body_data(z.req).n if z.harm > 0.0 else "  ·  body training ×%s (T)" % G.fmt(z.mult))
+		zone_note = z.name + ("  ·  too harsh: needs %s" % G.bname(z.req) if z.harm > 0.0 else "  ·  body training ×%s (T)" % G.fmt(z.mult))
 	if zone_note == "":   # hunting grounds: their foe levels, coloured by how they compare to you
 		for hz in w.spawn_zones:
 			if hz.has("lvr") and Vector2(global_position.x - hz.pos.x, global_position.z - hz.pos.y).length() < hz.r + 10.0:
-				zone_note = "Hunting ground  ·  foes Lv %d–%d  ·  %s" % [hz.lvr[0], hz.lvr[1], "easy for you" if hz.lvr[1] < G.lvl - 3 else ("your match" if hz.lvr[0] <= G.lvl + 3 else "beyond you: beware")]
+				zone_note = "Hunting ground  ·  foes %s – %s  ·  %s" % [Hud.foe_rank(hz.lvr[0]), Hud.foe_rank(hz.lvr[1]), "easy for you" if hz.lvr[1] < G.lvl - 3 else ("your match" if hz.lvr[0] <= G.lvl + 3 else "beyond you: beware")]
 				break
 	var qz: Dictionary = w.qi_zone_at(global_position)
 	if qz.name != "":
 		var m := w.meditation_mult(global_position)
 		if qz.has("path") and qz.path != G.path: zone_note = qz.name + "  ·  only the %s can draw on it" % G.PATHS[qz.path].n
-		else: zone_note = qz.name + ("  ·  meditation ×%s (C)" % G.fmt(m) if m > 1.0 else "  ·  needs %s to draw on it" % G.realm_data(qz.req).n)
+		else: zone_note = qz.name + ("  ·  meditation ×%s (C)" % G.fmt(m) if m > 1.0 else "  ·  needs %s to draw on it" % G.qname(qz.req))
 
 func respawn() -> void:
 	var a: Dictionary = Main.I.world.arrays[0]
@@ -573,11 +593,16 @@ func respawn() -> void:
 # ───────────── frame ─────────────
 ## The body moves at the physics rate (60 Hz); screens draw faster. Draw it between its last two ticks so it
 ## glides instead of stepping, which shows badly at sword speed.
-func _process(_dt: float) -> void:
+func _process(_dt: float) -> void:   # (_dt is used for the breakthrough lift)
 	if _prev_pos.distance_to(global_position) > 6.0: _prev_pos = global_position   # teleports and respawns snap
 	vis_pos = _prev_pos.lerp(global_position, Engine.get_physics_interpolation_fraction())
 	var off := vis_pos - global_position
-	if rig: rig.position = off
+	var want_lift := 0.0; var shake := Vector3.ZERO
+	if state == "breach":
+		if breach_body: shake = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 0.02 * (0.3 + breach_k())
+		else: want_lift = 0.15 + 0.85 * smoothstep(0.0, 1.0, breach_k())
+	lift = move_toward(lift, want_lift, _dt * 1.5)
+	if rig: rig.position = off + Vector3(0, lift, 0) + shake
 	if board: board.position = _board_base + off
 
 var taiji: Taiji
@@ -585,7 +610,7 @@ func _step_taiji(dt: float) -> void:
 	if taiji == null:
 		taiji = Taiji.new(); add_child(taiji)
 	var body := state == "train"
-	var active := state in ["sit", "breach", "train"] and not air
+	var active := state in ["sit", "train"] and not air   # the breakthrough has its own effects
 	if active:
 		if body: taiji.build("body", G.brealm(), G.path)
 		else: taiji.build("qi", G.realm(), G.path)
@@ -621,12 +646,12 @@ func _physics_process(dt: float) -> void:
 		_fwd_tap = now
 	if not ride or not Input.is_action_pressed("move_f"): ride_fast = false
 	if ride and (qi <= 0.5 or not state in ["move", "dash"] or G.realm() < 2): ride = false; jumps = 2
-	if heal_t > 0.0: heal_t -= dt; hp = minf(H, hp + H * 0.25 * dt)
-	lotus.influence = move_toward(lotus.influence, 1.0 if state in ["sit", "breach"] else 0.0, dt * 3.0)
+	if heal_t > 0.0: heal_t -= dt; hp = minf(H, hp + H * heal_rate * dt)
+	lotus.influence = move_toward(lotus.influence, 1.0 if state == "sit" else 0.0, dt * 3.0)
 	_step_cultivation(dt)
 	match state:
 		"move":
-			var sp := (24.0 if ride_fast else 13.0) * (0.85 if cloud else 1.0) * flight_mult() if ride else ((SWIM_SPRINT if sprint else SWIM_SPEED) if swimming else (2.2 if block else (11.0 if sprint else 7.0) * G.move_mult()))
+			var sp := (24.0 if ride_fast else 13.0) * flight_mult() if ride else ((SWIM_SPRINT if sprint else SWIM_SPEED) * G.mast_mult("swim") if swimming else (2.2 if block else (11.0 if sprint else 7.0) * G.move_mult()))
 			sp *= (0.5 if slow_t > 0.0 else 1.0) * (1.25 if G.refine_t > 0.0 else 1.0) * (G.buff("speed") if not ride else 1.0)
 			sp *= _pace(ride)
 			var tr = Main.I.director.trib
@@ -636,10 +661,11 @@ func _physics_process(dt: float) -> void:
 			if block and near: face(dir_to(near), 18.0, dt)
 			elif wish.length() > 0.1: face(wish, 12.0, dt)
 			if ride:
-				qi -= (3.0 if cloud else 5.0) * dt; grip = 4.0
+				qi -= 5.0 * G.qi_k() * dt; grip = 4.0
 				rig.play("Spell_Simple_Idle", 0.3)
 			elif swimming:
 				grip = 4.5
+				if wish.length() > 0.1: G.add_mast("swim", dt * (1.6 if sprint else 1.0))
 				rig.play("Swim_Fwd" if wish.length() > 0.1 else "Swim_Idle", 0.3, (1.5 if sprint else 1.15) if wish.length() > 0.1 else 1.0)
 			elif air:
 				grip = 5.0
@@ -661,7 +687,7 @@ func _physics_process(dt: float) -> void:
 				var foes_near := Main.I.director.nearest_foe(global_position, 13.0, Vector3.ZERO, -1.0, true) != null
 				rig.play("Sword_Idle" if (foes_near or lock) and not G.sheathed else "Idle", 0.3)
 				if rig.cur == "Sword_Idle" and rig.done(): rig.play("Sword_Idle", 0.2, 1.0, true)
-			qi = minf(Q, qi + 2.2 * dt)
+			qi = minf(Q, qi + 2.2 * G.qi_k() * dt)
 		"atk":
 			var c: Dictionary = combo_list()[atk]
 			var at := t * aspd()
@@ -742,17 +768,8 @@ func _physics_process(dt: float) -> void:
 			if G.lvl < G.LAST:
 				var x := minf(G.ess, G.need() * 0.085 * mult * dt)
 				G.ess -= x
-				G.cult = minf(G.need(), G.cult + x + G.qi_rate() * mult * dt)
-				G.ess = minf(G.ess, G.need() - G.cult)
+				G.gain_cult(x + G.qi_rate() * mult * dt)
 			if G.lvl < G.LAST: G.add_mast("qi", dt * (1.0 + 0.25 * log(mult) / log(2.0)))
-			# a full bar keeps gathering: the longer, the likelier a stage is leapt; now and then it breaks through unbidden
-			if G.full() and G.fatigue <= 20.0 and not Main.I.director.trib:
-				G.full_t += dt
-				if randf() < G.AUTO_BREAK_PER_SEC * dt and qi >= bt_cost(false):
-					Main.I.hud.banner("Spontaneous Breakthrough", "The gathered qi bursts its banks of its own accord.", 2.4)
-					qi -= bt_cost(false)
-					breach_from = "sit"
-					Main.I.director.break_through()
 			if randf() < dt * (34.0 if mult > 1.0 else 16.0):
 				var a := randf() * TAU; var r := randf_range(1.6, 3.6)
 				Fx.motes(global_position + Vector3(sin(a) * r, randf_range(0.2, 2.2), cos(a) * r), G.realm_data().aura, 1, 0.12, 0.9, 0.3)
@@ -778,7 +795,6 @@ func _physics_process(dt: float) -> void:
 				G.add_body(G.body_rate() * z.mult * dt)
 				G.add_mast("body", dt * (1.0 + 0.25 * log(z.mult) / log(2.0)))
 				G.add_mast("fist", dt * 0.25)
-				G.fatigue = minf(100.0, G.fatigue + z.tire * dt * (0.5 if G.buff("calm") > 1.0 else 1.0))
 			if wish.length() > 0.3 or guard_held: _stand()
 			draw_t += dt
 			if draw_t > 18.0:
@@ -801,12 +817,31 @@ func _physics_process(dt: float) -> void:
 		"breach":
 			var k := breach_k()
 			# the cost drains away over the channel
-			var drain := bt_cost(breach_body) / maxf(0.2, G.bt_time(breach_body)) * dt
-			if breach_body: hp = maxf(1.0, hp - drain)
+			# short of the body's requirement the whole requirement drains: the tempering kills you
+			var cost := bt_cost(breach_body) if (not breach_body or G.bfull()) else G.body_req(G.blvl) * 1.05
+			var drain := cost / maxf(0.2, G.bt_time(breach_body)) * dt
+			if breach_body:
+				hp -= drain
+				if hp <= 1.0:   # the body gives out at the last breath: the tempering fails and leaves you spent
+					hp = 1.0; G.fatigue = 100.0; _stand()
+					rig.play("Hit_Knockback", 0.05, 1.0, true); state = "hurt"; t = 0.0
+					Main.I.hud.banner("The tempering fails", "Your body gave out at its last breath. Exhausted: rest before trying again.", 3.2)
+					Sfx.play("hit_heavy", -2.0, 0.6); Fx.burst(chest(), Color("c01830"), 24, 3.0, 0.12, 0.6, 4.0)
+					G.changed.emit(); return
 			else: qi = maxf(0.0, qi - drain)
-			if randf() < dt * (20.0 + 60.0 * k):
-				var a := randf() * TAU; var r := lerpf(3.4, 0.6, k)
-				Fx.motes(global_position + Vector3(sin(a) * r, randf_range(0.2, 2.2), cos(a) * r), Color("ffb070") if breach_body else G.realm_data().aura, 1, 0.14, 0.6, -0.4)
+			# qi: you rise off the ground in a tightening spiral of qi under a growing pillar of light;
+			# body: you crouch and shake while blood-red sparks burst from the skin
+			var bc: Color = Color("ff6a3a") if breach_body else G.realm_data().aura
+			_bt_fx -= dt
+			if _bt_fx <= 0.0:
+				_bt_fx = lerpf(0.05, 0.015, k)
+				var sa := t * (5.0 + 10.0 * k)
+				for arm in 3:
+					var a := sa + arm * TAU / 3.0; var r := lerpf(3.2, 0.5, k)
+					Fx.motes(global_position + Vector3(cos(a) * r, lerpf(0.2, 2.6, fmod(t * 0.7 + arm * 0.33, 1.0)), sin(a) * r), bc, 1, 0.12, 0.5, -0.2 if breach_body else 2.5)
+				if not breach_body and k > 0.25: Fx.motes(global_position + Vector3(randf_range(-0.3, 0.3), 2.0 + randf() * 3.0, randf_range(-0.3, 0.3)), Color(bc, 0.9).lightened(0.4), 1, 0.2, 0.7, 6.0)
+				if breach_body and randf() < 0.3: Fx.burst(chest(), bc, 3, 3.0, 0.08, 0.3, 4.0)
+			if fmod(t, 1.0) < dt: Fx.ring(global_position + Vector3(0, 0.05, 0), bc, lerpf(4.0, 1.5, k), 0.6, 1.0 + 2.0 * k)
 			if wish.length() > 0.3 or guard_held:
 				_stand(); Main.I.hud.banner("Breakthrough abandoned", "", 1.3)
 			elif k >= 1.0:
@@ -868,24 +903,33 @@ func _physics_process(dt: float) -> void:
 		Fx.burst(global_position + Vector3(0, 0.1, 0), Color("a89878"), 8, 2.0, 0.45, 0.5, 1.0, 0.0, true)
 		Sfx.play("step", -6.0)
 	if global_position.y < -20.0: global_position = Main.I.world.arrays[0].pos + Vector3(0, 1, 0)
-	board.visible = ride and not cloud
-	cloud_fx.visible = ride and cloud
-	if ride and cloud:
-		cloud_fx.position = vis_pos - global_position
-		cloud_fx.rotation.y += 0.0
-		if randf() < 0.6: Fx.motes(global_position + Vector3(randf_range(-0.7, 0.7), -0.1, randf_range(-0.7, 0.7)), Color("e8f4ff"), 1, 0.22, 0.6, -0.4)
-	elif ride:
+	board.visible = ride
+	if ride:
 		# blade forward and flat, its middle under the feet (the hilt is the model's origin)
 		board.rotation = Vector3(PI * 0.5, yaw, 0)
 		_board_base = Vector3(0, 0.05, 0) - Basis(Vector3.UP, yaw) * Vector3(0, 0, 1.75)
 		if randf() < 0.5: Fx.motes(global_position + Vector3(0, 0.1, 0), Color("9fe9ff"), 1, 0.2, 0.5, 0.0)
-	if G.realm() > 0 and randf() < dt * (2.0 + G.realm() * 4.0):
-		Fx.motes(global_position + Vector3(randf_range(-0.5, 0.5), randf_range(0.1, 1.2), randf_range(-0.5, 0.5)), G.realm_data().aura, 1, 0.07, 0.9, 1.1)
+	_step_aura()
 	sync_rig(dt)
 	rig.visible = not (inv > 0.33 and inv < 1.9 and state != "slam" and state != "dead" and fmod(t * 30.0, 1.0) > 0.7)
 	_interact_scan()
 
+## Motes of the realm's colour rising round you, more with every realm up to one a tick.
+var _aura: GPUParticles3D
+var _aura_of := -1
+func _step_aura() -> void:
+	var r := G.realm()
+	if r > 0 and r != _aura_of:
+		_aura_of = r
+		if _aura == null:
+			_aura = Fx.stream(self, 0.07, 0.9)
+			var m := _aura.process_material as ParticleProcessMaterial
+			m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(0.5, 0.55, 0.5)
+		Fx.set_stream(_aura, minf(60.0, 2.0 + r * 4.0), 1.1, [G.realm_data().aura])
+	if _aura: _aura.global_position = global_position + Vector3(0, 0.65, 0); _aura.emitting = r > 0
+
 func _idle_visual(dt: float) -> void:
+	if _aura: _aura.emitting = false
 	if rig:
 		lotus.influence = move_toward(lotus.influence, 1.0 if state == "sit" else 0.0, dt * 3.0)
 		sync_rig(dt)

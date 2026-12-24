@@ -1,7 +1,7 @@
 class_name Outfits
 extends RefCounted
 ## Each path wears its own cut (tools/makehuman/build_chars.py OUTFIT hero_<m|f>_<path>) and colours; the
-## leaning picks the accents. Without a path the robe takes the realm's colours.
+## leaning picks the accents. The travelling sets pick up the realm colour in their edging.
 const PATH_LOOK := {
 	righteous = {robe = Color("eef0ec"), trim = Color("2c6f8a"), inner = Color("f7f5ef"), skirt = Color("e2eaee"), pants = Color("d9dcd4"),
 		motif = 0.75, motif_col = Color("ffffff"), thread = Color("d8e6ee")},
@@ -23,3 +23,19 @@ static func hero_id(female: bool, path: String) -> String:
 	var base := "hero_f" if female else "hero_m"
 	var id := base + ("_" + path if path != "" else "")
 	return id if ResourceLoader.exists("res://assets/chars/mh/%s.gltf" % id) else base
+
+## The player and the model viewer share the same layered colours.
+static func hero_look(female: bool, path: String, sub: String, realm: Dictionary) -> Dictionary:
+	var look := {mh = hero_id(female, path), female = female, hair = Color("1c191a")}
+	if PATH_LOOK.has(path):
+		look.merge(PATH_LOOK[path])
+	elif female:
+		look.merge({robe = Color("d3c9b2"), trim = Color("244141").lerp(realm.trim, 0.32),
+			inner = Color("e6ddc8"), skirt = Color("426761"), sash = Color("763d37"), thread = Color("ae945e"),
+			motif_col = Color("aa9472"), motif = 0.7, pants = Color("343737")})
+	else:
+		look.merge({robe = Color("394854"), trim = Color("18232a").lerp(realm.trim, 0.22),
+			inner = Color("c3baa3"), cape = Color("252932"), sash = Color("793831"), thread = Color("967749"),
+			motif_col = Color("6c7776"), motif = 0.52, leather = Color("4d352b"), pants = Color("26252a")})
+	look.merge(SUB_LOOK.get(sub, {}), true)
+	return look

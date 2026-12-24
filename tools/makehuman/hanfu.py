@@ -747,10 +747,11 @@ def dress(body_obj, arm, spec):
 	trunk_skin = Skinner(b, b.trunk & (b.co[:, 2] > b.z_ankle + 0.05))
 	all_skin = Skinner(b, b.visible)
 	pieces = []
+	hero = spec.get("hero", False)
 	kind = spec.get("kind", "robe")
 	z_chest = b.z_chest
 	sash_w = spec.get("sash_w", 0.075)
-	top_z = b.z_neck + 0.012
+	top_z = b.z_neck + (0.044 if hero else 0.012)
 
 	def skirt_chains(R, z0, n=16, segs=4):
 		names = []
@@ -789,6 +790,9 @@ def dress(body_obj, arm, spec):
 		outer = Robe(b, top_z, apex_z, -0.3, hem, ease=spec.get("ease", 0.022 if kind == "robe" else 0.05), flare=spec.get("flare", 0.14 if kind == "robe" else 0.22),
 		             sash_z=sash_z, folds=spec.get("folds", 0.035),
 		             pleats=spec.get("pleats", 0), base=0.017)
+		if hero:
+			# Allow the front panel to clear the knee on the leading leg.
+			outer.rr += (np.clip((sash_z - outer.Z) / 0.18, 0, 1) * 0.032)[:, None]
 		cut = sash_z - 0.03
 		lay = LAYOUTS[spec.get("layout", "slit4")]
 		front_edge = [t for c, t, _, _ in lay if c == "FL"]
@@ -796,6 +800,12 @@ def dress(body_obj, arm, spec):
 		pieces.append(outer.band_top("collar", "g_trim", 0.05, weigh=trunk_w))
 		pieces.append(outer.band_closure("closure", "g_trim", 0.042, weigh=trunk_w, bot=sash_z, th_end=front_edge[0] if front_edge else None))
 		layers = [dict(mat="g_outer", hem_w=trim_w, edge=edge)]
+		if spec.get("hide_skirt"):
+			layers.append(dict(mat="g_leather", out=0.024, hem=0.105, hem_w=0.03, edge=0.024, trim_mat="g_leather_trim"))
+		if spec.get("jacket"):
+			# Cut the pleated skirt and overlapping jacket on the same panel chains.
+			layers[0]["mat"] = "g_skirt"
+			layers.append(dict(mat="g_outer", out=0.021, hem=b.z_hip-0.18-hem, hem_w=0.036, edge=0.019))
 		if vest:   # a sheer sleeveless over-robe, open down the front
 			layers.append(dict(mat="g_gauze", out=0.012, hem=-0.03, clip=(0.62, TAU - 0.62), trim=True, hem_w=0.035, edge=0.022, trim_mat="g_gauze_trim"))
 			pieces.append(outer.piece("vest", "g_gauze", weigh=trunk_w, bot=cut, rows=6, cols=22, rng=(0.62, TAU - 0.62), out=0.012))
@@ -845,8 +855,31 @@ def dress(body_obj, arm, spec):
 	sash_out = 0.018 + (0.016 if vest else 0.0) + (0.024 if spec.get("tassets") else 0.0)
 	sash_mat = "g_leather" if spec.get("belt") else "g_sash"
 	pieces.append(sash_R.band_rows("sash", sash_mat, sz - sash_w * 0.5, sz + sash_w * 0.5, out=sash_out, weigh=trunk_w))
-	kth = spec.get("knot_th", 0.12)
-	K = sash_R.at(kth, sz, sash_out + 0.008)
+	if hero:
+		# Piped lapels, a narrow woven belt over the silk sash and a setting for the jade clasp.
+		lapel = top if kind == "ruqun" else outer
+		pieces.append(lapel.band_top("piping", "g_gold", 0.005, out=0.015, weigh=trunk_w))
+		# Interpolate across the actual sash, so fittings sit above the cinched waist.
+		def belt_point(th, dz, out):
+			lo = sash_R.at(th, sz - sash_w/2, sash_out + out)
+			hi = sash_R.at(th, sz + sash_w/2, sash_out + out)
+			return lo.lerp(hi, 0.5 + dz/sash_w)
+		def fitting(mat, center, dy, dx, out):
+			n = 28 if dx == math.pi else 6
+			angles = [sash_R.apex_th + TAU*i/n if dx == math.pi else dx*(2*i/n-1) for i in range(n+1)]
+			pc = Piece("fitting", mat)
+			pc.grid([[belt_point(th, center+dy*side, out) for th in angles] for side in (-1,1)],
+			        [[(i/n*6, j) for i in range(n+1)] for j in range(2)])
+			for k,p in enumerate(pc.v): pc.w[k] = trunk_w(p, None)
+			pieces.append(pc)
+		for dz in (-sash_w/2+0.009, sash_w/2-0.009):
+			fitting("g_gold", dz, 0.002, math.pi, 0.004)
+		fitting("g_trim", 0, 0.016, math.pi, 0.005)
+		fitting("g_gold", 0, 0.028, 0.21, 0.012)
+		fitting("g_trim", 0, 0.023, 0.17, 0.016)
+		fitting("g_jade", 0, 0.015, 0.1, 0.02)
+	kth = spec.get("knot_th", 0.58 if hero else 0.12)
+	K = belt_point(kth, 0, 0.017) if hero else sash_R.at(kth, sz, sash_out + 0.008)
 	rad = Vector((math.sin(kth), -math.cos(kth), 0)); tan = Vector((math.cos(kth), math.sin(kth), 0))
 	for side in (-1, 1):
 		loop = [K + tan * side * (0.04 + 0.038 * math.cos(a)) + Vector((0, 0, 0.026 * math.sin(a))) + rad * (0.008 * math.cos(a) + 0.004)
@@ -866,16 +899,16 @@ def dress(body_obj, arm, spec):
 				out = sash_out - 0.002 + 0.02 * k / n
 				pts.append(sash_R.at(th, z, out)); nrm.append(Vector((math.sin(th), -math.cos(th), 0)))
 			cpts = [pts[0], pts[n // 4], pts[n // 2], pts[3 * n // 4], pts[n]]
-			cn = chains.add("cl_ribbon%d" % (0 if side < 0 else 1), cpts, "pelvis")
+			cn = None if hero else chains.add("cl_ribbon%d" % (0 if side < 0 else 1), cpts, "pelvis")
 			rw = spec.get("ribbon_w", 0.042)
 			wd = [rw * (1.0 - 0.55 * smooth(0.6, 1.0, k / n) if jag else 1.0) for k in range(n + 1)]
 			pc = strip("ribbon%d" % side, "g_sash", pts, wd, nrm, 4.0)
-			for k in range(len(pc.v)):
+			for k in range(0 if hero else len(pc.v)):
 				sp = (k % (n + 1)) / n
 				pc.w[k] = top4(blend(trunk_w(pts[0], None), chain_w(cn, None, sp), smooth(0.0, 0.12, sp)))
 			pieces.append(pc)
 	if spec.get("jade", False):
-		th = 0.8
+		th = -0.83 if hero else 0.8
 		z0 = sz - sash_w * 0.5
 		top_p = sash_R.at(th, z0, sash_out - 0.004)
 		# hang clear of the flaring skirt below
@@ -883,13 +916,13 @@ def dress(body_obj, arm, spec):
 		cord = [sash_R.at(th, z0 - 0.14 * k / 6, sash_out - 0.004 + (lay_out - sash_out + 0.004) * smooth(0, 6, k)) for k in range(7)]
 		disc_c = cord[-1] + Vector((0, 0, -0.03))
 		tail = [sash_R.at(th, disc_c.z - 0.03 - 0.11 * k / 6, lay_out + 0.004) for k in range(7)]
-		cn = chains.add("cl_jade", [top_p, cord[-1], tail[-1]], "pelvis")
+		cn = None if hero else chains.add("cl_jade", [top_p, cord[-1], tail[-1]], "pelvis")
 		rad = Vector((math.sin(th), -math.cos(th), 0))
 		pc = strip("cord", "g_sash", cord, [0.006] * 7, [rad] * 7, 4.0)
-		for k in range(len(pc.v)): pc.w[k] = chain_w(cn, None, (k % 7) / 6 * 0.5)
+		for k in range(0 if hero else len(pc.v)): pc.w[k] = chain_w(cn, None, (k % 7) / 6 * 0.5)
 		pieces.append(pc)
 		pc = strip("tassel", "g_sash", tail, [0.012 + 0.012 * k / 6 for k in range(7)], [rad] * 7, 8.0)
-		for k in range(len(pc.v)): pc.w[k] = chain_w(cn, None, 0.5 + (k % 7) / 6 * 0.5)
+		for k in range(0 if hero else len(pc.v)): pc.w[k] = chain_w(cn, None, 0.5 + (k % 7) / 6 * 0.5)
 		pieces.append(pc)
 		up = Vector((0, 0, 1)); side_v = rad.cross(up)
 		P = []; UV = []
@@ -898,9 +931,29 @@ def dress(body_obj, arm, spec):
 			P.append([disc_c + (side_v * math.cos(TAU * i / 8) + up * math.sin(TAU * i / 8)) * max(rr, 0.006 if j else 0.0) + rad * 0.004 * math.cos(j / 2 * 1.5) for i in range(8)])
 			UV.append([(0.5 + 0.5 * math.cos(TAU * i / 8) * j / 2, 0.5 + 0.5 * math.sin(TAU * i / 8) * j / 2) for i in range(8)])
 		pc = Piece("jade", "g_jade"); pc.grid(P, UV, wrap=True)
-		for k in range(len(pc.v)): pc.w[k] = {cn[0]: 0.3, cn[1]: 0.7}
+		for k in range(0 if hero else len(pc.v)): pc.w[k] = {cn[0]: 0.3, cn[1]: 0.7}
 		pieces.append(pc)
 
+	if hero:
+		# Stitch the ties and jade to the moving panels. Separate pendulums disappear
+		# under the leading flap as soon as the wearer moves.
+		for tag, labels in (("FL", ("ribbon",)), ("FR", ("jade","cord","tassel"))):
+			panel = next(pc for pc in pieces if pc.name == "flap_a"+tag+"0")
+			kd = kdtree.KDTree(len(panel.v))
+			for i,p in enumerate(panel.v): kd.insert(p,i)
+			kd.balance()
+			for pc in pieces:
+				if not pc.name.startswith(labels): continue
+				for i,p in enumerate(pc.v):
+					w = {}; tot = 0
+					for q,k,d in kd.find_n(p,4):
+						wt = 1/max(0.005,d)**2
+						w = blend(w, panel.w[k], wt/(wt+tot)); tot += wt
+					pc.w[i] = top4(w)
+					if p.z < sz:
+						th = math.atan2(p.x, -(p.y-b.ycen(p.z)))
+						min_r = sash_R.R(p.z,th) + (0.054 if spec.get("jacket") else 0.043)
+						p += Vector((math.sin(th),-math.cos(th),0))*max(0,min_r-math.hypot(p.x,p.y-b.ycen(p.z)))
 	# sleeves
 	sleeves = spec.get("sleeves", "wide")
 	if sleeves != "none":
@@ -919,6 +972,14 @@ def dress(body_obj, arm, spec):
 				pc = Piece("bracer_" + sl.s, "g_leather"); pc.grid(P, UV, wrap=True, flip=True)
 				for k in range(len(pc.v)): pc.w[k] = {"lowerarm_" + sl.s: 1.0}
 				pieces.append(pc)
+				if hero:
+					for mid, half, mat in [(t0+0.02,0.018,"g_trim"),(t0+0.04,0.005,"g_gold"),
+					                       (0.875,0.008,"g_trim"),(0.94,0.006,"g_gold"),(0.96,0.013,"g_trim")]:
+						ts = [mid-half, mid+half]
+						P = [[sl.point(t, TAU*i/nphi, 0.017) for i in range(nphi)] for t in ts]
+						pc = Piece("bracer_band",mat); pc.grid(P, UV[:2], wrap=True, flip=True)
+						pc.w = [{"lowerarm_"+sl.s:1.0}] * len(pc.v)
+						pieces.append(pc)
 	if spec.get("bracers") and sleeves == "none":
 		# leather wrist guards from mid-forearm to the wrist, over a narrow sleeve or the bare arm
 		def fore_t(i):
@@ -990,7 +1051,7 @@ def dress(body_obj, arm, spec):
 		# (trousers tuck into the boot: it overlaps their hem and sits a little wider)
 		pants = spec.get("pants", False)
 		top = b.z_ankle + 0.21 if pants else b.z_knee - 0.03
-		pieces.append(shell(b, "boots", "g_boots", lambda i: (dom[i].startswith(("foot", "ball", "calf"))) and b.co[i][2] < top, 0.032 if pants else 0.022, smooth_it=24))
+		pieces.append(shell(b, "boots", "g_boots", lambda i: (dom[i].startswith(("foot", "ball", "calf"))) and b.co[i][2] < top, (0.019 if hero else 0.032) if pants else 0.022, smooth_it=24))
 	# trousers for everyone: full-length for trouser outfits, from inside the knee boot up under a robe or skirt,
 	# so a kick, a stride or a cross-legged sit shows cloth legs instead of a gap (the bare legs stay hidden)
 	full = spec.get("pants", False)
@@ -1010,7 +1071,7 @@ def dress(body_obj, arm, spec):
 	hide = [i for i in range(len(b.co)) if (b.trunk[i] and dom[i].startswith(("pelvis", "spine", "clavicle")) and hide_lo < b.co[i][2] < hide_hi)
 	        or (sleeves != "none" and dom[i].startswith("upperarm"))   # sleeves always cover the upper arm
 	        or (spec.get("boots", True) and dom[i].startswith(("foot", "ball")))   # the low-poly body's toes would poke through
-	        or (legs_hidden and dom[i].startswith(("thigh", "calf")) and b.co[i][2] > b.z_ankle + 0.06)]
+	        or (legs_hidden and dom[i].startswith(("thigh", "calf")) and (hero or b.co[i][2] > b.z_ankle + 0.06))]
 	g.remove(hide)
 
 	if spec.get("hair"):
@@ -1035,7 +1096,7 @@ def dress(body_obj, arm, spec):
 	obs = [pc.build(arm, coll) for pc in pieces]
 	for o in obs:   # body-copy shells come in at body resolution: thin them to the low-poly budget
 		if o.name.startswith(("boots", "pants", "bracers", "fur", "wraps")):
-			m = o.modifiers.new("lp", "DECIMATE"); m.decimate_type = "COLLAPSE"; m.ratio = 0.12
+			m = o.modifiers.new("lp", "DECIMATE"); m.decimate_type = "COLLAPSE"; m.ratio = 0.32 if hero else 0.12
 			bpy.context.view_layer.objects.active = o
 			bpy.ops.object.modifier_move_to_index(modifier="lp", index=0)
 			bpy.ops.object.modifier_apply(modifier="lp")

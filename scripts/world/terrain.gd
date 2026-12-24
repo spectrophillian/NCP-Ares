@@ -22,6 +22,13 @@ const SHRINE_H := 3.0
 const FOREST := Vector2(210, -40)
 const SUMMIT := Vector2(30, 330)
 const SUMMIT_H := 78.0
+# the Frost Pass: a broad flat shelf on the summit's north-east flank, with graded stairways up from the valley
+# and on up to the summit gate (ramps: [from, to, height from, height to, half width])
+const FROST := Vector2(70, 282)
+const FROST_R := Vector2(48, 28)
+const FROST_H := 60.0
+const FROST_RAMPS := [[Vector2(112, 210), Vector2(80, 238), 12.0, 37.0, 4.6], [Vector2(80, 238), Vector2(52, 266), 37.0, 60.0, 4.6],
+	[Vector2(92, 292), Vector2(66, 333), 60.0, 78.0, 4.6]]
 const BRIDGE := Vector2(0, -6)
 
 # The outer lands: a ring beyond the valley's mountain wall (r ~580-790), reached through four passes,
@@ -126,10 +133,17 @@ static func _raw(x: float, z: float, n1: FastNoiseLite, n2: FastNoiseLite, n3: F
 	h = lerpf(CAMP_H, h, _ss(0.75, 1.5, ec))
 	var es := _ell(p, SHRINE, Vector2(42, 42))
 	h = lerpf(SHRINE_H, h + 8.0 * (1.0 - _ss(1.0, 2.2, es)), _ss(0.8, 1.25, es))
-	var em := _ell(p, SUMMIT, Vector2(36, 36))
+	var em := _ell(p, SUMMIT, Vector2(42, 42))
 	var lift := SUMMIT_H * (1.0 - _ss(1.0, 3.2, em))
 	if lift > 0.0: h = maxf(h, lift)   # only near the summit; a bare maxf() flattened the river bed to 0
+	var ef := _ell(p, FROST, FROST_R)   # the Frost Pass shelf, cut into the summit's flank (the summit top stays above)
+	h = lerpf(FROST_H, h, _ss(0.88, 1.35, ef))
 	h = lerpf(SUMMIT_H, h, _ss(0.85, 1.05, em))
+	for rp in FROST_RAMPS:   # stairways: cut and filled to an even grade
+		var a: Vector2 = rp[0]; var b: Vector2 = rp[1]
+		var ab := b - a; var tq := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+		var dl := p.distance_to(a + ab * tq)
+		if dl < rp[4] + 7.0: h = lerpf(lerpf(rp[2], rp[3], tq), h, _ss(rp[4], rp[4] + 7.0, dl))
 	# level ground for the settlements and the rival sects' compounds
 	if r > 560.0:
 		for t in settlements():
@@ -143,6 +157,9 @@ static func _raw(x: float, z: float, n1: FastNoiseLite, n2: FastNoiseLite, n3: F
 			var c: Vector2 = PATH_HALLS[k].pos
 			var e4 := p.distance_to(c) / RIVAL_R
 			if e4 < 1.6: h = lerpf(_site_h(c, n1, n2) + 2.0, h, _ss(0.8, 1.5, e4))
+		for v in Vistas.list():
+			var e5 := p.distance_to(v.pos) / Vistas.R
+			if e5 < 1.6: h = lerpf(_site_h(v.pos, n1, n2) + 1.0, h, _ss(0.8, 1.5, e5))
 	return h
 
 static func build_paths() -> void:
@@ -155,7 +172,7 @@ static func build_paths() -> void:
 		road.call([Vector2(0, 70), Vector2(-60, 82), Vector2(-120, 98), Vector2(-165, 104), CAMP]),
 		road.call([Vector2(0, 70), Vector2(60, 60), Vector2(120, 30), Vector2(170, 10), Vector2(240, -20)]),
 		road.call([Vector2(120, 30), Vector2(150, 80), Vector2(172, 125), SHRINE]),
-		road.call([Vector2(0, 70), Vector2(10, 140), Vector2(20, 200), Vector2(55, 245), Vector2(62, 280), Vector2(45, 305), SUMMIT]),
+		road.call([Vector2(0, 70), Vector2(10, 140), Vector2(20, 200), Vector2(70, 206), Vector2(112, 210), Vector2(80, 238), Vector2(52, 266), Vector2(70, 284), Vector2(92, 292), Vector2(66, 333), SUMMIT]),
 	]
 	# out through the passes to the settlements
 	var tw := settlements()
@@ -204,6 +221,7 @@ static func generate() -> void:
 	var n2 := FastNoiseLite.new(); n2.seed = 8; n2.frequency = 0.03; n2.fractal_octaves = 3
 	var n3 := FastNoiseLite.new(); n3.seed = 21; n3.frequency = 0.006; n3.fractal_octaves = 5; n3.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	build_paths(); _stamp_paths()
+	Vistas.list()   # built here, once: the height rows below read it from many threads at once
 	# rows on worker threads: each writes its own row array, joined afterwards
 	_rows.resize(N)
 	var task := WorkerThreadPool.add_group_task(Terrain._height_row.bind(n1, n2, n3), N, -1, true, "terrain heights")
@@ -296,6 +314,7 @@ static func _splat_row(iz: int, n2: FastNoiseLite) -> void:
 				for t in settlements(): road = maxf(road, 0.8 * (1.0 - _ss(TOWN_R * 0.55, TOWN_R * 0.95, p.distance_to(t.pos))))
 				for k in ["blood", "fang"]: paved = maxf(paved, 1.0 - _ss(RIVAL_R * 0.7, RIVAL_R * 0.82, p.distance_to(SECT_HOMES[k].pos)))
 				for k in PATH_HALLS: paved = maxf(paved, 1.0 - _ss(RIVAL_R * 0.7, RIVAL_R * 0.82, p.distance_to(PATH_HALLS[k].pos)))
+				for v in Vistas.list(): paved = maxf(paved, 1.0 - _ss(Vistas.R * 0.75, Vistas.R * 0.9, p.distance_to(v.pos)))
 			var col := Color(maxf(road * 0.95, shrine * 0.5 * fn), forest * (1.0 - road), paved, river)
 			row[ix * 4] = col.r8; row[ix * 4 + 1] = col.g8; row[ix * 4 + 2] = col.b8; row[ix * 4 + 3] = col.a8
 	_rows[iz] = row
@@ -311,6 +330,22 @@ func build(mat: Material) -> void:
 			var hl := h_at_grid(ix - 1, iz); var hr := h_at_grid(ix + 1, iz); var hd := h_at_grid(ix, iz - 1); var hu := h_at_grid(ix, iz + 1)
 			nrm[iz * N + ix] = Vector3(hl - hr, 2.0 * RES, hd - hu).normalized()
 	var chunks := (N - 1) / CHUNK
+	# distant chunks use every 2nd, then every 4th height; a skirt hangs from their edges so no gap shows between levels
+	var coarse := {}
+	for step: int in [2, 4]:
+		var ix2 := PackedInt32Array(); var w2 := CHUNK + 1; var c2 := CHUNK / step
+		for j in c2:
+			for i in c2:
+				var a := (j * w2 + i) * step; var r := a + step; var d := a + w2 * step
+				if (i + j) % 2 == 0: ix2.append_array([a, r, d, r, d + step, d])
+				else: ix2.append_array([a, d + step, d, a, r, d + step])
+		for side in 4:   # skirt vertices follow the grid, one row per side
+			for i in c2:
+				var e0: int = [i * step, CHUNK * w2 + i * step, i * step * w2, i * step * w2 + CHUNK][side]
+				var e1: int = [(i + 1) * step, CHUNK * w2 + (i + 1) * step, (i + 1) * step * w2, (i + 1) * step * w2 + CHUNK][side]
+				var s0 := w2 * w2 + side * w2 + i * step; var s1 := s0 + step
+				ix2.append_array([e0, s0, e1, e1, s0, s1] if side == 0 or side == 3 else [e0, e1, s0, e1, s1, s0])
+		coarse[Builder.lod_edge(130.0 if step == 2 else 300.0)] = ix2
 	for cz in chunks:
 		for cx in chunks:
 			var v := PackedVector3Array(); var nn := PackedVector3Array(); var idx := PackedInt32Array()
@@ -325,9 +360,13 @@ func build(mat: Material) -> void:
 					# alternate the diagonal for a less striped look
 					if (i + j) % 2 == 0: idx.append_array([a, a + 1, a + w, a + 1, a + w + 1, a + w])
 					else: idx.append_array([a, a + w + 1, a + w, a, a + 1, a + w + 1])
+			for side in 4:
+				for i in w:
+					var e: int = [i, CHUNK * w + i, i * w, i * w + CHUNK][side]
+					v.append(v[e] - Vector3(0, 4.0, 0)); nn.append(nn[e])
 			var arr := []; arr.resize(Mesh.ARRAY_MAX)
 			arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nn; arr[Mesh.ARRAY_INDEX] = idx
-			var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], coarse)
 			var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # self-shadowing acnes under vertex lighting
 			mi.visibility_range_end = 1000.0   # past this the fog has swallowed it (scaled by the view-distance option)

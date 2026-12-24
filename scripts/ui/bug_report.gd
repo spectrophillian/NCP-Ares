@@ -43,7 +43,7 @@ static func _state() -> String:
 	s += "- terrain height here %.2f, swimming %s, riding %s\n" % [Terrain.h(p.global_position.x, p.global_position.z), str(p.get("swimming")), str(p.get("ride"))]
 	s += "- camera at %s looking %s\n" % [_v(m.cam.cam.global_position), _v(-m.cam.cam.global_basis.z)]
 	s += "- character \"%s\" (save %s)\n" % [G.char_name, G.slot]
-	s += "- qi lvl %d (%s %s), cult %s/%s, essence %s; body lvl %d (%s), %s/%s; fatigue %d\n" % [G.lvl, G.realm_data().n, G.stage_name(), G.fmt(G.cult), G.fmt(G.need()), G.fmt(G.ess), G.blvl, G.body_name(), G.fmt(G.bpts), G.fmt(G.bneed()), int(G.fatigue)]
+	s += "- qi lvl %d (%s %s), cult %s/%s, essence %s; body lvl %d (%s), %s/%s; fatigue %d\n" % [G.lvl, G.qname(), G.stage_name(), G.fmt(G.cult), G.fmt(G.need()), G.fmt(G.ess), G.blvl, G.body_name(), G.fmt(G.bpts), G.fmt(G.bneed()), int(G.fatigue)]
 	s += "- path `%s`/`%s`, rep %s, core %d, blood %d, method %s tier %d, dark `%s` %d\n" % [G.path, G.sub, G.fmt(G.rep), G.core, G.blood, G.method, G.method_tier(), G.dark, G.dark_n]
 	s += "- stones %s, merit %d, kills %d\n" % [G.fmt(G.stones), G.merit, G.kills]
 	s += "- mission `%s` %d, met elder %s, won %s, play time %ds\n" % [G.mission, G.mission_n, str(G.met_elder), str(G.won), int(G.time)]
@@ -56,8 +56,7 @@ static func _state() -> String:
 	s += "- foes alive: %d; nearest:\n" % foes.size()
 	for e in foes.slice(0, 6):
 		s += "  - %s lv%d at %s, %.1f m, hp %d/%d, awake %s, state `%s`\n" % [e.type, e.lv, _v(e.global_position), e.global_position.distance_to(p.global_position), e.hp, e.max_hp, str(e.awake), e.s]
-	var vp := m.get_viewport().get_viewport_rid()
-	s += "- fps %d, gpu %.1f ms, window %s, %s\n" % [Engine.get_frames_per_second(), RenderingServer.viewport_get_measured_render_time_gpu(vp), str(DisplayServer.window_get_size()), RenderingServer.get_video_adapter_name()]
+	s += "- fps %d, gpu %.1f ms, window %s, %s\n" % [Engine.get_frames_per_second(), m.world.atmo.gpu_ms() if m.world and m.world.atmo else 0.0, str(DisplayServer.window_get_size()), RenderingServer.get_video_adapter_name()]
 	return s
 
 static func _log_tail(n: int) -> String:

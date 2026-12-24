@@ -63,8 +63,7 @@ func _look(id: String) -> Dictionary:
 	var l := {mh = id, sword = true, female = id.begins_with("hero_f") or id in ["disciple_f", "alchemist", "keeper"]}
 	if id.begins_with("hero"):
 		var path := id.get_slice("_", 2)
-		l.robe = Color("5f8f80"); l.trim = Color("1d4446"); l.pants = Color("cdc6b6") if l.female else Color("3e3b36"); l.skirt = Color("5f8f80").lerp(Color("efe9da"), 0.75)
-		l.merge(Outfits.PATH_LOOK.get(path, {}), true)
+		l.merge(Outfits.hero_look(l.female, path, "", {trim = Color("1c6f7d")}), true)
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("sub="): l.merge(Outfits.SUB_LOOK.get(a.substr(4), {}), true)
 		return l

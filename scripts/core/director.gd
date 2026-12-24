@@ -15,12 +15,14 @@ var boss: Foe = null
 var boss_engaged := false
 var boss_t := 0.0
 var elite_dead := {}     # elite type -> G.time it died: they return only after ELITE_RESPAWN
-const ELITE_RESPAWN := 300.0
+const ELITE_RESPAWN := 30.0    # overworld bosses return 30 s after they fall
+const FOE_RESPAWN := 4.0       # every regular foe: 4 s after one dies, another takes its place
 const BOSS_RESPAWN := 240.0
 var orb_mesh: Mesh
 var stone_mesh: Mesh
 var bolt_mesh: Mesh
 var sword_mesh: Node3D
+var _volley := []
 
 func _ready() -> void:
 	var om := SphereMesh.new(); om.radius = 0.1; om.height = 0.2; om.radial_segments = 8; om.rings = 4
@@ -65,9 +67,9 @@ func populate() -> void:
 func near_cultivation(x: float, z: float) -> bool:
 	var w := world()
 	for a in w.arrays:
-		if Vector2(x - a.pos.x, z - a.pos.z).length() < a.r + 14.0: return true
+		if Vector2(x - a.pos.x, z - a.pos.z).length() < a.r + 32.0: return true
 	for t in w.train_zones:
-		if Vector2(x - t.pos.x, z - t.pos.z).length() < t.r + 14.0: return true
+		if Vector2(x - t.pos.x, z - t.pos.z).length() < t.r + 32.0: return true
 	return false
 
 func _spawn_in(z: Dictionary) -> void:
@@ -75,36 +77,74 @@ func _spawn_in(z: Dictionary) -> void:
 		var a := randf() * TAU; var rr := randf_range(0.0, z.r * (1.0 if z.has("y") else 1.0 + i / 20.0))   # widen the search if the middle is off limits
 		var x: float = z.pos.x + sin(a) * rr; var zz: float = z.pos.y + cos(a) * rr
 		if not z.has("y") and (Terrain.h(x, zz) < 1.0 or near_cultivation(x, zz)): continue
+		if z.get("shelf", false) and Terrain._ell(Vector2(x, zz), Terrain.FROST, Terrain.FROST_R) > 0.8: continue   # Frost Pass foes stay on the shelf
 		# every zone has its own fixed levels: foes no longer grow with you
 		var lv: int = randi_range(z.lvr[0], z.lvr[1]) if z.has("lvr") else clampi(G.lvl + z.lv + randi_range(-1, 1), z.get("min", 0), G.LAST)
 		var kind: String = z.kinds[randi() % z.kinds.size()]
 		# elites: rarer, tougher foes that carry technique manuals; one of each per zone at a time
-		if z.has("elite") and randf() < z.get("elite_p", 0.15):
-			var ek: String = z.elite[randi() % z.elite.size()]
-			var alive := foes.filter(func(f): return is_instance_valid(f) and f.alive() and f.type == ek).size()
-			var rested: bool = G.time - float(elite_dead.get(ek, -9999.0)) > ELITE_RESPAWN
-			if alive == 0 and rested: kind = ek; lv = clampi((z.lvr[1] + 2) if z.has("lvr") else lv + 1, 0, G.LAST)
+		# overworld bosses: each zone keeps its own; back 30 s after it falls
+		if z.has("elite"):
+			var ek: String = z.elite[0] if z.has("boss") else z.elite[randi() % z.elite.size()]
+			var alive := foes.filter(func(f): return is_instance_valid(f) and f.alive() and f.stats.get("elite", false) and f.zone == z.id).size()
+			var rested: bool = G.time - float(elite_dead.get(z.id, -9999.0)) > ELITE_RESPAWN
+			if alive == 0 and rested and (z.has("boss") or randf() < maxf(0.35, z.get("elite_p", 0.15))):
+				kind = ek; lv = clampi((z.lvr[1] + 2) if z.has("lvr") else lv + 1, 0, G.LAST)
 		spawn(kind, Vector3(x, float(z.y) if z.has("y") else Terrain.h(x, zz) + 0.3, zz), lv, z.id)
 		return
 
 func _step_spawns(dt: float) -> void:
 	if trib: return
 	var p := player()
+	var alive_in := {}   # one pass over the foes, not one per zone
+	for e in foes:
+		if is_instance_valid(e) and e.alive(): alive_in[e.zone] = int(alive_in.get(e.zone, 0)) + 1
+	var spawned := false   # at most one foe a frame: a body is costly to build, and zones fall due together
 	for z in world().spawn_zones:
-		var alive := 0
-		for e in foes:
-			if is_instance_valid(e) and e.alive() and e.zone == z.id: alive += 1
-		if alive >= z.max: zone_t[z.id] = 0.0; continue
+		if int(alive_in.get(z.id, 0)) >= z.max: zone_t[z.id] = 0.0; continue
+		# a ground far from you lies dormant (no point building bodies nobody sees); come near and it fills
+		# straight up, a foe a frame, so it is always full when you arrive
+		var zy: float = z.get("y", p.global_position.y)
+		var dz: float = Vector3(p.global_position.x - z.pos.x, p.global_position.y - zy, p.global_position.z - z.pos.y).length() - z.r
+		if dz > SLEEP_R + 40.0: zone_t[z.id] = FOE_RESPAWN + 1.0; continue
 		zone_t[z.id] = zone_t.get(z.id, 0.0) + dt
-		var far: bool = Vector2(p.global_position.x - z.pos.x, p.global_position.z - z.pos.y).length() > z.r + 30.0
-		if zone_t[z.id] > (4.0 if far else float(z.get("respawn", 12.0))):
-			zone_t[z.id] = 0.0; _spawn_in(z)
+		if zone_t[z.id] > FOE_RESPAWN and not spawned:
+			zone_t[z.id] = 0.0 if dz < SLEEP_R * 0.5 else FOE_RESPAWN + 1.0; _spawn_in(z); spawned = true
+	_arena_storm(dt, p)
 	if G.lvl >= G.BOSS_LVL and not G.won and (boss == null or not is_instance_valid(boss)):
 		boss_t += dt
 		if boss_t > (2.0 if not elite_dead.has("boss") else BOSS_RESPAWN):
 			var c := Terrain.SUMMIT
-			boss = spawn("boss", Vector3(c.x, Terrain.SUMMIT_H + 0.5, c.y + 8.0), G.BOSS_LVL + 4, "summit")
+			boss = spawn("boss", Vector3(c.x, Terrain.SUMMIT_H + 0.5, c.y + 8.0), G.BOSS_FIGHT_LVL, "summit")
 			boss_engaged = false
+
+## The Crimson Elder's arena commands the sky: a thunderstorm while you stand in it, lightning striking the stones.
+var arena_bolt_t := 0.0
+func _arena_storm(dt: float, p: Player) -> void:
+	var atmo = Main.I.world.atmo
+	var c := Terrain.SUMMIT
+	var inside := Vector2(p.global_position.x - c.x, p.global_position.z - c.y).length() < 36.0 and p.global_position.y > Terrain.SUMMIT_H - 6.0
+	if inside:
+		if atmo.forced != "thunder":
+			atmo.forced = "thunder"
+			Main.I.hud.toast("The sky over the summit boils into a storm.", Color("c8d6ff"))
+		arena_bolt_t -= dt
+		if arena_bolt_t <= 0.0:
+			arena_bolt_t = randf_range(0.8, 2.2)
+			var a := randf() * TAU; var r := randf_range(6.0, 30.0)
+			var at := Vector3(c.x + cos(a) * r, Terrain.SUMMIT_H + 0.3, c.y + sin(a) * r)
+			Fx.bolt(at); Fx.ring(at, Color("dff1ff"), 2.4, 0.3); atmo.flash(0.8)
+			Sfx.play("thunder", -4.0, randf_range(0.8, 1.1), 0.0)
+	elif atmo.forced == "thunder":
+		atmo.forced = ""; atmo.weather_t = 30.0
+
+## Debug: bring the Crimson Elder back to the summit right now (fresh, at full health), even after a win.
+func respawn_boss() -> Foe:
+	if boss != null and is_instance_valid(boss): boss.queue_free()
+	G.won = false
+	var c := Terrain.SUMMIT
+	boss = spawn("boss", Vector3(c.x, Terrain.SUMMIT_H + 0.5, c.y + 8.0), G.BOSS_LVL + 4, "summit")
+	boss_engaged = false; boss_t = 0.0
+	return boss
 
 func engage_boss() -> void:
 	boss_engaged = true
@@ -123,12 +163,13 @@ func draw_challenger(at: Vector3) -> bool:
 func calm_foes() -> void:
 	for e in foes:
 		if not is_instance_valid(e): continue
-		e.awake = false; e.s = "idle"
+		e.awake = false; e.s = "idle"; if e.alive(): e.hp = e.max_hp
 		if e.type == "boss": e.hp = e.max_hp; boss_engaged = false
 
 func on_foe_killed(e: Foe) -> void:
 	if lock_is(e): player().lock = null
-	if e.stats.get("elite", false) or e.type == "boss": elite_dead[e.type] = G.time
+	if e.type == "boss": elite_dead["boss"] = G.time
+	elif e.stats.get("elite", false): elite_dead[e.zone] = G.time
 	if e.type == "boss": boss_t = 0.0; win(); return
 	G.on_kill(e.type)
 	G.add_mast(G.WEAPONS[G.cur_weapon()].mast, 3.0)
@@ -137,11 +178,12 @@ func on_foe_killed(e: Foe) -> void:
 	for i in 5: _orb(e.chest(), xp / 5.0, false)
 	G.add_body(minf(G.body_need(e.lv), G.bneed()) * G.kill_scale_body(e.lv) * 0.03 * e.stats.xp / 10.0)
 	var st: int = e.stats.stones + (randi() % 2)
-	var worth := maxf(1.0, roundf(G.stone_scale(e.lv) * G.stone_mult()))
+	var worth := maxf(1.0, roundf(G.foe_stone_worth(e.lv) * G.stone_mult() * G.buff("stones")))
 	_drops(e)
 	for i in st: _orb(e.chest(), worth, true)
-	if G.path == "demonic" and randf() < 0.35:
-		G.blood += 1; Fx.say(e.chest(2.4), "+1 blood stone", Color("e0465a"), 18)
+	if G.path == "demonic":
+		var bg := G.gain_blood(0.35)
+		if bg > 0: Fx.say(e.chest(2.4), "+%d blood stone%s" % [bg, "" if bg == 1 else "s"], Color("e0465a"), 18)
 
 func lock_is(e: Foe) -> bool:
 	return player().lock == e
@@ -156,17 +198,32 @@ func qi_burst(p: Player, radius: float, mul: float) -> void:
 		if is_instance_valid(e) and e.alive() and p.flat_dist(e) < radius + 0.5 * e.size:
 			hurt_foe(e, mul, 16.0, p.global_position, true)
 
-var pressure_t := 0.0
-func start_pressure(_p: Player) -> void:
-	pressure_t = 6.0
+var pressure_t := 0.0     # > 0 while Qi Pressure is on (kept for the HUD); pressure_on is the switch
+var pressure_on := false
+var _pressure_ring := 0.0
+## G switches Qi Pressure on and off.
+func start_pressure(p: Player) -> void:
+	pressure_on = not pressure_on
+	pressure_t = 1.0 if pressure_on else 0.0
+	if pressure_on:
+		Sfx.play("thunder", -8.0, 0.6); Fx.ring(p.global_position, G.realm_data().aura, G.pressure_r(), 0.7)
+		Main.I.hud.toast("Qi Pressure on: %d m. G again to release it." % roundi(G.pressure_r()), Color("cfe6ff"))
+	else: Sfx.play("cast", -12.0, 0.6)
 
 ## Qi Pressure: slows and grinds foes in range; two realms below they wither, six below they die outright.
 func _step_pressure(dt: float) -> void:
-	if pressure_t <= 0.0: return
-	pressure_t -= dt
+	if not pressure_on: pressure_t = 0.0; return
 	var p := player()
-	var r := 6.0 + G.realm()
-	if randf() < dt * 30.0:
+	pressure_t = 1.0
+	p.qi -= p.max_qi() * 0.05 * dt   # a twentieth of your qi a second
+	if p.qi <= 0.0 or p.state == "dead":
+		p.qi = maxf(p.qi, 0.0); pressure_on = false; pressure_t = 0.0
+		Main.I.hud.toast("Your qi gives out: the pressure lifts.", Color("9fe9ff")); return
+	var r := G.pressure_r()
+	_pressure_ring -= dt
+	if _pressure_ring <= 0.0:
+		_pressure_ring = 0.5; Fx.ring(p.global_position + Vector3(0, 0.1, 0), G.realm_data().aura, r, 1.0, 1.2)   # always one on the ground
+	if randf() < dt * (30.0 + r * 3.0):
 		var a := randf() * TAU
 		Fx.motes(p.global_position + Vector3(cos(a) * r * randf(), 0.3, sin(a) * r * randf()), G.realm_data().aura, 1, 0.12, 0.6, -0.5)
 	for e in foes:
@@ -195,22 +252,23 @@ func _drops(e: Foe) -> void:
 		var slots := ["sword", "robe", "pendant", "ring"]
 		Main.I.hud.toast("Found: " + G.give_gear(slots[randi() % slots.size()], tier), Color("f0bf4c"))
 	if randf() < 0.06:
-		var ids := G.HERBS.keys()
-		var hid: String = ids[randi() % ids.size()]
+		var hid: String = G.random_herb()
 		var age := clampi(e.lv / 20 + randi_range(-1, 0), 0, 5)
 		G.add_herb(hid, age); Main.I.hud.toast("Found: %s %s" % [G.AGES[age], G.HERBS[hid].n], G.AFF[G.HERBS[hid].aff].col)
 
 # ───────────── player attacks ─────────────
-func hurt_foe(e: Foe, mul: float, knock: float, from: Vector3, heavy: bool) -> void:
+## `swarm`: one of many quick hits (the flying swords): no hitstop of its own, a lighter shake and burst.
+func hurt_foe(e: Foe, mul: float, knock: float, from: Vector3, heavy: bool, swarm := false) -> void:
 	if not e.alive(): return
 	var crit := randf() < 0.12
 	var amount := maxf(1.0, roundf(G.power() * mul * randf_range(0.9, 1.1) * (1.8 if crit else 1.0) * (1.35 if e.stun > 0.3 else 1.0)))
 	e.hurt(amount, from, knock, heavy, crit)
 	G.add_body(G.bneed() * 0.0025 * mul)
 	Fx.say(e.chest(2.0 * e.size), G.fmt(amount), Color("ffd35a") if crit else Color.WHITE, 36.0 if crit else (30.0 if heavy else 26.0))
-	Fx.burst(e.chest(), Color("ffd35a") if crit else Color("fff1d0"), 22 if heavy else 12, 9.0 if heavy else 6.0, 0.11, 0.3, 6.0)
-	Sfx.play("hit_heavy" if heavy else "hit", -2.0)
-	Fx.kick(0.28 if heavy else 0.1, 0.085 if heavy else 0.045)
+	Fx.burst(e.chest(), Color("ffd35a") if crit else Color("fff1d0"), 6 if swarm else (22 if heavy else 12), 9.0 if heavy else 6.0, 0.11, 0.3, 6.0)
+	Sfx.play("hit_heavy" if heavy else "hit", -8.0 if swarm else -2.0)
+	if swarm: Fx.kick(0.06)
+	else: Fx.kick(0.28 if heavy else 0.1, 0.085 if heavy else 0.045)
 	var p := player(); p.qi = minf(p.max_qi(), p.qi + 2.0)
 
 ## Returns how many foes were hit (masteries grow with hits).
@@ -221,6 +279,12 @@ func melee(p: Player, reach: float, mul: float, knock: float, heavy: bool, cone:
 		var d := p.flat_dist(e)
 		if d < reach + (0.7 if e.size > 1.0 else 0.0) and absf(e.global_position.y - p.global_position.y) < 2.2 and (p.fwd().dot(p.dir_to(e)) > cone or d < 1.0):
 			hurt_foe(e, mul, knock, p.global_position, heavy); n += 1
+	if G.path == "demonic":   # the demonic path cuts down whoever stands in reach: villagers, disciples, the righteous
+		for v in Main.I.npcs:
+			if not is_instance_valid(v) or v.victim_kind() == "" or v.slain_t > 0.0: continue
+			var dv := Vector2(v.global_position.x - p.global_position.x, v.global_position.z - p.global_position.z)
+			if dv.length() < reach + 0.3 and absf(v.global_position.y - p.global_position.y) < 2.2 and (p.fwd().dot(Vector3(dv.x, 0, dv.y).normalized()) > cone or dv.length() < 1.0):
+				v.slay(); G.on_innocent(v.victim_kind()); n += 1
 	return n
 
 func slam(p: Player, radius: float, mul: float, big: bool) -> void:
@@ -259,14 +323,19 @@ func fire_bolt(e: Foe, ang: float, spd := 14.0) -> void:
 	var vy := clampf((p.global_position.y + 1.1 - start.y) / dd, -0.7, 0.7)
 	shots.append({node = m, pos = start, vel = Vector3(sin(ang), vy, cos(ang)) * spd, mine = false, dmg = e.dmg, r = 0.75, life = 2.4, hit = [], foe = e, hand = false, mul = 0.0, elem = elem})
 
+## One glowing sword is built once; each volley copies it (the copies share its meshes and materials) and gives
+## every blade one trail emitter, instead of building swords and a fresh particle system per blade per frame.
 func flying_swords(p: Player, n: int) -> void:
-	if sword_mesh == null: sword_mesh = Rig.jian()
-	for i in n:
-		var s := Rig.jian(); s.scale = Vector3.ONE * 1.5; add_child(s)
-		var blade := s.get_node("Blade") as MeshInstance3D
+	if sword_mesh == null:
+		sword_mesh = Rig.jian()
+		var blade := sword_mesh.get_node("Blade") as MeshInstance3D
 		var m := (blade.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
 		m.emission_enabled = true; m.emission = Color("7fe0ff"); m.emission_energy_multiplier = 2.5; blade.material_override = m
-		blades.append({node = s, i = i, n = n, t = 0.0, v = Vector3.ZERO, tgt = null, hit = false, yaw = p.yaw})
+		for mi in sword_mesh.find_children("*", "MeshInstance3D", true, false): (mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in n:
+		var s := sword_mesh.duplicate() as Node3D; s.scale = Vector3.ONE * 1.5; add_child(s)
+		var trail := Fx.trail(Color("9fe9ff"), 0.18, 0.3); trail.emitting = false; s.add_child(trail)
+		blades.append({node = s, i = i, n = n, t = 0.0, v = Vector3.ZERO, tgt = null, hit = false, yaw = p.yaw, trail = trail})
 
 func _step_shots(dt: float) -> void:
 	var p := player()
@@ -317,8 +386,10 @@ func _step_blades(dt: float) -> void:
 		else:
 			if b.v == Vector3.ZERO:
 				b.v = p.fwd() * 30.0 + Vector3(0, 0.5, 0)
-				var c := foes.filter(func(e): return is_instance_valid(e) and e.alive() and p.flat_dist(e) < 32.0)
-				c.sort_custom(func(x, y): return p.flat_dist(x) < p.flat_dist(y))
+				if b.i == 0:   # the nearest foes are found once per volley, not once per blade
+					_volley = foes.filter(func(e): return is_instance_valid(e) and e.alive() and p.flat_dist(e) < 32.0)
+					_volley.sort_custom(func(x, y): return p.flat_dist(x) < p.flat_dist(y))
+				var c := _volley.filter(func(e): return is_instance_valid(e) and e.alive())
 				b.tgt = p.lock if p.lock else (c[b.i % mini(3, c.size())] if c.size() else null)
 				Sfx.play("swing", -8.0, 1.4)
 			if b.tgt and (not is_instance_valid(b.tgt) or not b.tgt.alive()): b.tgt = nearest_foe(node.global_position, 26.0)
@@ -327,11 +398,11 @@ func _step_blades(dt: float) -> void:
 				b.v = (b.v as Vector3).lerp(want, 1.0 - exp(-11.0 * dt))
 			node.global_position += b.v * dt
 			if (b.v as Vector3).length() > 0.1: node.look_at(node.global_position + b.v, Vector3.UP); node.rotate_object_local(Vector3.RIGHT, -PI * 0.5)
-			Fx.motes(node.global_position, Color("9fe9ff"), 1, 0.18, 0.3, 0.0)
+			(b.trail as GPUParticles3D).emitting = true
 			if not b.hit:
 				for e in foes:
 					if is_instance_valid(e) and e.alive() and node.global_position.distance_to(e.chest(e.size)) < 1.1 * e.size:
-						b.hit = true; hurt_foe(e, 1.4 * (1.0 + 0.2 * G.manuals.swords), 3.0, p.global_position, false); b.t = maxf(b.t, 2.2); break
+						b.hit = true; hurt_foe(e, 1.4 * (1.0 + 0.2 * G.manuals.swords), 3.0, p.global_position, false, true); b.t = maxf(b.t, 2.2); break
 		if b.t > 2.45:
 			node.queue_free(); blades.remove_at(i); continue
 		i += 1
@@ -368,19 +439,19 @@ func _step_orbs(dt: float) -> void:
 # ───────────── cultivation ─────────────
 func break_through() -> void:
 	var p := player()
-	if not G.full() or trib:
-		if not trib and G.lvl < G.LAST: Fx.say(p.chest(2.2), "Not enough cultivation", Color("f6eddb"), 20)
-		return
+	if trib or G.lvl >= G.LAST: return
+	if not G.full(): return   # hard requirement: Max Qi must reach the stage's requirement
 	if not G.major_next(): level_up(); return
-	var ward := int(G.pills.ward) > 0
-	if ward: G.pills.ward -= 1
+	var wk := G.best_pill("ward")   # the strongest Thunder Ward is swallowed by itself
+	var ward := G.inst_amount("ward", G.pill_q(wk)) if wk != "" else 0.0
+	if wk != "": G.use_pill(wk)
 	trib = {t = 0.0, next = 2.6, left = mini(8 + G.realm() * 3 / 2, 20), n = 0, ward = ward, wrath = false, fly_t = 0.0}
 	for e in foes:
 		if is_instance_valid(e) and e.type != "boss": e.fade = true
 	for s in shots: s.life = 0.0
 	p.hp = p.max_hp()
 	if p.state == "sit": p.state = "move"
-	Main.I.hud.banner("Heavenly Tribulation", "Keep moving. Lightning falls on the marked circles. Do not flee into the sky." + (" Your Thunder Ward pill hums." if ward else ""), 3.6)
+	Main.I.hud.banner("Heavenly Tribulation", "Keep moving. Lightning falls on the marked circles. Do not flee into the sky." + (" Your Thunder Ward pill hums (lightning %d%% weaker)." % roundi(ward * 100.0) if ward > 0.0 else ""), 3.6)
 	Sfx.play("gong", 0.0, 0.9, 0.0)
 	world().atmo.storm_target = 1.0
 
@@ -402,12 +473,14 @@ func end_trib(success: bool) -> void:
 func level_up() -> void:
 	var p := player()
 	var from_lvl := G.lvl
-	G.cult = 0.0; G.ess = 0.0; G.lvl += 1
-	# long gathering on a full bar may leap stages (never past a tribulation): each further leap at half the odds
+	# your Max Qi stays yours; if it (magnified by pills) already meets the next requirements too, it carries
+	# you on, stage after stage, up to the next tribulation
+	var raw := G.qi_raw(); var boost := G.qi_power() / raw
+	G.lvl += 1
 	var leapt := 0
-	var ch := G.leap_chance()
-	while ch > 0.01 and G.lvl % G.MINORS != 0 and not G.major_next() and G.lvl < G.LAST and randf() < ch:
-		G.lvl += 1; leapt += 1; ch *= 0.5
+	while G.lvl < G.LAST and not G.major_next() and raw * boost >= G.qi_req(G.lvl):
+		G.lvl += 1; leapt += 1
+	G.cult = maxf(0.0, raw - G.qi_floor(G.lvl))
 	G.full_t = 0.0
 	p.hp = p.max_hp()   # qi stays spent: the breakthrough cost it
 	var r: Dictionary = G.realm_data()
@@ -434,14 +507,21 @@ func level_up() -> void:
 ## The body ladder's breakthrough: no lightning, but a new body realm remakes the flesh.
 func body_up() -> void:
 	var p := player()
-	if not G.bfull(): return
-	G.bpts = 0.0; G.blvl += 1   # health stays spent: the breakthrough cost it
+	if G.blvl >= G.BLAST: return
+	if not G.bfull(): return   # hard requirement: Max Health must reach the stage's requirement
+	var raw := G.body_raw(); var k := G.body_power() / raw
+	G.blvl += 1   # health stays spent: the breakthrough cost it
+	var bleapt := 0
+	while G.blvl < G.BLAST and raw * k >= G.body_req(G.blvl) and bleapt < 60:
+		G.blvl += 1; bleapt += 1
+	G.bpts = maxf(0.0, raw - G.body_floor(G.blvl))
+	if bleapt > 0: Main.I.hud.toast("Body leap: %d more stage%s tempered at once" % [bleapt, "" if bleapt == 1 else "s"], Color("ffb070"))
 	var big := G.blvl % G.MINORS == 0
 	var col := Color("ffb070")
 	Sfx.play("gong", -2.0, 0.8, 0.0); Sfx.play("hit_heavy", -4.0)
 	Fx.ascend(p.global_position, col, G.brealm(), big)
 	G.add_mast("body", 30.0 if big else 6.0)
-	if big: Main.I.hud.banner(G.body_data().n, "Your body is remade. Health and strength surge.", 4.0)
+	if big: Main.I.hud.banner(G.bname(), "Your body is remade. Health and strength surge.", 4.0)
 	else: Main.I.hud.banner("Body Tempered", G.body_name(), 2.4)
 	G.changed.emit(); G.save()
 
@@ -464,7 +544,7 @@ func _step_trib(dt: float) -> void:
 			Sfx.play("thunder", 3.0 if s.get("big", false) else 0.0); Fx.kick(0.6 if s.get("big", false) else 0.45)
 			world().atmo.flash(1.0)
 			if Vector2(p.global_position.x - s.at.x, p.global_position.z - s.at.z).length() < s.r:
-				p.hurt(p.max_hp() * (0.24 if s.get("big", false) else 0.19) * (0.6 if trib and trib.ward else 1.0), s.at, true)
+				p.hurt(p.max_hp() * (0.24 if s.get("big", false) else 0.19) * (1.0 - float(trib.ward) if trib else 1.0), s.at, true)
 			strikes.remove_at(i); continue
 		i += 1
 	if trib == null: return
@@ -481,13 +561,42 @@ func _step_trib(dt: float) -> void:
 		# a regular tribulation is a real test you can pass by moving well: readable strikes, at most five bolts at once.
 		# Heaven's Wrath keeps its own, much harsher numbers.
 		trib.next = maxf(0.62, 1.15 - trib.n * 0.08) * 0.5 if w else maxf(0.8, 1.35 - trib.n * 0.035)
+		trib.next *= randf_range(0.7, 1.35)   # an uneven rhythm
 		var n := (1 + (G.realm() if trib.n > 2 else 0)) * 3 if w else 1 + (mini(4, G.realm() / 2) if trib.n > 4 else 0)
 		var r := 5.4 if w else 2.6
-		var warn := 0.475 if w else 1.05
-		for k in n:
-			var lead := 0.0 if k else (0.5 if w else 0.4); var o := (8.8 if w else 6.2) if k else 0.6
-			var at := p.global_position + Vector3(p.velocity.x * lead + randf_range(-o, o), 0, p.velocity.z * lead + randf_range(-o, o))
+		# volleys take shapes the heavens pick at random, so no dance works twice: a bolt at where you will be,
+		# a ring round you with one gap, a line across your path, a cross, or a scatter
+		var pats := ["lead", "ring", "line", "cross", "scatter"] if (w or trib.n > 3) else ["lead", "scatter", "line"]
+		var pat: String = pats[randi() % pats.size()]
+		var pos := p.global_position; var vel := Vector3(p.velocity.x, 0, p.velocity.z)
+		var fw := vel.normalized() if vel.length() > 0.5 else Vector3(sin(p.yaw), 0, cos(p.yaw))
+		var side := fw.cross(Vector3.UP)
+		var pts := []
+		match pat:
+			"lead":
+				pts.append(pos + vel * randf_range(0.1, 0.9) + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)))
+				for k in n - 1: pts.append(pos + Vector3(randf_range(-7.0, 7.0), 0, randf_range(-7.0, 7.0)))
+			"ring":
+				var m := maxi(4, n + 2); var gap := randi() % m; var rr := randf_range(3.5, 5.5) * (1.6 if w else 1.0)
+				var a0 := randf() * TAU
+				for k in m:
+					if k != gap: pts.append(pos + Vector3(cos(a0 + k * TAU / m), 0, sin(a0 + k * TAU / m)) * rr)
+			"line":
+				var ahead := randf_range(2.0, 6.0)
+				for k in maxi(3, n + 1): pts.append(pos + fw * ahead + side * (k - maxi(3, n + 1) * 0.5) * r * 1.4)
+			"cross":
+				var ctr := pos + vel * randf_range(0.2, 0.6)
+				pts.append(ctr)
+				for k in maxi(2, n / 2 + 1):
+					var dd := (k + 1) * r * 1.3
+					pts.append(ctr + fw * dd); pts.append(ctr - fw * dd); pts.append(ctr + side * dd); pts.append(ctr - side * dd)
+			_:
+				for k in n + 1: pts.append(pos + Vector3(randf_range(-9.0, 9.0), 0, randf_range(-9.0, 9.0)))
+		if not w and pts.size() > 5: pts.resize(5)   # a regular tribulation: at most five bolts at once
+		for at0 in pts:
+			var at: Vector3 = at0
 			at.y = _floor_at(at)
+			var warn := (0.475 if w else 1.05) * randf_range(0.8, 1.25)
 			Fx.warn(at, r, warn, Color("c04ae8") if w else Color("4aa8e8"))
 			strikes.append({at = at, t = warn, r = r, big = w})
 	if trib.left <= 0 and strikes.is_empty() and trib.next < -0.4:
@@ -517,6 +626,8 @@ func _physics_process(dt: float) -> void:
 	if _beacon_t <= 0.0: _beacon_t = 1.0; world().update_beacons(); Isles.update(world())
 	_lod_t -= dt
 	if _lod_t <= 0.0: _lod_t = 0.5; _step_lod()
+	_rate_t -= dt
+	if _rate_t <= 0.0: _rate_t = 0.2; _step_rates()
 	_step_spawns(dt)
 	_step_shots(dt)
 	_step_blades(dt)
@@ -539,6 +650,16 @@ func _step_assistants(dt: float) -> void:
 		if is_instance_valid(pk) and pk.kind == "herb" and pk.available(): ready.append(pk)
 	if ready.is_empty(): return
 	ready.pick_random().harvest(true)
+
+## Bodies far away, or behind the camera, move their bones at 30 or 15 poses a second instead of 60.
+var _rate_t := 0.0
+func _step_rates() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return
+	for e in foes + Main.I.npcs:
+		if not is_instance_valid(e) or not e.visible or e.rig == null: continue
+		var at: Vector3 = e.global_position + Vector3.UP; var d := at.distance_to(cam.global_position)
+		e.rig.set_rate(4 if d > 70.0 or (d > 14.0 and not cam.is_position_in_frustum(at)) else (2 if d > 30.0 else 1))
 
 ## Far actors sleep: no AI, animation or drawing until the player comes near again.
 func _step_lod() -> void:

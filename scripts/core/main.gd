@@ -19,7 +19,8 @@ const KEYS := {
 	move_f = [KEY_W, KEY_UP], move_b = [KEY_S, KEY_DOWN], move_l = [KEY_A, KEY_LEFT], move_r = [KEY_D, KEY_RIGHT],
 	jump = [KEY_SPACE], descend = [KEY_CTRL], dash = [KEY_SHIFT], atk = [], guard = [], lock = [KEY_F], interact = [KEY_F],
 	q = [KEY_Q], e = [KEY_E], r = [KEY_R], c = [KEY_C], t = [KEY_T], b = [KEY_B],
-	pill1 = [KEY_1], pill2 = [KEY_2], pill3 = [KEY_3], pill4 = [KEY_4], heavy = [KEY_Z], burst = [KEY_X], refine = [KEY_V], pressure = [KEY_G], pause = [KEY_ESCAPE], sheet = [KEY_TAB], inv = [KEY_I], sheathe = [KEY_Y], map = [KEY_M], sense = [KEY_K], pace_down = [KEY_MINUS], pace_up = [KEY_EQUAL],
+	heavy = [KEY_Z], burst = [KEY_X], refine = [KEY_V], pressure = [KEY_G], pause = [KEY_ESCAPE], sheet = [KEY_TAB], inv = [KEY_I], sheathe = [KEY_Y], map = [KEY_M], sense = [KEY_K], pace_down = [KEY_MINUS], pace_up = [KEY_EQUAL],
+	hot1 = [KEY_1], hot2 = [KEY_2], hot3 = [KEY_3], hot4 = [KEY_4], hot5 = [KEY_5],
 	look_l = [], look_r = [], look_u = [], look_d = [],
 }
 const PAD := {
@@ -145,7 +146,7 @@ func start(new_game: bool) -> void:
 		await get_tree().create_timer(3.0).timeout
 		hud.toast("New to the path? Press H for the guidebook.", Color("8ff0d2"))
 	else:
-		hud.banner(G.char_name if G.char_name != "" else G.realm_data().n, "%s %s  ·  %s" % [G.realm_data().n, G.stage_name(), G.body_name()], 2.5)
+		hud.banner(G.char_name if G.char_name != "" else G.qname(), "%s %s  ·  %s" % [G.qname(), G.stage_name(), G.body_name()], 2.5)
 
 ## Play another character: the world is rebuilt around their save (opened chests, gear, NPCs), then play starts.
 func switch_to(sl: String, new_game := false) -> void:
@@ -220,10 +221,16 @@ func _unhandled_input(ev: InputEvent) -> void:
 		G.sense_on = not G.sense_on; Sfx.play("click", -6.0, 1.3 if G.sense_on else 0.8)
 		hud.toast("Qi Sense " + ("on: the best qi and training grounds for you glow" if G.sense_on else "off"), Color("8fe9cb")); return
 	if ev.is_action_pressed("pace_down") or ev.is_action_pressed("pace_up"):
-		G.pace = clampf(G.pace + (0.1 if ev.is_action_pressed("pace_up") else -0.1), 0.2, 1.0)
+		# 10% steps down to 20%, then finer: 15, 10, 5, 2, 1%
+		var steps := [0.01, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+		var i := 0
+		for j in steps.size(): if absf(steps[j] - G.pace) < absf(steps[i] - G.pace): i = j
+		G.pace = steps[clampi(i + (1 if ev.is_action_pressed("pace_up") else -1), 0, steps.size() - 1)]
 		hud.toast("Pace %d%% of your speed" % roundi(G.pace * 100.0), Color("f6eddb")); return
-	for a in ["atk", "jump", "dash", "lock", "q", "e", "r", "c", "t", "b", "pill1", "pill2", "pill3", "pill4", "heavy", "burst", "refine", "pressure", "sheathe"]:
+	for a in ["atk", "jump", "dash", "lock", "q", "e", "r", "c", "t", "b", "heavy", "burst", "refine", "pressure", "sheathe"]:
 		if ev.is_action_pressed(a): player.press(a); return
+	for i in 5:
+		if ev.is_action_pressed("hot%d" % (i + 1)): player.hot_pill(i); return
 	if ev.is_action_pressed("sheet"): hud.toggle_sheet()
 
 func _process(dt: float) -> void:

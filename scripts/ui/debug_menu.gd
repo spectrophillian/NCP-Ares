@@ -75,7 +75,7 @@ func _redress() -> void:
 # ───────────── pages ─────────────
 func _character() -> void:
 	_head("Qi ladder")
-	var r := _row("Qi level", "%d  ·  %s %s" % [G.lvl, G.realm_data().n, G.stage_name()])
+	var r := _row("Qi level", "%d  ·  %s %s" % [G.lvl, G.qname(), G.stage_name()])
 	for d in [-9, -1, 1, 9]: _b(r, "%+d" % d, func(): G.lvl = clampi(G.lvl + d, 0, G.LAST); G.cult = 0.0; G.ess = 0.0; _redress())
 	_b(r, "Peak", func(): G.lvl = G.LAST; G.cult = 0.0; _redress())
 	r = _row("Cultivation", "%s / %s  ·  essence %s" % [G.fmt(G.cult), G.fmt(G.need()), G.fmt(G.ess)])
@@ -121,17 +121,17 @@ func _character() -> void:
 
 func _items() -> void:
 	_head("Pills")
-	var r := _row("Pills", ", ".join(G.PILLS.keys().map(func(k): return "%s %d" % [k, int(G.pills.get(k, 0))])))
-	_b(r, "+5 each", func(): for k in G.PILLS: G.pills[k] = int(G.pills.get(k, 0)) + 5)
-	_b(r, "None", func(): for k in G.PILLS: G.pills[k] = 0)
-	_head("Herbs and elixirs")
+	var r := _row("Pills", ", ".join(G.SHOP_PILLS.map(func(k): return "%s %d" % [k, G.pill_count(k)])))
+	_b(r, "+5 each", func(): for k in G.RECIPES: if k != "failed" and not k.begins_with("bless"): G.add_pill(k, 2, 120, 5))
+	_b(r, "None", func(): G.elixirs.clear(); G.changed.emit())
+	_head("Herbs and pills")
 	r = _row("Herbs", "%d kinds" % G.herbs.size())
 	for age in [0, 2, 4, 8]: _b(r, "All %s" % G.AGES[age], func(): for h in G.HERBS: G.herbs["%s:%d" % [h, age]] = int(G.herbs.get("%s:%d" % [h, age], 0)) + 4)
 	_b(r, "Clear", func(): G.herbs.clear())
 	r = _row("Elixirs", "%d kinds  ·  %d working" % [G.elixirs.size(), G.buffs.size()])
 	_b(r, "One of each (High)", func():
 		for k in G.RECIPES:
-			if k != "failed": G.elixirs["%s:2" % k] = int(G.elixirs.get("%s:2" % k, 0)) + 1)
+			if k != "failed": G.add_pill(k, 2, 120))
 	_b(r, "Clear buffs", func(): G.buffs.clear())
 	r = _row("Harvest mastery", "%d" % G.harvest_lvl())
 	_b(r, "+500 xp", func(): G.harvest_xp += 500)
@@ -228,6 +228,7 @@ func _state() -> void:
 	_b(r, "Toggle", func(): G.met_elder = not G.met_elder)
 	r = _row("Crimson Elder defeated", str(G.won))
 	_b(r, "Toggle", func(): G.won = not G.won)
+	_b(r, "Respawn boss", func(): Main.I.director.respawn_boss(); note = "The Crimson Elder waits on the summit again.")
 	r = _row("Mission", ("%s  %d" % [G.MISSIONS[G.mission].n, G.mission_n]) if G.mission != "" else "none")
 	_b(r, "Clear", func(): G.mission = ""; G.mission_n = 0)
 	_b(r, "Reset completed", func(): G.missions_done = {})

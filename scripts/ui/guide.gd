@@ -8,7 +8,7 @@ const PAGES := [
 		"1.  Speak with Elder Wen in the main hall (F near people). He gives missions for spirit stones and sect merit.",
 		"2.  Meditate (C) in a spirit array to gather qi. When the qi bar is full, break through (B).",
 		"3.  Train your body (T) in the training yard by the gate. Fighting also trains it.",
-		"4.  Buy pills from Alchemist Lu, open chests (F) and gather glowing herbs (F) in the wild.",
+		"4.  Brew pills at Alchemist Lu's cauldron (or buy the plain ones), open chests (F) and gather glowing herbs (F) in the wild. Take pills from the inventory (I).",
 		"Press I for your inventory, Tab for your cultivation record, M for the map, H for this guide and F8 to report a bug."]],
 	["map", "The map", [
 		"Press M for the map of the valley. It marks the sect, landmarks and the people you can speak to.",
@@ -31,15 +31,16 @@ const PAGES := [
 		"Above 20 you cannot break through. At 100, body training gains are halved.",
 		"Clear it at once with a Calm Spirit Pill (4) or tea from the tea house keeper by the bridge."]],
 	["break", "Breakthroughs and tribulation", [
-		"A full qi bar lets you break through (B) to the next stage. Better rings and some elixirs speed it up.",
+		"Meditating slowly raises your Max Qi; training slowly raises your Max Health. Each stage has a hard requirement (Max Qi 61 to leave Mortal I, about ×1.38 a stage and ×49 a realm; Max Health 50, about ×1.12 a stage and ×5.7 a realm). The bars under your health and qi show how far you are.",
+		"Once you meet the requirement, press B to break through (Shift+B for the body). It never fails. Better rings and some pills make the channelling quicker.",
+		"Pills that raise Max Qi (Qi Sea) or Max Health (Vitality) count towards the requirement, so a strong one can carry you over several stages at once.",
 		"The last stage of every realm calls a Heavenly Tribulation: lightning falls on glowing circles around you. Keep moving and survive every strike to enter the next realm.",
-		"A Thunder Ward pill, bought from Alchemist Lu, makes the next tribulation's lightning weaker.",
+		"A Thunder Ward pill, brewed or bought from Alchemist Lu, makes the next tribulation's lightning weaker. Your strongest one is swallowed by itself.",
 		"Breakthroughs cost you: qi for the qi ladder, health for the body. The cost grows with every stage and realm (shown when the bar is full).",
 		"After a breakthrough you go straight back to what you were doing: meditating or training.",
-		"A long gathering on a full bar can leap several stages at once; a banner says how many were skipped.",
-		"Keep meditating on a full bar: each second there is a small chance (0.05%) the breakthrough happens by itself, and after a minute a stage-leap chance starts to build (up to 50%). A leap skips a stage, but never a tribulation.",
+		"Past the requirement you keep gathering at about a third of the speed: enough Max Qi or Max Health for the next stages too means a breakthrough leaps them all, but never a tribulation.",
 		"A seal turns beneath you while you cultivate: qi seals for meditation, body seals for training. It gains a ring and grows with every realm. Scroll out to see it whole.",
-		"Flying from a tribulation (sword, cloud, or hanging high in the air) brings Heaven's Wrath: twice the strikes, twice as fast, twice as wide, three times the bolts."]],
+		"Flying from a tribulation (on the sword, or hanging high in the air) brings Heaven's Wrath: twice the strikes, twice as fast, twice as wide, three times the bolts."]],
 	["combat", "Combat", [
 		"Left mouse attacks (combos), right mouse guards. Guarding just before a hit parries it and reflects bolts.",
 		"Shift dodges; hold it to sprint. F (or middle mouse) locks on.",
@@ -54,7 +55,6 @@ const PAGES := [
 		"Qi Condensation: Shift in the air dashes once per jump (Air Dash).",
 		"Foundation: Shift while striking breaks into a Gale Lunge that cuts every foe in its path.",
 		"Golden Core: Shift again during a roll vanishes you a few metres on (Shadow Step, 6 qi).",
-		"Nascent Soul: with your blade sheathed (Y), jump three times to soar on a cloud. A little slower than the sword, and lighter on your qi.",
 		"Every dodge, dash, lunge and shadow step costs stamina (the thin pale bar under your health). It refills quickly once you stop: use them often, but you cannot spam them.",
 		"Tab → Techniques lists every movement art and when it opens."]],
 	["mast", "Weapons and masteries", [
@@ -64,7 +64,7 @@ const PAGES := [
 		"Ranks: Adept 10, Expert 25, Master 50, Grandmaster 75, Perfected 100. From Master on, an alchemist's pill may come out a grade higher."]],
 	["techs", "Techniques", [
 		"Manuals for techniques drop from particular foes or sit in chests. Learnt ones show above your arts bar.",
-		"Qi Sense (Rogue Disciples) shows foe health and marks zones on the compass.",
+		"Qi Sense (Rogue Disciples) shows foe health and marks only the best cultivation spot and the best training spot open to you, on the compass and with pillars of light.",
 		"Iron Mountain Fist (Z, Valley Guards), Dantian Burst (X, Iron Tiger Wu), Blood-Boiling Art (V, Shadow Assassins) and Qi Pressure (G, the Renegade Sect Master).",
 		"Each has a requirement before you can use it; Tab → Techniques lists them."]],
 	["paths", "Paths and reputation", [
@@ -80,9 +80,10 @@ const PAGES := [
 		"In the inventory, hover or arrow to an item to read it, and click or press Enter to use it."]],
 	["herbs", "Herbs and alchemy", [
 		"Herbs glow in patches in the wild. Stand by one and press F to gather it.",
-		"Each herb has a nature (Earth, Heaven, Yin, Yang) and an age. Older herbs are rarer and make better pills.",
-		"At Alchemist Lu's cauldron four herbs of the right natures make an elixir: faster breakthroughs, more qi, better training, more strike and health, or calm.",
-		"Only a few elixirs work at once; a stronger body holds more.",
+		"Each herb has a nature (Earth, Heaven, Yin, Yang), a rarity and an age. Older and rarer herbs make stronger pills. The rare ones (Dragon-Bone Moss, Cloud-Veil Orchid, Nightbloom Cereus, Sun Peach) grow only in harsh places: the Frost Pass, the Scorched Ridge and the far outer lands.",
+		"At Alchemist Lu's cauldron every pill has its own recipe of four named herbs (the cauldron lists them, green when you carry enough): healing, qi, calm, essence, thunder wards, faster breakthroughs, more qi, better training, strike, health, speed, mastery or stones. Every pill can be brewed, even the ones Alchemist Lu sells.",
+		"A pill's quality (herb age × rarity × your mastery) sets how strong it is, and how long a timed pill lasts. Take pills from the inventory (I), one after another as fast as you like; meditating or training goes on.",
+		"Instant pills (healing, qi, calm, essence) need no room. Only a few timed pills work at once; a stronger body holds more.",
 		"Your Alchemy mastery raises the potency of every pill, and so its grade. See Weapons and masteries."]],
 	["isles", "Floating Isles and waystones", [
 		"From Void Refinement on, every realm has its own pair of sky islands: a cultivation isle (qi array and proving ring for that realm, far richer than the valley) and a hunting isle of foes at that realm's levels.",

@@ -95,6 +95,7 @@ var weapon: Node3D
 var back_sword: Node3D
 var _last_rm := Vector2.ZERO
 var look := {}
+var is_hero := false
 var is_mh := false   # a MakeHuman body (real skin, eyes and hair) instead of the mannequin
 var head_off := Vector3.ZERO   # MakeHuman head bones sit higher in the skull: shift head attachments to match
 var head_pts := PackedVector3Array()   # head vertices in the Head attachment frame (for fitting beards)
@@ -113,6 +114,7 @@ func setup(l: Dictionary) -> void:
 	if mh == "" or "nomh" in OS.get_cmdline_user_args() or not ResourceLoader.exists(path):
 		mh = ""; path = "res://assets/chars/Mannequin_F.glb" if l.get("female", false) else "res://assets/chars/UAL2.glb"
 	is_mh = mh != ""
+	is_hero = mh.begins_with("hero_")
 	model = ((_models[mh] if _models.has(mh) else load(path)) as PackedScene).instantiate()
 	model.rotation.y = PI
 	add_child(model)
@@ -127,8 +129,12 @@ func setup(l: Dictionary) -> void:
 	anim.playback_default_blend_time = 0.15
 	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
 	_dress(l)
+	# clothes are layers a few millimetres apart: at the world's coarse detail setting the one beneath pokes through as grey patches
+	for g: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false): g.lod_bias = 5.0 if is_hero else 2.0
 	if garments and not "nocloth" in OS.get_cmdline_user_args():
-		cloth = ClothSim.new(); skel.add_child(cloth)
+		cloth = ClothSim.new()
+		if is_hero: cloth.garment_skin = garments.skin
+		skel.add_child(cloth)
 
 func _bone_xf(name: String) -> Transform3D:
 	return skel.get_bone_global_rest(skel.find_bone(name))
@@ -226,7 +232,7 @@ func _dress_head(l: Dictionary, hm: Material, hair: Color, trim: Color) -> void:
 			for s: float in [-1.0, 1.0]:
 				var horn := CylinderMesh.new(); horn.top_radius = 0.0; horn.bottom_radius = 0.025; horn.height = 0.16
 				_pm("Head", horn, Mats.plain(Color("2a1a1a"), 0.3), Basis(Vector3.BACK, s * -0.5), Vector3(s * 0.08, 0.3, -0.02))
-		_ when is_mh and not l.get("topknot", true):
+		_ when is_mh and (is_hero or not l.get("topknot", true)):
 			pass
 		_:
 			var bun := SphereMesh.new(); bun.radius = 0.055; bun.height = 0.1
@@ -277,7 +283,7 @@ func _dress_head(l: Dictionary, hm: Material, hair: Color, trim: Color) -> void:
 			for q: Vector3 in torso_pts: cz = minf(cz, q.z) if absf(q.y - _bone_xf(chest_bone).origin.y) < 0.08 else cz
 			if cz < -0.05: back_z = cz - 0.06
 		back_sword = _part(_attach(chest_bone), bw, null, Transform3D(_bone_xf(chest_bone).basis.inverse() * Basis.from_euler(Vector3(0.0, 0.0, PI * 0.78)),
-			_bone_xf(chest_bone).basis.inverse() * Vector3(-0.15, 0.2, back_z)))
+			_bone_xf(chest_bone).basis.inverse() * Vector3(0.1, 0.2, back_z)))   # centred: the scabbard crosses the spine
 		back_sword.visible = false
 
 ## The hand blade hides and the one on the back shows while sheathed.
@@ -515,6 +521,7 @@ func _garments(p: MeshInstance3D, l: Dictionary) -> void:
 	var skirt: Color = l.get("skirt", robe.lerp(Color("f2efe6"), 0.55))
 	var pants: Color = l.get("pants", (l.get("robe", Color("8d7a5c")) as Color).darkened(0.45))
 	var hue_lift := func(c: Color, k: float) -> Color: return c.lerp(Color(1, 0.97, 0.88), k)
+	var sash: Color = l.get("sash", trim)
 	var leather: Color = l.get("leather", Color("3d2b1f"))
 	var cape: Color = l.get("cape", robe.darkened(0.25))
 	var thread: Color = l.get("thread", trim.lerp(Color("c9a45a"), 0.55))   # the trims' woven border colour
@@ -528,7 +535,8 @@ func _garments(p: MeshInstance3D, l: Dictionary) -> void:
 		"g_wrap": [l.get("wrap", Color("b8ad96")), Color("8a7f6a"), 0.5, 0.0, 0.1, 0.8, 1.0],
 		"g_gauze_trim": [hue_lift.call(trim, 0.2), thread, 0.0, 1.0, 0.4, 0.5, 0.7],
 		"g_inner": [inner, inner.darkened(0.08), 0.4, 0.0, 0.35, 0.6, 1.0],
-		"g_sash": [trim, hue_lift.call(trim, 0.22), 0.7, 0.0, 0.5, 0.45, 1.0],
+		"g_gold": [l.get("metal", thread), thread, 0.0, 0.0, 0.0, 0.35, 1.0],
+		"g_sash": [sash, hue_lift.call(sash, 0.22), 0.7, 0.0, 0.5, 0.45, 1.0],
 		"g_skirt": [skirt, skirt.lerp(robe, 0.35), 0.5, 0.0, 0.5, 0.55, 1.0],
 		"g_gauze": [hue_lift.call(robe, 0.6), hue_lift.call(robe, 0.85), 0.6, 0.0, 0.6, 0.45, 0.45],
 		"g_boots": [Color("1e1916"), Color("2a221c"), 0.0, 0.0, 0.1, 0.55, 1.0],
@@ -572,6 +580,7 @@ func _mh_parts(parts: Array, body: MeshInstance3D, l: Dictionary) -> void:
 		if n.begins_with("high-poly") or n.begins_with("low-poly"):
 			var em := ShaderMaterial.new(); em.shader = preload("res://shaders/eye.gdshader")
 			if src: em.set_shader_parameter("tex", src.albedo_texture)
+			if is_hero: em.set_shader_parameter("detailed", true)
 			p.material_override = em; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mats.append(em)
 			continue
@@ -677,10 +686,11 @@ func _recolor(body: MeshInstance3D, l: Dictionary) -> ArrayMesh:
 			if is_mh and (bn in ["Hips", "Spine", "Chest", "UpperChest"] or bn.ends_with("Shoulder") or bn.ends_with("UpperLeg")): torso_pts.append(to_rest[best] * vtx[v])
 			if is_mh and bn.ends_with("UpperArm"): _arm_pts["Left" if bn.begins_with("Left") else "Right"].append(to_rest[best] * vtx[v])
 			var c := Color(robe.r, robe.g, robe.b, 1.0)
-			if bn in ["Head", "Neck"] or "Thumb" in bn or "Index" in bn or "Middle" in bn or "Ring" in bn or "Little" in bn or bn.ends_with("Hand"):
+			if is_hero or bn in ["Head", "Neck"] or "Thumb" in bn or "Index" in bn or "Middle" in bn or "Ring" in bn or "Little" in bn or bn.ends_with("Hand"):
 				c = Color(skin_c.r, skin_c.g, skin_c.b, 0.0)
 				if is_mh:
-					c = Color(1, 1, 1, 0)
+					c = Color(0.78, 0.71, 0.67, 0) if is_hero else Color(1, 1, 1, 0)
+					if is_hero and l.has("skin"): c = Color(skin_c, 0.0)
 					if bn == "Head" and scalp_ok:
 						var lp: Vector3 = to_rest[best] * vtx[v] - head_o
 						var scalp := smoothstep(hair_line - 0.008, hair_line + 0.016, lp.y + maxf(0.0, (head_cz - 0.01 - lp.z)) * 1.2)
@@ -891,6 +901,23 @@ func take_root_motion() -> Vector3:
 	_last_rm = now
 	if d.length() > 1.0: return Vector3.ZERO  # looped or restarted
 	return Vector3(-d.x, 0, -d.y) * scale.x
+
+## Animate every `k`th physics tick: far bodies are a few pixels tall, yet each pose moves ~200 bones and re-skins a dozen meshes.
+var _rate := 1
+var _rate_n := 0
+var _rate_dt := 0.0
+func set_rate(k: int) -> void:
+	if k == _rate or anim == null: return
+	_rate = k
+	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS if k == 1 else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_rate_n = randi() % maxi(1, k); set_physics_process(k > 1)
+
+func _physics_process(dt: float) -> void:
+	if _rate <= 1: set_physics_process(false); return
+	_rate_n += 1; _rate_dt += dt
+	if _rate_n % _rate: return
+	if anim: anim.advance(_rate_dt)
+	_rate_dt = 0.0
 
 func set_param(p: String, v: Variant) -> void:
 	for m in mats:
