@@ -1,0 +1,389 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/prefabs/courtyard/censer.tscn" id="censer"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/courtyard/gate.tscn" id="gate"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/courtyard/hall.tscn" id="hall"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/courtyard/lantern.tscn" id="lantern"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/courtyard/meditation.tscn" id="meditation"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/courtyard/paving.tscn" id="paving"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/courtyard/pier.tscn" id="pier"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/courtyard/pine.tscn" id="pine"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/courtyard/standard.tscn" id="standard"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/courtyard/steps.tscn" id="steps"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/courtyard/sword_rack.tscn" id="sword_rack"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/courtyard/terrace.tscn" id="terrace"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/courtyard/wall.tscn" id="wall"]
+
+[ext_resource type="PackedScene" path="res://scenes/prefabs/courtyard/path_light.tscn" id="path_light"]
+[ext_resource type="Script" path="res://scripts/world/courtyard_garden.gd" id="garden"]
+
+[node name="Courtyard" type="Node3D"]
+
+[node name="Ground" type="Node3D" parent="."]
+
+[node name="Paving1" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-10, -0.22, -10)
+garden_soil = true
+
+[node name="Paving2" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-10, -0.22, -6)
+garden_soil = true
+
+[node name="Paving3" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-10, -0.22, -2)
+garden_soil = true
+
+[node name="Paving4" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-10, -0.22, 2)
+garden_soil = true
+
+[node name="Paving5" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-10, -0.22, 6)
+garden_soil = true
+
+[node name="Paving6" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-10, -0.22, 10)
+garden_soil = true
+
+[node name="Paving7" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-6, -0.22, -10)
+garden_soil = true
+
+[node name="Paving8" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-6, -0.22, -6)
+garden_soil = true
+
+[node name="Paving9" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-6, -0.22, -2)
+garden_soil = true
+
+[node name="Paving10" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-6, -0.22, 2)
+garden_soil = true
+
+[node name="Paving11" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-6, -0.22, 6)
+garden_soil = true
+
+[node name="Paving12" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-6, -0.22, 10)
+garden_soil = true
+
+[node name="Paving13" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-2, -0.22, -10)
+
+[node name="Paving14" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-2, -0.22, -6)
+
+[node name="Paving15" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-2, -0.22, -2)
+
+[node name="Paving16" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-2, -0.22, 2)
+
+[node name="Paving17" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-2, -0.22, 6)
+
+[node name="Paving18" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-2, -0.22, 10)
+
+[node name="Paving19" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(2, -0.22, -10)
+
+[node name="Paving20" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(2, -0.22, -6)
+
+[node name="Paving21" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(2, -0.22, -2)
+
+[node name="Paving22" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(2, -0.22, 2)
+
+[node name="Paving23" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(2, -0.22, 6)
+
+[node name="Paving24" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(2, -0.22, 10)
+
+[node name="Paving25" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(6, -0.22, -10)
+garden_soil = true
+
+[node name="Paving26" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(6, -0.22, -6)
+garden_soil = true
+
+[node name="Paving27" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(6, -0.22, -2)
+garden_soil = true
+
+[node name="Paving28" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(6, -0.22, 2)
+garden_soil = true
+
+[node name="Paving29" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(6, -0.22, 6)
+garden_soil = true
+
+[node name="Paving30" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(6, -0.22, 10)
+garden_soil = true
+
+[node name="Paving31" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(10, -0.22, -10)
+garden_soil = true
+
+[node name="Paving32" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(10, -0.22, -6)
+garden_soil = true
+
+[node name="Paving33" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(10, -0.22, -2)
+garden_soil = true
+
+[node name="Paving34" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(10, -0.22, 2)
+garden_soil = true
+
+[node name="Paving35" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(10, -0.22, 6)
+garden_soil = true
+
+[node name="Paving36" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(10, -0.22, 10)
+garden_soil = true
+
+[node name="Paving37" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-2, -0.22, 14)
+
+[node name="Paving38" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(-2, -0.22, 18)
+
+[node name="Paving39" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(2, -0.22, 14)
+
+[node name="Paving40" parent="Ground" instance=ExtResource("paving")]
+position = Vector3(2, -0.22, 18)
+
+[node name="Enclosure" type="Node3D" parent="."]
+
+[node name="Wall1" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(-12, 0, -10)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Wall2" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(-10, 0, -12)
+
+[node name="Wall3" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(-12, 0, -6)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Wall4" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(-6, 0, -12)
+
+[node name="Wall5" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(-12, 0, -2)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Wall6" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(-2, 0, -12)
+
+[node name="Wall7" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(-12, 0, 2)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Wall8" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(2, 0, -12)
+
+[node name="Wall9" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(-12, 0, 6)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Wall10" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(6, 0, -12)
+
+[node name="Wall11" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(-12, 0, 10)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Wall12" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(10, 0, -12)
+
+[node name="Pier13" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(-12, 0, -12)
+
+[node name="Pier14" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(-12, 0, -8)
+
+[node name="Pier15" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(-8, 0, -12)
+
+[node name="Pier16" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(-12, 0, -4)
+
+[node name="Pier17" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(-4, 0, -12)
+
+[node name="Pier18" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(-12, 0, 0)
+
+[node name="Pier19" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(0, 0, -12)
+
+[node name="Pier20" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(-12, 0, 4)
+
+[node name="Pier21" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(4, 0, -12)
+
+[node name="Pier22" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(-12, 0, 8)
+
+[node name="Pier23" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(8, 0, -12)
+
+[node name="Pier24" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(-12, 0, 12)
+
+[node name="Wall25" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(12, 0, -10)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Wall26" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(-10, 0, 12)
+
+[node name="Wall27" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(12, 0, -6)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Wall28" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(-6, 0, 12)
+
+[node name="Wall29" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(12, 0, -2)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Wall30" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(12, 0, 2)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Wall31" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(12, 0, 6)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Wall32" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(6, 0, 12)
+
+[node name="Wall33" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(12, 0, 10)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Wall34" parent="Enclosure" instance=ExtResource("wall")]
+position = Vector3(10, 0, 12)
+
+[node name="Pier35" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(12, 0, -12)
+
+[node name="Pier36" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(12, 0, -8)
+
+[node name="Pier37" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(-8, 0, 12)
+
+[node name="Pier38" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(12, 0, -4)
+
+[node name="Pier39" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(-4, 0, 12)
+
+[node name="Pier40" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(12, 0, 0)
+
+[node name="Pier41" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(12, 0, 4)
+
+[node name="Pier42" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(4, 0, 12)
+
+[node name="Pier43" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(12, 0, 8)
+
+[node name="Pier44" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(8, 0, 12)
+
+[node name="Pier45" parent="Enclosure" instance=ExtResource("pier")]
+position = Vector3(12, 0, 12)
+
+[node name="Entrance" type="Node3D" parent="."]
+
+[node name="Gate1" parent="Entrance" instance=ExtResource("gate")]
+position = Vector3(0, 0, 12)
+
+[node name="Lantern2" parent="Entrance" instance=ExtResource("lantern")]
+position = Vector3(-2.35, 4.27, 13.01)
+scale = Vector3(0.74, 0.74, 0.74)
+
+[node name="Standard3" parent="Entrance" instance=ExtResource("standard")]
+position = Vector3(-3.48, 0, 13.6)
+
+[node name="Lantern4" parent="Entrance" instance=ExtResource("lantern")]
+position = Vector3(2.35, 4.27, 13.01)
+scale = Vector3(0.74, 0.74, 0.74)
+
+[node name="Standard5" parent="Entrance" instance=ExtResource("standard")]
+position = Vector3(3.48, 0, 13.6)
+
+[node name="Sanctuary" type="Node3D" parent="."]
+
+[node name="Terrace1" parent="Sanctuary" instance=ExtResource("terrace")]
+position = Vector3(0, 0, -7.5)
+
+[node name="Steps2" parent="Sanctuary" instance=ExtResource("steps")]
+position = Vector3(0, 0, -2.9)
+
+[node name="Hall3" parent="Sanctuary" instance=ExtResource("hall")]
+position = Vector3(0, 0.9, -7.5)
+
+[node name="Lantern4" parent="Sanctuary" instance=ExtResource("lantern")]
+position = Vector3(-1.4, 5.08, -4.43)
+scale = Vector3(0.72, 0.72, 0.72)
+
+[node name="Censer7" parent="Sanctuary" instance=ExtResource("censer")]
+position = Vector3(-2.9, 0, -2.7)
+
+[node name="Sword_Rack8" parent="Sanctuary" instance=ExtResource("sword_rack")]
+position = Vector3(-7, 0, 3)
+rotation_degrees = Vector3(0, 75, 0)
+
+[node name="Lantern9" parent="Sanctuary" instance=ExtResource("lantern")]
+position = Vector3(1.4, 5.08, -4.43)
+scale = Vector3(0.72, 0.72, 0.72)
+
+[node name="Censer12" parent="Sanctuary" instance=ExtResource("censer")]
+position = Vector3(2.9, 0, -2.7)
+
+[node name="Sword_Rack13" parent="Sanctuary" instance=ExtResource("sword_rack")]
+position = Vector3(7, 0, 3)
+rotation_degrees = Vector3(0, -75, 0)
+
+[node name="Meditation14" parent="Sanctuary" instance=ExtResource("meditation")]
+position = Vector3(0, 0, 3)
+
+[node name="Garden" type="Node3D" parent="."]
+script = ExtResource("garden")
+
+[node name="Windbreak" parent="Garden" instance=ExtResource("pine")]
+position = Vector3(9.5, 0, -8.7)
+rotation_degrees = Vector3(0, 57, 0)
+
+[node name="Light00" parent="Garden" instance=ExtResource("path_light")]
+position = Vector3(-4.4, 0, 0.35)
+
+[node name="Light01" parent="Garden" instance=ExtResource("path_light")]
+position = Vector3(-4.4, 0, 7.3)
+
+[node name="Light10" parent="Garden" instance=ExtResource("path_light")]
+position = Vector3(4.4, 0, 0.35)
+
+[node name="Light11" parent="Garden" instance=ExtResource("path_light")]
+position = Vector3(4.4, 0, 7.3)

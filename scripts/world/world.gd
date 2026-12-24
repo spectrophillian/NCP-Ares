@@ -2,6 +2,8 @@ class_name World
 extends Node3D
 ## Builds the valley: terrain, water, atmosphere, the sect, the camps and ruins, flora and far mountains.
 
+## The redesigned Azure Cloud Sect (scripts/world/azure_sect.gd) is the default; `-- sect_classic` builds the original.
+var sect_remake := not "sect_classic" in OS.get_cmdline_user_args()
 var atmo: Atmosphere
 var terrain: Terrain
 var flora: Flora
@@ -159,7 +161,7 @@ const SECT_BLOSSOMS := [Vector2(-18, -160), Vector2(18, -160), Vector2(-56, -185
 const SECT_PINES := [Vector2(-58, -122), Vector2(58, -122), Vector2(-62, -228), Vector2(62, -228)]
 
 func _sect() -> void:
-	var b := Builder.new(self, "Sect")
+	var b: Builder = AzureSect.new(self, "Sect") if sect_remake else Builder.new(self, "Sect")
 	var top := at(0, Terrain.STAIR_TOP.y)
 	# great stairway
 	var bot := at(0, Terrain.STAIR_BOT.y + 2.0)
@@ -217,15 +219,18 @@ func _sect() -> void:
 	# great incense burner on the axis before the main hall
 	var ip := Vector3(0, cy + 0.25, -168.0)
 	b.cyl(2.2, 2.4, 0.5, ip + Vector3(0, 0.25, 0), Mats.stone(), 16, true)
-	b.cyl(1.3, 1.0, 1.4, ip + Vector3(0, 1.2, 0), Mats.bronze(), 16, true)
-	b.cyl(1.45, 1.4, 0.18, ip + Vector3(0, 1.95, 0), Mats.bronze(), 16, false)
-	for k in 3:
-		var a := k * TAU / 3.0 + 0.3
-		b.cyl(0.16, 0.12, 0.8, ip + Vector3(sin(a) * 0.85, 0.75, cos(a) * 0.85), Mats.bronze(), 8, false)
-	b.cyl(0.9, 1.2, 1.1, ip + Vector3(0, 2.6, 0), Mats.bronze(), 8, false)
-	b.roof(ip + Vector3(0, 3.2, 0), 0.0, 1.3, 1.3, 0.8, 0.05, false)
+	if b is AzureSect:
+		b.great_censer(ip + Vector3.UP * 0.5)
+	else:
+		b.cyl(1.3, 1.0, 1.4, ip + Vector3(0, 1.2, 0), Mats.bronze(), 16, true)
+		b.cyl(1.45, 1.4, 0.18, ip + Vector3(0, 1.95, 0), Mats.bronze(), 16, false)
+		for k in 3:
+			var a := k * TAU / 3.0 + 0.3
+			b.cyl(0.16, 0.12, 0.8, ip + Vector3(sin(a) * 0.85, 0.75, cos(a) * 0.85), Mats.bronze(), 8, false)
+		b.cyl(0.9, 1.2, 1.1, ip + Vector3(0, 2.6, 0), Mats.bronze(), 8, false)
+		b.roof(ip + Vector3(0, 3.2, 0), 0.0, 1.3, 1.3, 0.8, 0.05, false)
+		_smoke(ip + Vector3(0, 2.2, 0))
 	fire_spots.append(ip + Vector3(0, 2.0, 0))
-	_smoke(ip + Vector3(0, 2.2, 0))
 	for p: Vector2 in SECT_BLOSSOMS + SECT_PINES:
 		b.box(Vector3(3.2, 0.7, 3.2), Vector3(p.x, cy + 0.2, p.y), Mats.wall_stone())
 		b.box(Vector3(2.6, 0.1, 2.6), Vector3(p.x, cy + 0.55, p.y), Mats.pbr("stony_dirt_path", 2.0, Color("6a5a48")), 0, false)
@@ -240,6 +245,7 @@ func _sect() -> void:
 	b.hall(Vector3(36, cy, -236), 0.0, 7.0, 5.0, 4.0, 1)
 	b.pagoda(Vector3(-76, cy, -205), 7, 5.0)
 	b.pavilion(Vector3(68, cy, -200), 3.6)
+	if b is AzureSect: b.courts()
 	b.commit()
 	# pond by the pavilion
 	var pond := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(20, 14); pond.mesh = pm; pond.material_override = water_mat
@@ -272,7 +278,7 @@ func _sect() -> void:
 	npc_spots.alchemist = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-32.5, cy + 0.15, -155))
 	npc_spots.herbmaster = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-32.5, cy + 0.15, -147))
 	npc_spots.archivist = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(40.2, cy + 1.3, -156.0))   # on the scripture hall platform, between the front columns
-	npc_spots.gate = Transform3D(Basis(Vector3.UP, PI), Vector3(4, cy + 0.15, -106))
+	npc_spots.gate = Transform3D(Basis(Vector3.UP, PI), Vector3(4.85 if sect_remake else 4.0, cy + 0.15, -106))
 	for i in 4:
 		npc_spots["disciple%d" % i] = Transform3D(Basis(Vector3.UP, PI * (0.15 + 0.3 * i)), Vector3(-26 + (i % 2) * 6, cy + 0.15, -118 - (i / 2) * 6))
 
@@ -305,8 +311,16 @@ func _sect_floor(b: Builder, cy: float) -> void:
 		idx.append_array([outer + j, o + j, outer + j1, outer + j1, o + j, o + j1])
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nn; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = idx
+	var floor_mat := Mats.court_floor()
+	if sect_remake:
+		# The polar grid winds downward. Face the weathered surface upward while
+		# preserving the original double-sided collision faces below.
+		var top_indices := idx.duplicate()
+		top_indices.reverse()
+		arr[Mesh.ARRAY_INDEX] = top_indices
+		floor_mat = Mats.pbr("leafy_grass", 6.0, Color("5c694f"), -1.0, "azure", false, .82)
 	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	b.mesh(am, Mats.court_floor(), Transform3D.IDENTITY)
+	b.mesh(am, floor_mat, Transform3D.IDENTITY)
 	var faces := PackedVector3Array()
 	for t in range(0, idx.size() - segs * 6, 3):    # walkable top only (not the skirt)
 		faces.append(v[idx[t]]); faces.append(v[idx[t + 1]]); faces.append(v[idx[t + 2]])
