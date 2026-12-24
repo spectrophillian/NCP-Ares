@@ -232,10 +232,10 @@ static func _old_body_need(b: int) -> float:
 ##
 ## Pace: a stage takes target_secs() at the best public grounds of its realm with a decent method (×2):
 ## 40 s at first, 4.2% longer each stage, ~54 min by the last named stage (Golden Immortal IX); then 80 s a
-## stage on the endless ladder. Poorer grounds are proportionally slower, path halls and pills faster.
+## stage at the start of the endless ladder, 0.04% longer each stage. Poorer grounds are proportionally slower, path halls and pills faster.
 const PACE_K := 2.0
 static func target_secs(l: int) -> float:
-	return 40.0 * pow(1.042, l) if l < K_TAIL else 80.0 * pow(1.0003, l - K_TAIL)
+	return 40.0 * pow(1.042, l) if l < K_TAIL else 80.0 * pow(1.0004, l - K_TAIL)
 ## The best public qi pool / training ground multiplier for realm r (valley, then the Floating Isles).
 static func qi_ref(r: int) -> float:
 	return [2.0, 4.0, 10.0, 25.0, 25.0, 80.0][r] if r < Isles.FIRST else Isles.qi_mult(r)

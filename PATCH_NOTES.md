@@ -5,7 +5,8 @@ Newest first. The latest entry is also shown on the release page.
 ## 25 December 2026: Shorter ninth stages
 
 **Changed**
-- The ninth stage, before a major breakthrough, is much shorter: about 10 times faster when meditating and 13 to 14 times faster when training the body. It now takes one and a half times as long as the eighth stage. The other stages are unchanged.
+- The ninth stage, before a major breakthrough, is much shorter: about 10 times faster when meditating and 13 to 14 times faster when training the body. It now takes one and a half times as long as the eighth stage. The other stages of the twelve named realms are unchanged.
+- Past the twelfth realm, stages now lengthen a little faster the higher you climb: barely noticeable at first, about 10% longer at rank 100, half as long again at rank 500.
 
 **Known issues**
 - A hero's coat can dip into the ground during push-ups.
