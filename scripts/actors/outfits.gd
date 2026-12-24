@@ -20,8 +20,8 @@ const SUB_LOOK := {
 }
 
 ## Heroes without a path wear the one-piece Meshy models (set to "" to go back to hero_m / hero_f).
-const MALE_DEFAULT := "mc_cultivator"
-const FEMALE_DEFAULT := "mc_cultivator_f"
+const MALE_DEFAULT := "mc_fighter"
+const FEMALE_DEFAULT := "mc_fighter_f"
 
 static func hero_id(female: bool, path: String) -> String:
 	var own := FEMALE_DEFAULT if female else MALE_DEFAULT

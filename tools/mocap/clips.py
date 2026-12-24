@@ -1,0 +1,150 @@
+from retarget import *
+OUT={};GAITS={}
+def curl(k,thumb=None):
+    """finger poses between straight (0) and the game's fist (1)"""
+    L={}
+    for b in FING:
+        r0=GR[PAR[b]].inv()*GR[b] if PAR[b] in GR else GR[b];q=AN['Idle'].get('%GeneralSkeleton:'+b+'|2')
+        if q is None:
+            q=AN['Idle'].get('%GeneralSkeleton:'+b.replace('Little','Ring')+'|2')
+        r1=Ro.from_quat(q);kk=k*(1+{'Index':-.12,'Middle':0,'Ring':.08,'Little':.15}.get(b[4 if b.startswith('Left') else 5:].replace('Proximal','').replace('Intermediate','').replace('Distal',''),0)) if 'Thumb' not in b else (thumb if thumb is not None else k)
+        L[b]=r0*Ro.from_rotvec((r0.inv()*r1).as_rotvec()*min(kk,1))
+    return L
+def hands(c,k=.75):
+    """captured wrists are noisy: ease them toward the forearm line"""
+    for s in('Left','Right'):
+        F,H=s+'LowerArm',s+'Hand';rest=GR[F].inv()*GR[H];d=(c.R[F].inv()*c.R[H]);dv=(rest.inv()*d).as_rotvec();a=np.linalg.norm(dv,axis=1,keepdims=True);dv=dv*np.minimum(1,.6/np.maximum(a,1e-6))*k;c.R[H]=c.R[F]*rest*Ro.from_rotvec(dv);smooth(c,H,1.5)
+GUARD=(-.08,.62,.78)
+def blade(c,keys,body=False,roll=.65):
+    """right hand from the sword's point of view. keys: (time, blade direction: x = the fighter's left, y up, z ahead);
+    body=True measures them from the chest (spins). The wrist keeps to what a wrist can do and the forearm rolls with it."""
+    P=c.fk();fa=nz(P['RightHand']-P['RightLowerArm']);t=np.arange(c.n)/FPS;T=np.array([k[0] for k in keys],float);D=nz(np.array([k[1] for k in keys],float))
+    if len(T)==1: d=np.repeat(D,c.n,0)
+    else:
+        from scipy.interpolate import PchipInterpolator
+        d=[D[0]]
+        for a,b in zip(D,D[1:]): d.append(b)
+        # great-circle interpolation with eased timing
+        d=np.zeros((c.n,3))
+        for q in range(c.n):
+            i=int(np.clip(np.searchsorted(T,t[q],'right')-1,0,len(T)-2));u=np.clip((t[q]-T[i])/(T[i+1]-T[i]),0,1);r=mrot(D[i],D[i+1]).as_rotvec();d[q]=Ro.from_rotvec(r*u).apply(D[i])
+        d=nz(gaussian_filter1d(d,1.6,axis=0,mode='nearest'))
+    if body:
+        f=(c.R['UpperChest']*GR['UpperChest'].inv()).apply([0,0,1]);y=np.unwrap(np.arctan2(f[:,0],f[:,2]));d=Ro.from_rotvec(np.outer(gaussian_filter1d(y,2,mode='nearest'),[0,1,0])).apply(d)
+    co=(d*fa).sum(1);o=d-fa*co[:,None];o=nz(o+1e-4*np.array([0,1,0]));an=np.clip(np.arccos(np.clip(co,-1,1)),np.radians(28),np.radians(112));bl=fa*np.cos(an)[:,None]+o*np.sin(an)[:,None];bl=nz(gaussian_filter1d(bl,1.2,axis=0,mode='nearest'))
+    grip(c,bl,fa,roll)
+def grip(c,bl,fa,roll):
+    hy=nz(fa-bl*(fa*bl).sum(1)[:,None]);c.R['RightHand']=Ro.from_matrix(np.stack([bl,hy,np.cross(bl,hy)],2))
+    x=nz(bl-fa*(bl*fa).sum(1)[:,None]);N=Ro.from_matrix(np.stack([x,fa,np.cross(x,fa)],2));rest=GR['RightLowerArm'].inv()*GR['RightHand'];want=N*rest.inv();L=c.R['RightLowerArm']
+    tw=(want*L.inv()).as_rotvec();a=(tw*fa).sum(1);a=(a+np.pi)%(2*np.pi)-np.pi;a=gaussian_filter1d(np.unwrap(a),2,mode='nearest');c.R['RightLowerArm']=Ro.from_rotvec(fa*(a*roll)[:,None])*L
+def lockfeet(c,spd=.55,lift=.045):
+    """pin planted feet so they neither slide nor sink"""
+    P=c.fk()
+    T={}
+    for s in('Left','Right'):
+        f=P[s+'Foot'];sp=np.linalg.norm(np.gradient(gaussian_filter1d(f,1.5,axis=0),axis=0),axis=1)*FPS;pl=(sp<spd)&(f[:,1]<PR[s+'Foot'][1]+lift+.03);t=f.copy();w=np.zeros(c.n);i=0
+        while i<c.n:
+            if pl[i]:
+                j=i
+                while j<c.n and pl[j]: j+=1
+                if j-i>=4: m=np.median(f[i:j],0);m[1]=max(PR[s+'Foot'][1],min(m[1],PR[s+'Foot'][1]+lift));t[i:j]=m;w[i:j]=1
+                i=j
+            else: i+=1
+        # blend out of the pin over 5 frames
+        idx=np.arange(c.n);d=np.abs(idx[:,None]-idx[w>0][None]).min(1) if (w>0).any() else np.full(c.n,99);off=np.zeros_like(f)
+        if (w>0).any(): near=idx[w>0][np.abs(idx[:,None]-idx[w>0][None]).argmin(1)];off=(t-f)[near]*np.clip(1-d/6,0,1)[:,None]**1.5
+        T[s]=f+off;T[s][:,1]=np.maximum(T[s][:,1],PR[s+'Foot'][1]-.005)
+    for s in T: c.ik(T[s],s)
+def put(name,c,fing,loopit=False,extract=False,**m):
+    L=c.local();h=c.hip.copy();o=h[0]*[1,0,1];h=h-o;rot={b:L[b].as_quat() for b in MAIN}
+    for b,q in rot.items():
+        for i in range(1,len(q)):
+            if q[i]@q[i-1]<0: q[i]*=-1
+    OUT[name]=dict(n=c.n,fps=FPS,loop=loopit,extract=extract,rot={b:np.round(q,5).tolist() for b,q in rot.items()},hip=np.round(h/MS,5).tolist(),fing={b:np.round(r.as_quat(),5).tolist() for b,r in fing.items()},**m)
+    print(f'{name:22s} {(c.n-1)/FPS:.2f}s',{k:(round(v,2) if isinstance(v,float) else v) for k,v in m.items()},'hip',np.round(h[-1],2),'err',round(getattr(c,'err',0),2))
+# ───────── gaits
+def gait(name,src,a,b,pmin,pmax,stretch=1.0,drop=0.0,cadence=1.0,lean=0.0,arms=1.0,f=.45,mirror=False):
+    c=Clip(src,a,b,mirror);d=c.hip[-1]-c.hip[0];c.yaw(-np.arctan2(d[0],d[2]));loop(c,pmin,pmax)
+    d=c.hip[-1]-c.hip[0];c.yaw(-np.arctan2(d[0],d[2]))
+    v=(c.hip[-1,2]-c.hip[0,2])/c.per;hands(c,.5)
+    P=c.fk();T={s:P[s+'Foot'].copy() for s in('Left','Right')}
+    c.hip[:,1]-=drop
+    if lean:
+        for b in('Spine','Chest','UpperChest','Neck','Head','LeftShoulder','LeftUpperArm','LeftLowerArm','LeftHand','RightShoulder','RightUpperArm','RightLowerArm','RightHand'): c.R[b]=Ro.from_rotvec([lean,0,0])*c.R[b]
+        c.R['Neck']=Ro.from_rotvec([-lean*.4,0,0])*c.R['Neck'];c.R['Head']=Ro.from_rotvec([-lean*.85,0,0])*c.R['Head']
+    base=np.outer(np.arange(c.n)/FPS,[0,0,v]);cen=c.hip-base;cz=cen[:,2].mean()
+    for s in T:
+        t=T[s];rel=t[:,2]-base[:,2]-cz;t=t.copy();t[:,2]=rel*stretch+base[:,2]+cz;t[:,1]=np.maximum(t[:,1],PR[s+'Foot'][1]-.02);T[s]=t;c.ik(t,s)
+    c.hip=c.hip-base+0;c.hip[:,[0,2]]-=c.hip[:,[0,2]].mean(0);h0=c.hip[0].copy()
+    vv=v*stretch*cadence
+    if cadence!=1: n=int(round(c.per/cadence*FPS))+1;T0=np.arange(c.n)/FPS;c.time(T0[[0,-1]],[0,(n-1)/FPS],n)
+    # left foot strikes at phase 0 in every gait, so changing gait keeps step
+    P=c.fk();z=P['LeftFoot'][:-1,2]-P['RightFoot'][:-1,2];k=int(z.argmax());ix=np.r_[np.arange(k,c.n-1),np.arange(0,k+1)]
+    c.R={b:r[ix] for b,r in c.R.items()};c.hip=c.hip[ix]
+    GAITS[name]=c;keep=c.hip[0]*[1,0,1];put(name,c,curl(f),True,speed=float(vv),steps=float(2/((c.n-1)/FPS)));OUT[name]['hip']=(np.round((np.array(OUT[name]['hip'])*MS+keep)/MS,5)).tolist()
+gait('Walk','Male2_B3_Walk',5,125,.95,1.35,1.0,0,1.0)
+gait('Jog_Fwd','Male1_C03_Run',0,44,.6,.85,1.22,.025,1.0,.04,f=.7)
+gait('Sprint','143_01',2,48,.4,.62,1.3,.045,1.0,.10,f=.8)
+def carry(name,base,amt,reach,point):
+    """the same gait with a drawn sword: the right arm swings less, held low behind the hip, blade trailing"""
+    import copy
+    c=copy.deepcopy(GAITS[base]);P=c.fk();n=c.n;up=(c.R['UpperChest']*GR['UpperChest'].inv())
+    U,L,H='RightUpperArm','RightLowerArm','RightHand'
+    du=up.apply(nz(np.array([-.34,-1,-reach])));dl=up.apply(nz(np.array([-.22,-1,-reach*.55])))
+    cu=c.R[U].apply([0,1,0]);cl=c.R[L].apply([0,1,0]);tu=nz(cu*(1-amt)+du*amt);tl=nz(cl*(1-amt)*.8+dl*amt)
+    yaw0=up*Ro.identity()
+    for b,d in((U,tu),(L,tl)):
+        o0=c.R[b].apply([0,1,0]);x=np.cross(o0,d);sn=np.linalg.norm(x,axis=1);c.R[b]=Ro.from_rotvec(x/np.maximum(sn,1e-9)[:,None]*np.arctan2(sn,(o0*d).sum(1))[:,None])*c.R[b]
+    want=up.apply(nz(np.array(point,float)));co=(want*tl).sum(1);an=np.clip(np.arccos(np.clip(co,-1,1)),np.radians(30),np.radians(100));o=nz(want-tl*co[:,None]);grip(c,tl*np.cos(an)[:,None]+o*np.sin(an)[:,None],tl,.7)
+    m=OUT[base];put(name,c,{**curl(.4),**{k:v for k,v in curl(1.0).items() if k.startswith('Right')}},True,speed=m['speed'],steps=m['steps']);OUT[name]['hip']=m['hip']
+# ───────── standing
+def still(name,src,a,b,pmin,pmax,f,face=True,sword=False,fl=None):
+    c=Clip(src,a,b);c.yaw(-c.facing(c.n//2,'UpperChest' if sword else 'Hips'));lockfeet(c,.8);loop(c,pmin,pmax);hands(c,.6)
+    blade(c,[(0,GUARD if sword else (-.1,-.62,.75))],roll=.65 if sword else .3)
+    c.hip[:,[0,2]]-=c.hip[:,[0,2]].mean(0);off=c.hip[0]*[1,0,1];F=curl(f);
+    if fl is not None: F.update({k:v for k,v in curl(fl).items() if k.startswith('Left')})
+    put(name,c,F,True);OUT[name]['hip']=(np.round((np.array(OUT[name]['hip'])*MS+off)/MS,5)).tolist()
+carry('Walk_Sword','Walk',.6,.05,(-.12,-.55,.8));carry('Jog_Sword','Jog_Fwd',.75,.75,(-.25,-.2,-.95));carry('Sprint_Sword','Sprint',.85,1.05,(-.2,-.1,-.97))
+still('Idle','Male1_A1_Stand',5,900,2.5,6.0,.35)
+still('Sword_Idle','Male2_E8_Bounce',5,200,1.4,2.6,1.0,sword=True,fl=.45)
+# ───────── strikes: (source frame -> game time) keys keep the hit moments the combat code expects
+def strike(name,src,keys,L,bl=None,f=1.0,fl=None,mirror=False,face='end',yaw=0.0,body=False,extract=True,lock=True,hold=None,aim=None,drop=0.0):
+    fps=load(src).fps;a,b=keys[0][0],keys[-1][0];c=Clip(src,a,b,mirror)
+    if lock: lockfeet(c)
+    st=[(k[0]-max(a,0))/fps for k in keys];c.time(st,[k[1] for k in keys],int(round(L*FPS))+1)
+    if aim:       # point the blow itself straight ahead
+        P=c.fk();i=int(round(aim[1]*FPS));d=P[aim[0]][i]-(P['LeftUpperArm'][i]+P['RightUpperArm'][i])/2 if 'Hand' in aim[0] else P[aim[0]][i]-P['Hips'][i];c.yaw(-np.arctan2(d[0],d[2])+yaw)
+    else:
+        i=c.n-1 if face=='end' else 0 if face=='start' else int(round(face*FPS));c.yaw(-c.facing(i,'Hips')+yaw)
+    hands(c,.6)
+    if drop:      # a fist aims at the head, a sword at the body: carry the arm lower
+        d=c.R['RightUpperArm'].apply([0,1,0]);ax=nz(np.cross(d,[0,-1.,0]));q=Ro.from_rotvec(ax*drop)
+        for b in('RightUpperArm','RightLowerArm','RightHand'): c.R[b]=q*c.R[b]
+    if bl: blade(c,bl,body)
+    F=curl(f)
+    if fl is not None: F.update({k:v for k,v in curl(fl).items() if k.startswith('Left')})
+    P=c.fk();h=P[aim[0] if aim else 'RightHand'];s=np.linalg.norm(np.gradient(h,axis=0),axis=1)*FPS;put(name,c,F,False,extract,peak=float(s.max()),at=float(s.argmax()/FPS))
+    CL[name]=c;return c
+CL={}
+def turn_to(name,prev,src,keys,L,bl,**k):
+    """a recovery that starts exactly where the blow ended"""
+    c=strike(name,src,keys,L,bl,face='start',yaw=CL[prev].facing(CL[prev].n-1,'Hips'),**k);return c
+if __name__=='__main__':
+    G=GUARD
+    A1=(.85,-.35,-.1);strike('Sword_Regular_A','Male2_Extended_1',[(154,0),(159,.10),(162.5,.215),(166,.31),(171,.43)],.43,[(0,(-.55,.7,-.45)),(.13,(-.85,.45,-.3)),(.225,(-.35,.1,.93)),(.31,(.7,-.2,.68)),(.43,A1)],fl=.4,face=.23,yaw=.25,drop=.42)
+    turn_to('Sword_Regular_A_Rec','Sword_Regular_A','Male2_Extended_1',[(171,0),(186,.97)],.97,[(0,A1),(.55,G),(.97,G)],fl=.4,drop=.42)
+    B1=(-.85,.15,-.5);strike('Sword_Regular_B','Male2_Extended_3',[(1137,0),(1143,.16),(1146.7,.265),(1150,.36),(1153,.53)],.53,[(0,(.9,.05,.0)),(.17,(.85,.0,.5)),(.265,(.0,.05,1)),(.36,(-.85,.1,.5)),(.53,B1)],fl=.4,face=.27,yaw=-.2)
+    turn_to('Sword_Regular_B_Rec','Sword_Regular_B','Male2_E12_BackfistRight',[(40,0),(62,1.03)],1.03,[(0,B1),(.5,G),(1.03,G)],fl=.4)
+    strike('Sword_Regular_C','Male2_Extended_2',[(183,0),(191,.33),(196,.53),(199.5,.66),(204,.90),(214,1.45),(222,2.0)],2.0,[(0,(.3,.5,.8)),(.3,(.75,.0,.6)),(.53,(.6,-.1,.8)),(.66,(-.35,.05,.93)),(.85,(-.9,-.15,.3)),(1.2,(-.6,-.35,.6)),(1.7,G),(2.0,G)],body=True,fl=.4,face=.68)
+    CH=(0,-.42,.9);strike('Sword_Attack','02_07',[(392,0),(421,.26),(446,.39),(466,.50),(478,.80),(505,1.53)],1.53,[(0,(-.05,.85,.4)),(.2,(0,.55,-.8)),(.31,(0,.95,-.25)),(.385,(0,.35,.93)),(.48,CH),(.9,CH),(1.4,G),(1.53,G)],fl=1.0,face=.3)
+    strike('TreeChopping','02_07',[(414,0),(446,.16),(467,.30),(478,.55),(500,.97)],.97,[(0,(0,.5,-.85)),(.08,(0,.95,-.2)),(.16,(0,.4,.9)),(.27,CH),(.6,CH),(.97,G)],fl=1.0,face=.1)
+    H1=(.9,-.05,-.1);strike('Melee_Hook','Male2_E6_HookRight',[(21,0),(27,.13),(31.5,.245),(35,.33),(40,.47)],.47,[(0,G),(.13,(-.9,.15,-.3)),(.24,(-.3,.05,.95)),(.33,(.75,0,.6)),(.47,H1)],fl=.9,face=.25,yaw=.2,drop=.3)
+    turn_to('Melee_Hook_Rec','Melee_Hook','Male2_E6_HookRight',[(40,0),(58,.60)],.60,[(0,H1),(.4,G),(.6,G)],fl=.9,drop=.3)
+    strike('Sword_Dash_RM','135_09',[(335,0),(358,.16),(375,.30),(400,.62),(440,1.57)],1.57,[(0,(-.1,.3,.95)),(.16,(0,.05,1)),(1.0,(0,.05,1)),(1.4,G),(1.57,G)],fl=.8,aim=('RightHand',.3))
+    strike('Punch_Jab','Male2_Extended_1',[(313,0),(318,.11),(321.3,.20),(326,.33),(329,.5),(330,.87)],.87,aim=('LeftHand',.2))
+    strike('Punch_Cross','Male2_E4_CrossRight',[(13,0),(20,.13),(26,.235),(31,.36),(50,1.0)],1.0,aim=('RightHand',.24))
+    strike('Kick_Round','Male2_G9_RoundhouseRight',[(1,0),(9,.12),(15.5,.23),(24,.42),(48,.95)],.95,aim=('RightFoot',.23))
+    strike('Sword_Block','Male2_E17_BlockMiddleHigh',[(9,0),(15,.09),(21,.17),(30,.60),(31,1.23)],1.23,[(0,G),(.16,(.72,.62,.3)),(1.23,(.72,.62,.3))],fl=.6,face='end',yaw=-.35)
+    strike('Sword_Regular_Combo','Male2_Extended_2',[(125,0),(215,3.0)],3.0,[(0,G),(.4,(.6,.3,.7)),(.9,G),(1.3,(-.7,.3,.6)),(1.7,G),(2.1,(.75,0,.6)),(2.35,(.6,-.1,.8)),(2.5,(-.35,.05,.93)),(2.7,(-.9,-.15,.3)),(3.0,(-.6,-.35,.6))],body=True,fl=.4,face='start')
+    gait('Guard_Walk','Male2_E3_Advance',20,170,.8,2.2,1.5,.01,1.6);c=GAITS['Guard_Walk'];blade(c,[(0,(.6,.68,.42))],body=True);h=OUT['Guard_Walk'];put('Guard_Walk',c,curl(1.0),True,speed=h['speed'],steps=h['steps']);OUT['Guard_Walk']['hip']=h['hip']
+    json.dump(OUT,open(HERE+'clips.json','w'));print(os.path.getsize(HERE+'clips.json')//1024,'KB')

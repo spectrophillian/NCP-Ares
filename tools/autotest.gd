@@ -943,6 +943,10 @@ func _ready() -> void:
 	await shot("map_filter")
 	MapView.best_for = -1; m.hud.close_dialog(); await wait(0.2)
 	Input.action_press("guard"); await wait(1.0); await shot("guard"); Input.action_release("guard")
+	# a blow, then the guard, then nothing: the hero must come back to standing, not freeze in the guard
+	await wait(0.6); p.combo = 0; p.state = "move"; p.strike(); await wait(0.5)
+	Input.action_press("guard"); await wait(0.6); Input.action_release("guard"); await wait(0.8)
+	print("after blow and guard: %s x%.1f %s" % [p.rig.cur, p.rig.anim.speed_scale, "ok" if p.rig.cur in ["Idle", "Sword_Idle"] and p.rig.anim.speed_scale > 0.5 else "FAIL stuck"])
 	m.hud.toggle_sheet(); m.hud._show_sheet("status"); await wait(0.3); await shot("sheet"); m.hud.close_dialog()
 	m.pause(true); await wait(0.3); await shot("pause"); m.pause(false)
 	G.wipe()   # removes the zz_autotest file

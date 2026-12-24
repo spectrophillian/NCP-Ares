@@ -14,11 +14,11 @@ const COMBO_DAO := [
 	{anim = "Sword_Attack", hit = 0.38, chain = 0.62, end = 0.85, mul = 1.45, reach = 2.9, kb = 7.0, rec = "", tilt = -0.3, arc = 3.4},
 	{anim = "TreeChopping", hit = 0.17, chain = 0.5, end = 0.7, mul = 2.3, reach = 3.0, kb = 12.0, rec = "", tilt = 0.0, arc = 3.0},
 ]
-# bare hands (blade sheathed): jab, cross, hook
+# bare hands (blade sheathed): jab, cross, roundhouse kick
 const COMBO_FIST := [
 	{anim = "Punch_Jab", hit = 0.2, chain = 0.3, end = 0.46, mul = 0.8, reach = 2.0, kb = 2.5, rec = "", tilt = 0.0, arc = 1.2},
 	{anim = "Punch_Cross", hit = 0.24, chain = 0.36, end = 0.56, mul = 1.0, reach = 2.1, kb = 3.5, rec = "", tilt = 0.0, arc = 1.2},
-	{anim = "Melee_Hook", hit = 0.22, chain = 0.34, end = 0.46, mul = 1.9, reach = 2.3, kb = 10.0, rec = "Melee_Hook_Rec", tilt = 0.0, arc = 1.6},
+	{anim = "Kick_Round", hit = 0.22, chain = 0.34, end = 0.46, mul = 1.9, reach = 2.3, kb = 10.0, rec = "", tilt = 0.0, arc = 1.6},
 ]
 const ATK_SPEED := 1.25
 const SWIM_SPEED := 6.2
@@ -37,6 +37,8 @@ var combo_t := 0.0
 var atk := 0
 var did := false
 var rush := 0.0
+var follow := ""             # the clip of the last blow, while it is still following through
+var _yaw_was := 0.0
 var buf := ""
 var buf_t := 0.0
 var cd := {q = 0.0, e = 0.0, r = 0.0, dash = 0.0, lunge = 0.0, heavy = 0.0, burst = 0.0, refine = 0.0, pressure = 0.0}
@@ -675,17 +677,21 @@ func _physics_process(dt: float) -> void:
 				if wish.length() > 0.15 and block_t > 0.12:
 					# footwork while guarding: forward steps, or the same steps reversed when backing off
 					var fw := wish.normalized().dot(fwd())
-					rig.play("Guard_Walk", 0.15, -0.85 if fw < -0.3 else 0.85)
+					rig.play("Guard_Walk", 0.15, -1.3 if fw < -0.3 else 1.3)
 				elif rig.cur != "Sword_Block":
 					var from_walk := rig.cur == "Guard_Walk"
 					rig.play("Sword_Block", 0.15 if from_walk else 0.08, 2.0, true)
 					if from_walk: rig.anim.seek(rig.length(), true)   # straight back to the held guard
 				elif rig.pos() > 0.32: rig.anim.speed_scale = 0.0
 			elif wish.length() > 0.1:
-				rig.play("Sprint" if sprint else "Jog_Fwd", 0.18, clampf(want.length() / (9.0 if sprint else 5.6), 0.6, 1.5))
+				follow = ""
+				rig.gait(Vector2(velocity.x, velocity.z).length(), not G.sheathed)
 			else:
 				var foes_near := Main.I.director.nearest_foe(global_position, 13.0, Vector3.ZERO, -1.0, true) != null
-				rig.play("Sword_Idle" if (foes_near or lock) and not G.sheathed else "Idle", 0.3)
+				if follow != "" and rig.cur == follow and not rig.done(): pass   # let the blow finish instead of snapping back to a stance
+				else:
+					follow = ""
+					rig.play("Sword_Idle" if (foes_near or lock) and not G.sheathed else "Idle", 0.3)
 				if rig.cur == "Sword_Idle" and rig.done(): rig.play("Sword_Idle", 0.2, 1.0, true)
 			qi = minf(Q, qi + 2.2 * G.qi_k() * dt)
 		"atk":
@@ -706,6 +712,7 @@ func _physics_process(dt: float) -> void:
 			if at > c.end:
 				state = "move"; t = 0.0
 				if c.rec != "": rig.play(c.rec, 0.1, 1.3)
+				follow = rig.cur
 		"dash":
 			var k := clampf(t / 0.42, 0.0, 1.0)
 			want = dash_dir * lerpf(19.0, 6.0, k); grip = 60.0
@@ -852,11 +859,15 @@ func _physics_process(dt: float) -> void:
 			if t > 0.9: state = "move"
 	# root motion from attacks and reactions, on top of the steering velocity
 	var rm := rig.take_root_motion()
-	if rm != Vector3.ZERO and state in ["atk", "hurt", "dead", "slam", "dive"] and dt > 0.0:
+	if rm != Vector3.ZERO and (state in ["atk", "hurt", "dead", "slam", "dive"] or (state == "move" and follow != "" and rig.cur == follow and wish.length() < 0.1)) and dt > 0.0:
 		want += rig.global_basis * rm / dt * 0.6
 	var k := 1.0 - exp(-grip * dt)
+	var ahead := velocity.dot(fwd())
 	velocity.x += (want.x - velocity.x) * k
 	velocity.z += (want.z - velocity.z) * k
+	var running := state == "move" and not ride and not air and not swimming
+	rig.lean(angle_difference(_yaw_was, yaw) / maxf(dt, 0.001) if running else 0.0, (velocity.dot(fwd()) - ahead) / maxf(dt, 0.001) if running else 0.0, Vector2(velocity.x, velocity.z).length(), dt)
+	_yaw_was = yaw
 	# water: wade, then swim at chest depth (no attacks or arts while swimming)
 	var water := Terrain.WATER - global_position.y
 	swimming = Terrain.WATER - ground_y() > 1.35 and water > 0.5 and not ride and state != "dead"

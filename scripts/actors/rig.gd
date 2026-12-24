@@ -26,6 +26,15 @@ static func build_library() -> void:
 			library.add_animation(n, a)
 		s.free()
 	_compose("Guard_Walk", "Walk", "Sword_Block")
+	# motion capture (tools/mocap): real people walking, running and fighting, under the same names and with the same hit moments
+	if ResourceLoader.exists(MOCAP):
+		var cap: AnimationLibrary = load(MOCAP)
+		for n in cap.get_animation_list():
+			var a: Animation = cap.get_animation(n).duplicate(true)
+			if a.get_meta("extract", false): _extract(n, a)
+			else: root_motion.erase(n)
+			if library.has_animation(n): library.remove_animation(n)
+			library.add_animation(n, a)
 
 ## A new loop: the legs (and hips) of `legs`, the upper body held in the final pose of `upper`.
 ## Guarding while moving steps with real footwork instead of gliding in a static pose.
@@ -106,6 +115,7 @@ var arm_r := {}                         # "Left"/"Right" -> upper-arm radius (Ma
 var _arm_pts := {"Left": PackedVector3Array(), "Right": PackedVector3Array()}
 const EYE_Y := 0.098
 const EYE_Z := 0.098
+const MOCAP := "res://assets/chars/mocap.res"
 
 ## look: {female, robe, trim, pants, skin, hair, boots, hat, beard, sword, saber, mask, scale, sleeves, robe_len, crown}
 func setup(l: Dictionary) -> void:
@@ -614,7 +624,8 @@ func _mh_parts(parts: Array, body: MeshInstance3D, l: Dictionary) -> void:
 
 ## Weapons are built along +Y with the grip at the origin; turn that into the closed fist.
 func _orient_weapon(w: Node3D) -> void:
-	w.transform = Transform3D(Basis.from_euler(Vector3(PI * 0.5, 0, PI * 0.5)), Vector3(0.0, 0.085, 0.025))
+	# blade out of the thumb side of the fist, edge toward the knuckles
+	w.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)), Vector3(0.0, 0.085, 0.025))
 
 func add_child_skinned(mi: MeshInstance3D) -> void:
 	skel.add_child(mi)
@@ -897,6 +908,36 @@ func play(n: String, blend := 0.15, speed := 1.0, restart := false) -> void:
 	if restart: anim.seek(0.0, true)
 	cur = n
 	_last_rm = Vector2.ZERO
+
+# ───────────── walking and running ─────────────
+# Each captured gait knows the speed its feet really travel at, so the stride can follow the body and the planted foot
+# stays put. All gaits start on the same footfall: changing pace keeps step.
+const GAITS := [["Walk", 0.0, 0.7, 1.75], ["Jog_Fwd", 2.7, 0.62, 1.32], ["Sprint", 8.6, 0.85, 1.24]]   # name, from speed, slowest and fastest playback
+var _gait := -1
+func gait(speed: float, armed := false, blend := 0.2) -> void:
+	var v := speed / maxf(scale.x, 0.1)
+	var g := 0
+	for i in GAITS.size():
+		if v >= GAITS[i][1] * (0.9 if i == _gait else 1.0): g = i   # a little stickiness at the borders
+	var n: String = GAITS[g][0]
+	if armed and library.has_animation(n.trim_suffix("_Fwd") + "_Sword"): n = n.trim_suffix("_Fwd") + "_Sword"
+	if not library.has_animation(n): return
+	var a := library.get_animation(n)
+	var k := clampf(v / float(a.get_meta("speed", 5.6)), GAITS[g][2], GAITS[g][3])
+	if n != cur:
+		var same_step := _gait >= 0 and cur != "" and library.has_animation(cur) and library.get_animation(cur).has_meta("speed")
+		var ph := fposmod(pos() / maxf(length(), 0.01), 1.0) if same_step else 0.0
+		play(n, blend, k)
+		if same_step: anim.seek(ph * a.length, true)
+	else: play(n, blend, k)
+	_gait = g
+
+## Bodies lean: into a turn, forward when pushing off, back when braking. turn = yaw speed (rad/s), push = acceleration ahead (m/s²).
+var _lean := Vector2.ZERO
+func lean(turn: float, push: float, speed: float, dt: float) -> void:
+	var want := Vector2(clampf(push * 0.012, -0.13, 0.16), clampf(turn * speed * 0.0055, -0.2, 0.2))
+	_lean = _lean.lerp(want, 1.0 - exp(-7.0 * dt))
+	if model: model.basis = Basis(Vector3.RIGHT, -_lean.x) * Basis(Vector3.BACK, _lean.y) * Basis(Vector3.UP, PI)
 
 func pos() -> float:
 	return anim.current_animation_position

@@ -17,3 +17,6 @@ Zip that folder and send it back. Saves are in the "saves" folder next to it.
 
 New in this build:
 {NOTES}
+
+Motion capture: Open Motion Project by ACCAD / The Ohio State University (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/, adapted for this game).
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.

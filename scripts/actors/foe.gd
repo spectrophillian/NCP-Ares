@@ -435,8 +435,7 @@ func _physics_process(dt: float) -> void:
 		if fox:
 			if s in ["idle", "chase", "rest"]: fplay("Run" if speed > 4.0 else ("Walk" if speed > 0.5 else "Survey"), clampf(speed / 6.0, 0.6, 1.6) if speed > 4.0 else 1.0)
 		elif s in ["idle", "chase", "rest"]:
-			if speed > 3.0: play("Jog_Fwd", 0.2, clampf(speed / 5.6, 0.6, 1.4))
-			elif speed > 0.5: play("Walk", 0.25, clampf(speed / 1.7, 0.6, 1.4))
+			if speed > 0.5: rig.gait(speed, stats.mv != "bolt", 0.22)
 			elif stats.mv == "bolt": play("Spell_Simple_Idle", 0.3)
 			else: play("Sword_Idle" if awake else "Idle", 0.3)
 	# separation from other foes and the player
