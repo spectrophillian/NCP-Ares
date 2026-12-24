@@ -49,27 +49,18 @@ FACE = {
 # outfits (see hanfu.py): robe = long wrap robe; ruqun = wrap top under a chest-high pleated skirt
 OUTFIT = {
 	# the player: one outfit per path (hero_<m|f>[_<path>]); the game picks it by the chosen path
-	# Road clothes. Split riding coat and pleated two-layer jacket and skirt.
-	"hero_m": dict(kind="robe", hem=0.245, sleeves="narrow", bracers=True, ribbons=0.56, jade=True, pants=True,
-	               ease=0.025, flare=0.145, folds=0.068, sash_w=0.096, trim_w=0.068, edge=0.024, knot_th=0.56, cape=0.81),
-	"hero_f": dict(kind="robe", sleeves="mid", ribbons=0.62, ribbon_w=0.046, jade=True, hem=0.09, jacket=True,
-	               pleats=14, ease=0.028, flare=0.17, sash_up=0.133, sash_w=0.086, knot_th=0.52, trim_w=0.05),
-	# Righteous: an immortal's floor-length robe, great sleeves, a sheer over-robe, long streamers
-	"hero_m_righteous": dict(kind="robe", hem=0.05, sleeves="wide", vest=True, ribbons=0.85, jade=True, ease=0.026, trim_w=0.08),
-	"hero_f_righteous": dict(kind="ruqun", hem=0.02, sleeves="wide", vest=True, pibo=True, ribbons=0.95, jade=True, trim_w=0.075),
-	# Demonic: a close-cut riding robe with a torn hem, a high collar, a torn cape and wrist guards
-	"hero_m_demonic":   dict(kind="robe", hem=0.17, jag=0.07, sleeves="narrow", bracers=True, collar="stand", cape=0.2, cape_jag=0.1,
-	                         ribbons=0.75, pants=True, ease=0.016, flare=0.12, edge=0.04),
-	"hero_f_demonic":   dict(kind="robe", hem=0.2, jag=0.06, sleeves="narrow", bracers=True, collar="stand", cape=0.26, cape_jag=0.09,
-	                         ribbons=0.85, pants=True, ease=0.012, flare=0.1, sash_up=0.14, edge=0.04),
-	# Beast: a pelt mantle and hide apron for him, a short belted hunting coat for her
-	"hero_m_beast":     dict(kind="robe", hem_k=0.08, sleeves="none", bracers=True, fur=True, hide_skirt=True, belt=True, pants=True, wraps=True,
-	                         ribbons=0.0, ease=0.014, flare=0.08, jag=0.03),
-	"hero_f_beast":     dict(kind="robe", hem_k=0.03, sleeves="narrow", bracers=True, cape=0.73, cape_jag=0.06, belt=True, pants=True, wraps=True,
-	                         ribbons=0.39, jade=True, ease=0.024, flare=0.13, jag=0.035, sash_up=0.115),
-	"disciple_m":  dict(kind="robe", hem=0.32, sleeves="mid", ribbons=0.35, pants=True),
-	"disciple_m2": dict(kind="robe", hem=0.32, sleeves="mid", ribbons=0.35, pants=True),
-	"disciple_f":  dict(kind="ruqun", sleeves="mid", ribbons=0.5),
+	# Practice tunics, with a longer split riding cut for sworn swords.
+	"hero_m":          dict(hem_k=0.20, sleeves="rolled", ribbons=0.24),
+	"hero_f":          dict(hem_k=0.17, sleeves="bound", ribbons=0.29),
+	"hero_m_righteous": dict(hem_k=-0.08, sleeves="bound", ribbons=0.39),
+	"hero_f_righteous": dict(hem_k=-0.11, sleeves="bound", ribbons=0.43),
+	"hero_m_demonic":   dict(hem_k=0.04, sleeves="bound", ribbons=0.43, jag=0.046, collar="stand"),
+	"hero_f_demonic":   dict(hem_k=0.06, sleeves="rolled", ribbons=0.39, jag=0.04, collar="stand"),
+	"hero_m_beast":     dict(hem_k=0.22, sleeves="rolled", ribbons=0.17, wraps=True, jag=0.019),
+	"hero_f_beast":     dict(hem_k=0.20, sleeves="rolled", ribbons=0.21, wraps=True, jag=0.018),
+	"disciple_m":  dict(hem_k=0.14, sleeves="bound", ribbons=0.24),
+	"disciple_m2": dict(hem_k=0.11, sleeves="bound", ribbons=0.24),
+	"disciple_f":  dict(hem_k=0.12, sleeves="bound", ribbons=0.25),
 	"elder":       dict(kind="robe", hem=0.07, sleeves="wide", ribbons=0.6, jade=True, ease=0.03),
 	"archivist":   dict(kind="robe", hem=0.08, sleeves="wide", ribbons=0.45, ease=0.028),
 	"alchemist":   dict(kind="ruqun", sleeves="mid", ribbons=0.4),
@@ -90,9 +81,9 @@ HAIR = {
 	"hero_f_demonic":   dict(kind="long", length=0.6, locks=0.16),
 	"hero_m_beast":     dict(kind="braid", length=0.4, locks=0.05),
 	"hero_f_beast":     dict(kind="braid", length=0.55, locks=0.12),
-	"disciple_m":  dict(kind="short"),
-	"disciple_m2": dict(kind="short"),
-	"disciple_f":  dict(kind="braid", length=0.48, r=0.026),
+	"disciple_m":  dict(kind="short", student=True, locks=0.045),
+	"disciple_m2": dict(kind="short", student=True, locks=0.023, fringe=True),
+	"disciple_f":  dict(kind="braid", student=True, locks=0.095, length=0.48, r=0.026),
 	"elder":       dict(kind="long", length=0.42, width=0.2, beard=0.2),
 	"archivist":   dict(kind="short", beard=0.08),
 	"alchemist":   dict(kind="bob"),
@@ -120,8 +111,9 @@ def build(cid):
 		"eyes_material_type": "MAKESKIN", "eyes_material_settings": {}, "alternative_materials": {},
 		"targets": [{"target": t, "value": v} for t, v in FACE.get(body_of(cid), [])]})
 	hero = cid.startswith("hero_")
-	if hero:
-		info.update(proxy="", eyes="high-poly/high-poly.mhclo", eyelashes="eyelashes01/eyelashes01.mhclo" if body_of(cid) == "hero_f" else "")
+	if hero or cid.startswith("disciple"):
+		info.update(eyes="", eyebrows="")
+	if hero: info["proxy"] = ""
 	settings = HumanService.get_default_deserialization_settings()
 	settings.update({"subdiv_levels": 0})   # keep the joint helpers: the rig is fitted to them
 	body = HumanService.deserialize_from_dict(info, settings)
@@ -153,7 +145,11 @@ def build(cid):
 	base = bpy.data.objects["body"]
 	prox = None if hero else next(o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(("male1591", "female1605")))
 	if cid in OUTFIT:
-		hanfu.dress(base, arm, dict(OUTFIT[cid], hero=hero, hair=dict(HAIR[cid], crown=body_of(cid) if hero else None)))   # tailored on the full-resolution base mesh
+		cut = dict(OUTFIT[cid])
+		if cut["sleeves"] in ("rolled", "bound"):
+			cut.update(training=True, pants=True, ease=0.013, flare=0.08, folds=0.07,
+			           sash_w=0.096, sash_up=0.115, knot_th=0.72, ribbon_w=0.036)
+		hanfu.dress(base, arm, dict(cut, hero=hero, female=ph["gender"]<0.5, hair=dict(HAIR[cid], crown=body_of(cid) if hero or cid.startswith("disciple") else None)))
 	if hero:
 		# Freeze the sculpt before baking. The body mask hides joint helpers and covered skin.
 		bpy.context.view_layer.objects.active = base
@@ -175,7 +171,7 @@ def build(cid):
 	# separate files with one shared texture folder: characters reuse the same skins, eyes and hair
 	bpy.ops.export_scene.gltf(filepath=path, export_format="GLTF_SEPARATE", export_texture_dir="tex", export_tangents=True, export_apply=True, export_animations=False,
 		export_morph=False, export_skins=True, export_yup=True, export_image_format="AUTO", export_vertex_color="ACTIVE")
-	if hero:
+	if hero or cid.startswith("disciple"):
 		# Godot watches the scene file even when only the external vertex buffer changed.
 		with open(path) as f: doc = json.load(f)
 		with open(path[:-5] + ".bin", "rb") as f: digest = hashlib.sha256(f.read()).hexdigest()

@@ -610,7 +610,7 @@ def jag_fn(seed, amount):
 		return amount * (0.35 + 0.65 * saw * (0.6 + 0.4 * math.sin(th * 13.1 + seed * 2.7)))
 	return f
 
-def flaps(R, group, layout, ztop, hem, chains, skin, layers, attach=None, jag=0.0, segs=4, gap=0.42, rows=9):
+def flaps(R, group, layout, ztop, hem, chains, skin, layers, attach=None, jag=0.0, segs=4, gap=0.42, rows=9, waist=None):
 	"""Panels of the surface R from ztop to hem (`layout` from LAYOUTS). Every layer (a dict: mat, out, hem,
 	clip=(th0, th1) to cut it, trim, edge, hem_w) is built over the same panels with the same weights, so stacked
 	layers (an under-robe, a gauze over-vest, trims) move as one and never cut into each other.
@@ -626,7 +626,7 @@ def flaps(R, group, layout, ztop, hem, chains, skin, layers, attach=None, jag=0.
 			pts = [R.at(th, att + (hem + 0.02 - att) * q / segs, off - 0.012) for q in range(segs + 1)]
 			names.append(chains.add("cl_fp%s%s%d" % (group, code, k), pts, "pelvis"))
 		def weigh(p, th, names=names, cth=cth):
-			ws = skin.at(p)
+			ws = waist if waist is not None else skin.at(p)
 			f = min(max((th - cth[0]) / (cth[-1] - cth[0]) * (len(cth) - 1), 0.0), len(cth) - 1.0)
 			i = min(int(f), len(cth) - 2); u = f - i
 			sp = min(max((att - p.z) / (att - hem), 0.0), 1.0)
@@ -648,6 +648,7 @@ def flaps(R, group, layout, ztop, hem, chains, skin, layers, attach=None, jag=0.
 				return th, ztop + (zb(th) - ztop) * t ** 1.08, o
 			pc, TH = surf("flap_" + tag, L["mat"], R, body_fn, cols, rows, lambda th, z, s, t: (th * 0.3, z))
 			for k in range(len(pc.v)): pc.w[k] = weigh(pc.v[k], TH[k])
+			if code == "FL": pc.weigh = weigh
 			pieces.append(pc)
 			if not L.get("trim", True): continue
 			hw = L.get("hem_w", 0.06); tm = L.get("trim_mat", "g_trim")
@@ -740,6 +741,44 @@ SLEEVES = {   # bag depth at the cuff, side half-width, ease around the arm, cuf
 	"wide": (0.34, 0.1, 0.03, 0.07), "mid": (0.18, 0.085, 0.026, 0.065), "narrow": (0.0, 0.0, 0.018, 0.05),
 }
 
+def practice_sleeve(b, side, skin, rolled):
+	"""Gather at the elbow, then fold back the cuff or bind the forearm."""
+	sl = Sleeve(b, side, extend=-0.012)
+	e = sl.t_elbow
+	upper = "upperarm_" + sl.s
+	lower = "lowerarm_" + sl.s
+	out = []
+	def rings(mat, profile):
+		pc = Piece("sleeve_" + sl.s, mat)
+		P = []; UV = []
+		for t,r in profile:
+			d,g,s = sl.frame(t)
+			row = []
+			for i in range(16):
+				a = TAU*i/16
+				fold = math.sin(5*a+11*t)*0.004*smooth(0.25, e, t) if mat=="g_outer" else 0
+				row.append(sl.center(t) + (s*math.sin(a)-g*math.cos(a))*(r+fold))
+			P.append(row); UV.append([(i/16,t) for i in range(16)])
+		pc.grid(P, UV, wrap=True, flip=True)
+		for j,(t,r) in enumerate(profile):
+			w = blend({upper:1}, {lower:1}, smooth(e-0.09,e+0.09,t))
+			for i in range(16):
+				k = j*16+i
+				pc.w[k] = top4(blend(skin.at(pc.v[k]),w,smooth(0,0.37,t))) if t<0.37 else w
+		out.append(pc)
+	end = e+0.09 if rolled else e+0.15
+	rings("g_outer", [(0,0.051),(0.14,0.082),(0.26,0.088),(e-0.14,0.08),
+	                  (e-0.07,0.073),(e-0.04,0.082),(e,0.077),(end-0.04,0.083),(end,0.061)])
+	if rolled:
+		rings("g_inner", [(end-0.04,0.084),(end-0.025,0.087),(end+0.025,0.077),(end+0.03,0.05)])
+		rings("g_sash", [(0.86,0.047),(0.99,0.036)])
+	else:
+		rings("g_sash", [(end-0.012,0.069),(end+0.03,0.062),(0.89,0.044),(1,0.036)])
+		for t,r in [(end+0.03,0.064),(0.86,0.051),(0.95,0.042)]:
+			rings("g_inner", [(t,r),(t+0.012,r-0.001)])
+	return out
+
+
 def dress(body_obj, arm, spec):
 	b = Body(body_obj, arm)
 	coll = body_obj.users_collection[0]
@@ -748,10 +787,11 @@ def dress(body_obj, arm, spec):
 	all_skin = Skinner(b, b.visible)
 	pieces = []
 	hero = spec.get("hero", False)
+	training = spec.get("training", False)
 	kind = spec.get("kind", "robe")
 	z_chest = b.z_chest
 	sash_w = spec.get("sash_w", 0.075)
-	top_z = b.z_neck + (0.044 if hero else 0.012)
+	top_z = b.z_neck + (0.028 if training else 0.012)
 
 	def skirt_chains(R, z0, n=16, segs=4):
 		names = []
@@ -786,20 +826,35 @@ def dress(body_obj, arm, spec):
 		# below the sash it is cut into slit panels
 		hem = hem_of(0.1 if kind == "robe" else b.z_hip - 0.2)
 		sash_z = b.z_hip + spec.get("sash_up", 0.1)
-		apex_z = z_chest + 0.03
-		outer = Robe(b, top_z, apex_z, -0.3, hem, ease=spec.get("ease", 0.022 if kind == "robe" else 0.05), flare=spec.get("flare", 0.14 if kind == "robe" else 0.22),
+		# A common waist bind keeps the band, knot, ties and flap roots together
+		# through the retargeted hip tilt. Blend back to the body up the chest.
+		waist = None
+		if training:
+			waist = {"pelvis":0.55, "spine_01":0.45}
+			def trunk_w(p, th):
+				k = smooth(sash_z+0.05, sash_z+0.15, p.z)
+				return top4(blend(waist, trunk_skin.at(p), k))
+		apex_z = top_z - 0.38*(top_z-sash_z) if training else z_chest + 0.03
+		outer = Robe(b, top_z, apex_z, 0 if training else -0.3, hem, ease=spec.get("ease", 0.022 if kind == "robe" else 0.05), flare=spec.get("flare", 0.14 if kind == "robe" else 0.22),
 		             sash_z=sash_z, folds=spec.get("folds", 0.035),
 		             pleats=spec.get("pleats", 0), base=0.017)
-		if hero:
+		if training:
 			# Allow the front panel to clear the knee on the leading leg.
-			outer.rr += (np.clip((sash_z - outer.Z) / 0.18, 0, 1) * 0.032)[:, None]
+			outer.rr += (np.clip((sash_z - outer.Z) / 0.18, 0, 1) * 0.015)[:, None]
 		cut = sash_z - 0.03
 		lay = LAYOUTS[spec.get("layout", "slit4")]
 		front_edge = [t for c, t, _, _ in lay if c == "FL"]
-		pieces.append(outer.piece("robe", "g_outer", weigh=trunk_w, bot=cut, rows=10, cols=32))
-		pieces.append(outer.band_top("collar", "g_trim", 0.05, weigh=trunk_w))
-		pieces.append(outer.band_closure("closure", "g_trim", 0.042, weigh=trunk_w, bot=sash_z, th_end=front_edge[0] if front_edge else None))
-		layers = [dict(mat="g_outer", hem_w=trim_w, edge=edge)]
+		if training:
+			# Put the seam at the back. The shader draws the crossing lapel and
+			# crest directly on the tunic, so neither can lift off the chest.
+			tunic = outer.piece("robe", "g_tunic", weigh=trunk_w, bot=cut, rows=18, cols=48, rng=(-math.pi, math.pi))
+			tunic.uv = [(th/0.3, (top_z-z)/(top_z-sash_z)) for th,z in tunic.uv]
+			pieces.append(tunic)
+		else:
+			pieces.append(outer.piece("robe", "g_outer", weigh=trunk_w, bot=cut, rows=10, cols=32))
+			pieces.append(outer.band_top("collar", "g_trim", 0.05, weigh=trunk_w))
+			pieces.append(outer.band_closure("closure", "g_trim", 0.042, weigh=trunk_w, bot=sash_z, th_end=front_edge[0] if front_edge else None))
+		layers = [dict(mat="g_outer", hem_w=trim_w, edge=edge, trim=not training)]
 		if spec.get("hide_skirt"):
 			layers.append(dict(mat="g_leather", out=0.024, hem=0.105, hem_w=0.03, edge=0.024, trim_mat="g_leather_trim"))
 		if spec.get("jacket"):
@@ -809,23 +864,26 @@ def dress(body_obj, arm, spec):
 		if vest:   # a sheer sleeveless over-robe, open down the front
 			layers.append(dict(mat="g_gauze", out=0.012, hem=-0.03, clip=(0.62, TAU - 0.62), trim=True, hem_w=0.035, edge=0.022, trim_mat="g_gauze_trim"))
 			pieces.append(outer.piece("vest", "g_gauze", weigh=trunk_w, bot=cut, rows=6, cols=22, rng=(0.62, TAU - 0.62), out=0.012))
-		pieces += flaps(outer, "a", spec.get("layout", "slit4"), sash_z + 0.02, hem, chains, trunk_skin, layers, jag=jag)
+		# Short tails hang from the pelvis, clear of the thigh weights at the waist.
+		pieces += flaps(outer, "a", spec.get("layout", "slit4"), sash_z + 0.02, hem, chains, trunk_skin, layers,
+		               attach=b.z_hip+0.02 if training else None, waist=waist, jag=jag, segs=2 if training and hem>b.z_knee else 4)
 		if spec.get("tassets"):   # hide or lacquer tassets over the robe, hanging from the belt
 			tz = b.z_knee + spec["tassets"]
 			tR = Robe(b, top_z, apex_z, -0.3, tz, ease=spec.get("ease", 0.022) + 0.02, flare=0.2, sash_z=sash_z, folds=0.0)
 			pieces += flaps(tR, "t", "tasset", sash_z + 0.02, tz, chains, trunk_skin,
 			                [dict(mat="g_leather", hem_w=0.035, edge=0.018, trim_mat="g_leather_trim")], jag=spec.get("tasset_jag", 0.03), gap=0.5, rows=5)
-		inner = Robe(b, top_z - 0.004, apex_z + 0.085, -0.14, sash_z - 0.05, ease=0.007, flare=0.0, folds=0.0, open_w=0.75)
-		pieces.append(inner.piece("inner", "g_inner", rows=4, cols=20, weigh=trunk_w))
-		pieces.append(inner.band_top("inner_collar", "g_inner", 0.03, out=0.007, weigh=trunk_w))
+		if not training:
+			inner = Robe(b, top_z - 0.004, apex_z + 0.085, -0.14, sash_z - 0.05, ease=0.007, flare=0.0, folds=0.0, open_w=0.75)
+			pieces.append(inner.piece("inner", "g_inner", rows=4, cols=20, weigh=trunk_w))
+			pieces.append(inner.band_top("inner_collar", "g_inner", 0.03, out=0.007, weigh=trunk_w))
 		if kind == "aoqun":   # the skirt below the jacket
 			sk = Robe(b, sash_z, 0, 0, spec.get("skirt_hem", 0.03), ease=0.03, flare=spec.get("skirt_flare", 0.16), sash_z=sash_z, folds=0.02,
 			          flat=True, pleats=spec.get("skirt_pleats", 13))
 			pieces += flaps(Under(sk, outer, gap=0.014), "b", "mamian", sash_z - 0.01, sk.hem, chains, trunk_skin,
 			                [dict(mat="g_skirt", hem_w=0.05, edge=0.025)], attach=sash_z - 0.06)
 		sash_R = outer
-		hide_lo = sash_z - 0.02
-		hide_hi = apex_z + 0.06
+		hide_lo = 0 if training else sash_z - 0.02
+		hide_hi = apex_z + (-0.045 if training else 0.06)
 	else:   # ruqun: short wrap top under a chest-high mamian skirt (two overlapping aprons, pleated at the sides)
 		sash_z = z_chest - 0.01
 		apex_z = z_chest + 0.06
@@ -855,34 +913,12 @@ def dress(body_obj, arm, spec):
 	sash_out = 0.018 + (0.016 if vest else 0.0) + (0.024 if spec.get("tassets") else 0.0)
 	sash_mat = "g_leather" if spec.get("belt") else "g_sash"
 	pieces.append(sash_R.band_rows("sash", sash_mat, sz - sash_w * 0.5, sz + sash_w * 0.5, out=sash_out, weigh=trunk_w))
-	if hero:
-		# Piped lapels, a narrow woven belt over the silk sash and a setting for the jade clasp.
-		lapel = top if kind == "ruqun" else outer
-		pieces.append(lapel.band_top("piping", "g_gold", 0.005, out=0.015, weigh=trunk_w))
-		# Interpolate across the actual sash, so fittings sit above the cinched waist.
-		def belt_point(th, dz, out):
-			lo = sash_R.at(th, sz - sash_w/2, sash_out + out)
-			hi = sash_R.at(th, sz + sash_w/2, sash_out + out)
-			return lo.lerp(hi, 0.5 + dz/sash_w)
-		def fitting(mat, center, dy, dx, out):
-			n = 28 if dx == math.pi else 6
-			angles = [sash_R.apex_th + TAU*i/n if dx == math.pi else dx*(2*i/n-1) for i in range(n+1)]
-			pc = Piece("fitting", mat)
-			pc.grid([[belt_point(th, center+dy*side, out) for th in angles] for side in (-1,1)],
-			        [[(i/n*6, j) for i in range(n+1)] for j in range(2)])
-			for k,p in enumerate(pc.v): pc.w[k] = trunk_w(p, None)
-			pieces.append(pc)
-		for dz in (-sash_w/2+0.009, sash_w/2-0.009):
-			fitting("g_gold", dz, 0.002, math.pi, 0.004)
-		fitting("g_trim", 0, 0.016, math.pi, 0.005)
-		fitting("g_gold", 0, 0.028, 0.21, 0.012)
-		fitting("g_trim", 0, 0.023, 0.17, 0.016)
-		fitting("g_jade", 0, 0.015, 0.1, 0.02)
-	kth = spec.get("knot_th", 0.58 if hero else 0.12)
-	K = belt_point(kth, 0, 0.017) if hero else sash_R.at(kth, sz, sash_out + 0.008)
+	kth = spec.get("knot_th", 0.12)
+	K = sash_R.at(kth, sz, sash_out + 0.008)
 	rad = Vector((math.sin(kth), -math.cos(kth), 0)); tan = Vector((math.cos(kth), math.sin(kth), 0))
+	size = 0.58 if training else 1.0
 	for side in (-1, 1):
-		loop = [K + tan * side * (0.04 + 0.038 * math.cos(a)) + Vector((0, 0, 0.026 * math.sin(a))) + rad * (0.008 * math.cos(a) + 0.004)
+		loop = [K + tan * side * size * (0.04 + 0.038 * math.cos(a)) + Vector((0, 0, size * 0.026 * math.sin(a))) + rad * (0.008 * math.cos(a) + 0.004)
 		        for a in [TAU * k / 8 for k in range(9)]]
 		if spec.get("belt"): break
 		pc = strip("knot%d" % side, "g_sash", loop, [0.032] * len(loop), [rad] * len(loop), 4.0)
@@ -892,18 +928,21 @@ def dress(body_obj, arm, spec):
 	if L > 0:
 		for side, dth, ln in ((-1, -0.05, L), (1, 0.06, L * 0.85)):
 			th = kth + dth
-			n = 6
+			n = 10 if training else 6
 			pts = []; nrm = []
 			for k in range(n + 1):
 				z = sz - 0.02 - ln * k / n
 				out = sash_out - 0.002 + 0.02 * k / n
+				if training:
+					th = kth + dth*(1+2*k/n)
+					out = sash_out + 0.020
 				pts.append(sash_R.at(th, z, out)); nrm.append(Vector((math.sin(th), -math.cos(th), 0)))
 			cpts = [pts[0], pts[n // 4], pts[n // 2], pts[3 * n // 4], pts[n]]
-			cn = None if hero else chains.add("cl_ribbon%d" % (0 if side < 0 else 1), cpts, "pelvis")
+			cn = None if training else chains.add("cl_ribbon%d" % (0 if side < 0 else 1), cpts, "pelvis")
 			rw = spec.get("ribbon_w", 0.042)
 			wd = [rw * (1.0 - 0.55 * smooth(0.6, 1.0, k / n) if jag else 1.0) for k in range(n + 1)]
 			pc = strip("ribbon%d" % side, "g_sash", pts, wd, nrm, 4.0)
-			for k in range(0 if hero else len(pc.v)):
+			for k in range(0 if training else len(pc.v)):
 				sp = (k % (n + 1)) / n
 				pc.w[k] = top4(blend(trunk_w(pts[0], None), chain_w(cn, None, sp), smooth(0.0, 0.12, sp)))
 			pieces.append(pc)
@@ -916,13 +955,13 @@ def dress(body_obj, arm, spec):
 		cord = [sash_R.at(th, z0 - 0.14 * k / 6, sash_out - 0.004 + (lay_out - sash_out + 0.004) * smooth(0, 6, k)) for k in range(7)]
 		disc_c = cord[-1] + Vector((0, 0, -0.03))
 		tail = [sash_R.at(th, disc_c.z - 0.03 - 0.11 * k / 6, lay_out + 0.004) for k in range(7)]
-		cn = None if hero else chains.add("cl_jade", [top_p, cord[-1], tail[-1]], "pelvis")
+		cn = chains.add("cl_jade", [top_p, cord[-1], tail[-1]], "pelvis")
 		rad = Vector((math.sin(th), -math.cos(th), 0))
 		pc = strip("cord", "g_sash", cord, [0.006] * 7, [rad] * 7, 4.0)
-		for k in range(0 if hero else len(pc.v)): pc.w[k] = chain_w(cn, None, (k % 7) / 6 * 0.5)
+		for k in range(len(pc.v)): pc.w[k] = chain_w(cn, None, (k % 7) / 6 * 0.5)
 		pieces.append(pc)
 		pc = strip("tassel", "g_sash", tail, [0.012 + 0.012 * k / 6 for k in range(7)], [rad] * 7, 8.0)
-		for k in range(0 if hero else len(pc.v)): pc.w[k] = chain_w(cn, None, 0.5 + (k % 7) / 6 * 0.5)
+		for k in range(len(pc.v)): pc.w[k] = chain_w(cn, None, 0.5 + (k % 7) / 6 * 0.5)
 		pieces.append(pc)
 		up = Vector((0, 0, 1)); side_v = rad.cross(up)
 		P = []; UV = []
@@ -931,32 +970,25 @@ def dress(body_obj, arm, spec):
 			P.append([disc_c + (side_v * math.cos(TAU * i / 8) + up * math.sin(TAU * i / 8)) * max(rr, 0.006 if j else 0.0) + rad * 0.004 * math.cos(j / 2 * 1.5) for i in range(8)])
 			UV.append([(0.5 + 0.5 * math.cos(TAU * i / 8) * j / 2, 0.5 + 0.5 * math.sin(TAU * i / 8) * j / 2) for i in range(8)])
 		pc = Piece("jade", "g_jade"); pc.grid(P, UV, wrap=True)
-		for k in range(0 if hero else len(pc.v)): pc.w[k] = {cn[0]: 0.3, cn[1]: 0.7}
+		for k in range(len(pc.v)): pc.w[k] = {cn[0]: 0.3, cn[1]: 0.7}
 		pieces.append(pc)
 
-	if hero:
-		# Stitch the ties and jade to the moving panels. Separate pendulums disappear
-		# under the leading flap as soon as the wearer moves.
-		for tag, labels in (("FL", ("ribbon",)), ("FR", ("jade","cord","tassel"))):
-			panel = next(pc for pc in pieces if pc.name == "flap_a"+tag+"0")
-			kd = kdtree.KDTree(len(panel.v))
-			for i,p in enumerate(panel.v): kd.insert(p,i)
-			kd.balance()
-			for pc in pieces:
-				if not pc.name.startswith(labels): continue
-				for i,p in enumerate(pc.v):
-					w = {}; tot = 0
-					for q,k,d in kd.find_n(p,4):
-						wt = 1/max(0.005,d)**2
-						w = blend(w, panel.w[k], wt/(wt+tot)); tot += wt
-					pc.w[i] = top4(w)
-					if p.z < sz:
-						th = math.atan2(p.x, -(p.y-b.ycen(p.z)))
-						min_r = sash_R.R(p.z,th) + (0.054 if spec.get("jacket") else 0.043)
-						p += Vector((math.sin(th),-math.cos(th),0))*max(0,min_r-math.hypot(p.x,p.y-b.ycen(p.z)))
+	if training:
+		# Use the same interpolation as the front flap across each ribbon row.
+		panel = next(pc for pc in pieces if pc.name == "flap_aFL0")
+		for pc in pieces:
+			if not pc.name.startswith("ribbon"): continue
+			count = len(pc.v)//3
+			for j in range(count):
+				p = pc.v[j+count]
+				th = math.atan2(p.x, -(p.y-b.ycen(p.z)))
+				pc.w[j] = pc.w[j+count] = pc.w[j+2*count] = panel.weigh(p, th)
 	# sleeves
 	sleeves = spec.get("sleeves", "wide")
-	if sleeves != "none":
+	if training:
+		for side in (1, -1):
+			pieces += practice_sleeve(b, side, all_skin, sleeves == "rolled")
+	elif sleeves != "none":
 		bag, width, ease, cuff = SLEEVES[sleeves]
 		for side in (1, -1):
 			sl = Sleeve(b, side, bag=max(bag, 0.0) if bag > 0 else 0.07, width=max(width, 0.07), ease=ease, cuff=cuff)
@@ -1051,13 +1083,16 @@ def dress(body_obj, arm, spec):
 		# (trousers tuck into the boot: it overlaps their hem and sits a little wider)
 		pants = spec.get("pants", False)
 		top = b.z_ankle + 0.21 if pants else b.z_knee - 0.03
-		pieces.append(shell(b, "boots", "g_boots", lambda i: (dom[i].startswith(("foot", "ball", "calf"))) and b.co[i][2] < top, (0.019 if hero else 0.032) if pants else 0.022, smooth_it=24))
+		pieces.append(shell(b, "boots", "g_boots", lambda i: (dom[i].startswith(("foot", "ball", "calf"))) and b.co[i][2] < top, (0.019 if training else 0.032) if pants else 0.022, smooth_it=8 if training else 24))
 	# trousers for everyone: full-length for trouser outfits, from inside the knee boot up under a robe or skirt,
 	# so a kick, a stride or a cross-legged sit shows cloth legs instead of a gap (the bare legs stay hidden)
 	full = spec.get("pants", False)
 	lo = b.z_ankle + 0.1 if full else b.z_knee - 0.12
+	def trouser_ease(z):
+		if training: return 0.026 * smooth(b.z_hip, b.z_knee, z) * smooth(lo, lo+0.15, z)
+		return 0.012 * smooth(b.z_knee + 0.1, b.z_ankle + 0.15, z) if full else 0.0
 	pieces.append(shell(b, "pants", "g_pants", lambda i: dom[i].startswith(("thigh", "calf", "pelvis")) and lo < b.co[i][2] < b.z_hip + 0.08, 0.012 if full else 0.008,
-	                    grow=lambda c: 0.012 * smooth(b.z_knee + 0.1, b.z_ankle + 0.15, c[2]) if full else 0.0))
+	                    grow=lambda c: trouser_ease(c[2])))
 
 	if spec.get("wraps"):   # cloth bindings round the shins, over the trousers
 		wl, wh = b.z_ankle + 0.17, b.z_knee - 0.03
@@ -1076,6 +1111,9 @@ def dress(body_obj, arm, spec):
 
 	if spec.get("hair"):
 		import hair as hairmod
+		if training:
+			import portrait
+			pieces.append(portrait.head(b, hairmod.Head(b), spec["female"]))
 		pieces += hairmod.make(b, chains, spec["hair"])   # the scalp stays under the cap: the game measures the skull for hats and masks
 
 	# the parametric surfaces are wound inconsistently: turn each to face away from the body's centre line, or

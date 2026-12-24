@@ -3,20 +3,20 @@ extends RefCounted
 ## Each path wears its own cut (tools/makehuman/build_chars.py OUTFIT hero_<m|f>_<path>) and colours; the
 ## leaning picks the accents. The travelling sets pick up the realm colour in their edging.
 const PATH_LOOK := {
-	righteous = {robe = Color("eef0ec"), trim = Color("2c6f8a"), inner = Color("f7f5ef"), skirt = Color("e2eaee"), pants = Color("d9dcd4"),
-		motif = 0.75, motif_col = Color("ffffff"), thread = Color("d8e6ee")},
-	demonic = {robe = Color("1e1519"), trim = Color("8e1622"), inner = Color("2c0e14"), cape = Color("140e11"), pants = Color("171114"),
-		leather = Color("2a1d1d"), motif = 0.5, motif_col = Color("43202a"), thread = Color("c8402e"), skirt = Color("2a1a1f")},
-	beast = {robe = Color("7d4f2a"), trim = Color("3a2a1a"), inner = Color("c9b48e"), pants = Color("4a3a28"), leather = Color("4e3524"),
-		fur = Color("4f3d2c"), wrap = Color("b3a383"), motif = 0.12, thread = Color("b08a4a")},
+	righteous = {robe = Color("eef0ec"), trim = Color("254479"), inner = Color("f7f5ef"),
+		sash = Color("20263a"), pants = Color("bfc6d7"), thread = Color("d8e6ee")},
+	demonic = {robe = Color("241921"), trim = Color("8e1622"), inner = Color("522436"),
+		sash = Color("19141b"), pants = Color("17151e"), thread = Color("c8402e")},
+	beast = {robe = Color("895834"), trim = Color("382927"), inner = Color("c9b48e"),
+		pants = Color("463832"), wrap = Color("b3a383"), thread = Color("b08a4a")},
 }
 const SUB_LOOK := {
 	radiant = {trim = Color("b8892a"), thread = Color("f6d98a")},
 	steadfast = {trim = Color("24406e"), thread = Color("aac6ea")},
 	ruthless = {trim = Color("b3141f"), thread = Color("ff6a3a")},
-	abyssal = {robe = Color("171222"), trim = Color("4d2470"), thread = Color("a77ae6"), cape = Color("0f0c18"), motif_col = Color("2c1d44")},
-	feral = {fur = Color("8e8b84"), trim = Color("2b2b2d"), leather = Color("3a3634")},
-	primal = {fur = Color("b47a38"), trim = Color("5a2a14"), thread = Color("e0a050")},
+	abyssal = {robe = Color("171222"), trim = Color("704798"), thread = Color("a77ae6")},
+	feral = {wrap = Color("8e8b84"), trim = Color("2b2b2d")},
+	primal = {wrap = Color("b47a38"), trim = Color("5a2a14"), thread = Color("e0a050")},
 }
 
 static func hero_id(female: bool, path: String) -> String:
@@ -24,18 +24,18 @@ static func hero_id(female: bool, path: String) -> String:
 	var id := base + ("_" + path if path != "" else "")
 	return id if ResourceLoader.exists("res://assets/chars/mh/%s.gltf" % id) else base
 
-## The player and the model viewer share the same layered colours.
+## The player and the model viewer share the same palette.
 static func hero_look(female: bool, path: String, sub: String, realm: Dictionary) -> Dictionary:
-	var look := {mh = hero_id(female, path), female = female, hair = Color("1c191a")}
+	var look := {mh = hero_id(female, path), female = female, hair = Color("191c29")}
 	if PATH_LOOK.has(path):
 		look.merge(PATH_LOOK[path])
 	elif female:
-		look.merge({robe = Color("d3c9b2"), trim = Color("244141").lerp(realm.trim, 0.32),
-			inner = Color("e6ddc8"), skirt = Color("426761"), sash = Color("763d37"), thread = Color("ae945e"),
-			motif_col = Color("aa9472"), motif = 0.7, pants = Color("343737")})
+		look.merge({robe = Color("f2eee4"), trim = Color("164867").lerp(realm.trim, 0.32),
+			inner = Color("e6ddc8"), sash = Color("202333"), thread = Color("ae945e"),
+			pants = Color("323749")})
 	else:
-		look.merge({robe = Color("394854"), trim = Color("18232a").lerp(realm.trim, 0.22),
-			inner = Color("c3baa3"), cape = Color("252932"), sash = Color("793831"), thread = Color("967749"),
-			motif_col = Color("6c7776"), motif = 0.52, leather = Color("4d352b"), pants = Color("26252a")})
+		look.merge({robe = Color("292b39"), trim = Color("b6374d").lerp(realm.trim, 0.22),
+			inner = Color("f3ece0"), sash = Color("141620"), thread = Color("967749"),
+			pants = Color("c8c6c3")})
 	look.merge(SUB_LOOK.get(sub, {}), true)
 	return look

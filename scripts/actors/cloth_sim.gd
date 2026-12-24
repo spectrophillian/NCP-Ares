@@ -75,6 +75,11 @@ func _ready() -> void:
 			c.stiff = 0.13; c.damp = 0.87; c.grav = 0.1
 			if not panels.has(base.left(8)): panels[base.left(8)] = []
 			panels[base.left(8)].append(c)
+		elif garment_skin and base == "cl_hair":
+			# The high ponytail must recover quickly from turns and rolls.
+			c.stiff = 0.19
+			c.damp = 0.79
+			c.grav = 0.32
 		elif base.begins_with("cl_cape"):
 			c.stiff = 0.045; c.damp = 0.9; c.grav = 0.6
 		elif base.begins_with("cl_sleeve"):

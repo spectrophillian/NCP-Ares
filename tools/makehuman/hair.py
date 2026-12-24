@@ -91,7 +91,12 @@ def tube(name, pts, radii, sides=6, braid=False, twist=0.0, flat=1.0, mat="g_hai
 	up = Vector((0, 0, 1))
 	for i, p in enumerate(pts):
 		t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
-		a = t.cross(Vector((1, 0, 0)) if abs(t.x) < 0.9 else up).normalized(); c = t.cross(a)
+		if name == "fringe" and i:
+			# Transport the flat lock's minor axis through bends without twisting.
+			a = (a - t*a.dot(t)).normalized()
+		else:
+			a = t.cross(Vector((1, 0, 0)) if abs(t.x) < 0.9 else up).normalized()
+		c = t.cross(a)
 		r = radii[i]
 		row = []; uvr = []
 		for k in range(sides + 1):
@@ -330,16 +335,14 @@ def side_locks(b, h, length=0.1):
 
 def hero_hair(h, chains, style):
 	"""Combed crown, loose tapered wisps, bound coil and a pinned fall of hair."""
-	female = style["crown"] == "hero_f"
+	female = style["crown"].endswith("_f")
+	student = style.get("student", False)
 	out = []
 	def sculpt(name, path, radii, mat="g_hair", sides=8):
 		pc, _ = tube(name, path, radii, sides=sides, mat=mat)
 		pc.faces = [tuple(reversed(f)) for f in pc.faces]
 		pc.w = [{"Head": 1.0}] * len(pc.v)
 		out.append(pc)
-	def lock(ctrl, size):
-		path = catmull(ctrl, 4)
-		sculpt("wisp", path, [size * (1 - (i / (len(path)-1)) ** 1.6) + 0.0004 for i in range(len(path))])
 	z = h.top
 	y = h.cy
 	front = h.nose.y
@@ -366,14 +369,41 @@ def hero_hair(h, chains, style):
 				P.append(row); UV.append([(i/6 + 0.15*v, v*0.9) for i in range(25)])
 			pc = Piece("sweep", "g_hair"); pc.grid(P, UV, flip=s>0)
 			pc.w = [{"Head": 1.0}] * len(pc.v); out.append(pc)
+		# Broad, tapered locks split at the brow. Offset the tips across the part.
 		n = h.nose.z
-		length = style["locks"] * (1 if s==1 else 0.72)
-		lock([Vector((s*x,front+d,n+dz)) for x,d,dz in [
-			(0.042,0.048,0.112), (0.067,0.035,0.072), (0.076,0.042,0.022),
-			(0.074,0.047,-length*0.47), (0.064,0.058,-length)]], 0.007 if female else 0.004)
-		if female or s==1:
-			lock([Vector((s*x,front+d,n+dz)) for x,d,dz in [
-				(0.019,0.036,0.113), (0.052,0.01,0.083), (0.066,0.018,0.049), (0.064,0.032,0.012)]],0.004)
+		def fringe(points, radius):
+			path = catmull([Vector((s*x/1000, front+d/1000, n+dz/1000)) for x,d,dz in points], 2 if student else 4)
+			radii = [radius*(1-(i/(len(path)-1))**2.1)+0.0003 for i in range(len(path))]
+			pc, _ = tube("fringe", path, radii, sides=6, flat=0.56)
+			pc.faces = [tuple(reversed(f)) for f in pc.faces]
+			pc.w = [{"Head":1.0}]*len(pc.v)
+			out.append(pc)
+		length = style["locks"]*1000
+		fringe([(24,61,134),(67,49,102),(80,51,54),(75,54,4),(60,66,-length)],0.019)
+		if student:
+			fringe([(5,56,145),(45,14,108),(68,19,68),(70,25,32)],0.022)
+			fringe([(4,36,132),(31,8,105),(55,12,72),(61,15,37)],0.019)
+			if style.get("fringe"):
+				fringe([(-5,47,140),(24,9,112),(27,1,80),(5,5,45)],0.025)
+			continue
+		fringe([(23,64,134),(70,55,111),(94,66,74),(96 if female else 127,85,40 if female else 56 if s<0 else 81)],0.021)
+		fringe([(23,42,133),(67,22,95),(77,24,57),(67,30,-15 if s<0 else 6)],0.017)
+		fringe([(5,53,143),(38,15,113),(58,5,81),(64,9,47),(56,21,17)],0.022)
+		fringe([(-8,34,132),(23,4,103),(40,-4,77),(47,5,51 if s<0 else 65)],0.018)
+		if not female:
+			fringe([(12,110,147),(47,94,136),(76,78,144),(104,79,158 if s>0 else 132)],0.012)
+		if female:
+			fringe([(0,41,134),(s*7,4,103),(28,-5,83),(56,1,66),(79,20,45)],0.015)
+			if s==1: fringe([(-5,40,130),(-6,2,94),(1,-7,68),(-10,1,43)],0.009)
+		elif s==1:
+			fringe([(-23,32,134),(-5,1,111),(8,-8,83),(8,-8,57),(-6,0,26)],0.017)
+			fringe([(-22,30,127),(-15,-1,96),(-5,-6,77),(-8,1,51)],0.009)
+		else:
+			fringe([(15,79,148),(58,68,138),(88,68,126),(118,74,128)],0.012)
+	if student:
+		if style["kind"] == "braid":
+			out += braid(h.b, h, chains, style["length"], style["r"])
+		return out
 	# A coiled knot sits on the swept layers. The band and pin share the garment metal.
 	c = Vector((0, y + 0.037, z+0.038))
 	up = Vector((0,0,1))

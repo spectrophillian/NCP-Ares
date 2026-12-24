@@ -90,15 +90,17 @@ The title screen has Continue (the most recently played), New Cultivator (name +
 
 ## Characters (MakeHuman)
 
-The player heroes are idol-pretty: a `FACE` table of MakeHuman targets (bigger eyes, slim nose, V-line jaw, fuller lips) and younger, slimmer bodies; every hero wears a fringe (curtain bangs for him, see-through bangs for her) and face-framing locks (`hair.py` `bangs()` / `side_locks()`). Outer robes sit clear of the inner robe (`Robe(base=...)`) and the hero robes and skirts are cut looser, so neither the under-layer nor the legs poke through.
+The players and disciples wear single-layer practice tunics, rolled or bound sleeves, tied sashes and loose trousers. The crossing lapel and peak emblem are drawn directly on the tunic in `shaders/fabric.gdshaderinc`. The travel outfits take their accents from the realm. The righteous path uses longer white uniforms, the demonic path uses raised collars and uneven hems, and the beast path uses short hunting tunics and shin wraps.
+
+For these eleven models, `tools/makehuman/portrait.py` fits an angular head to the MakeHuman neck. The face and the tunic share the garment skeleton. The head's UVs carry face coordinates for the eyes, brows and mouth in `shaders/portrait.gdshader`. The hair is built from solid tapered locks in `hair.py`. Run `godot --headless --path . -s tools/hero_test.gd` to check the imported uniforms and player animations.
+
 The cast lives in `assets/chars/mh/` (one `.gltf` per character, shared textures in `tex/`). To change or add one:
 1. Edit the `CAST` table in `tools/makehuman/build_chars.py` (body macros, skin, brows, eye colour), the
    `HAIR` table (style and beard) and `OUTFIT` (clothes).
 2. `blender -b -P tools/makehuman/build_chars.py -- <id> [<id>...]` (no ids rebuilds everyone).
 3. `godot --headless --path . --import`, then `python3 tools/makehuman/patch_imports.py` (adds the retarget
    settings to new imports) and `python3 tools/ps2_textures.py`, then delete the changed characters' old imports
-   (`.godot/imported/<id>.gltf-*.scn` and `*.md5`) and import again. Godot only notices a change to the `.gltf`
-   text, not to the `.bin` geometry beside it, so touching the file is not enough.
+   (`.godot/imported/<id>.gltf-*.scn` and `*.md5`) and import again. For players and disciples the builder embeds a buffer digest in the `.gltf`, so a normal reimport picks up geometry changes.
 4. Check the clothes in motion: `xvfb-run -a godot --audio-driver Dummy --path . -s tools/outfit_shot.gd -- <id>...`
    writes contact sheets (ten moves, front and back) to `shots/outfit_<id>.png`.
 5. Use it with `mh = "<id>"` in a look dictionary (`Rig.setup`).
@@ -142,18 +144,18 @@ The whole game is built to look like a gritty early-2000s PS2 action game:
   Tree leaves are muted, with no normal maps or translucency.
 - **Water:** a murky translucent plane with scrolling ridged ripples, a flat sky sheen, grey bank foam and
   depth-darkening.
-- **Characters:** built for the PS2 from the ground up, about 6–8k triangles each:
-  - the body is MakeHuman's own low-poly proxy mesh (`male1591` / `female1605`, ~2.8k triangles). The
+- **Characters:** heroes use about 25–27k triangles, disciples about 12k, and most other characters about 6–8k.
+  - heroes retain the full-resolution visible body. NPCs use MakeHuman's low-poly proxy mesh (`male1591` / `female1605`, ~2.8k triangles). The
     clothes are still tailored on the full base mesh, and the skin they always cover is dropped from the
     proxy. Under long robes and skirts that includes the legs; those characters wear knee boots instead.
   - solid sculpted hair (`tools/makehuman/hair.py`) instead of alpha cards: a helmet cap over the skull with
     an angled hairline, plus a ponytail, braid or long loose hair on a `cl_hair` chain that swings in the
     cloth sim. Beards are solid too: a drooping moustache and a chin beard on a `cl_beard` chain.
     `shaders/hair_ps2.gdshader` paints strands and a shine band along the UVs.
-  - low-poly eyes, no teeth or lashes; coarse garment grids (resolutions in `hanfu.py`)
+  - players and disciples use drawn eyes. Other NPCs use low-poly eyes.
   - pre-lit: the build bakes ambient occlusion into a vertex colour layer (Cycles), which the body, fabric
     and hair shaders multiply in
-  - fabric is matte and worn: grime blotches, with dust and mud rising from the hem
+  - fabric uses stepped shadows. Practice uniforms have minimal wear, while other robes pick up grime and dust from the ground.
 - **Textures:** `python3 tools/ps2_textures.py` caps every 3D texture's import size: 256 px, 128 for eyes,
   brows and fabric. Run it after adding textures, then reimport. FX use small posterised textures with
   nearest sampling.

@@ -96,6 +96,7 @@ var back_sword: Node3D
 var _last_rm := Vector2.ZERO
 var look := {}
 var is_hero := false
+var practice_uniform := false
 var is_mh := false   # a MakeHuman body (real skin, eyes and hair) instead of the mannequin
 var head_off := Vector3.ZERO   # MakeHuman head bones sit higher in the skull: shift head attachments to match
 var head_pts := PackedVector3Array()   # head vertices in the Head attachment frame (for fitting beards)
@@ -115,6 +116,7 @@ func setup(l: Dictionary) -> void:
 		mh = ""; path = "res://assets/chars/Mannequin_F.glb" if l.get("female", false) else "res://assets/chars/UAL2.glb"
 	is_mh = mh != ""
 	is_hero = mh.begins_with("hero_")
+	practice_uniform = is_hero or mh.begins_with("disciple")
 	model = ((_models[mh] if _models.has(mh) else load(path)) as PackedScene).instantiate()
 	model.rotation.y = PI
 	add_child(model)
@@ -133,7 +135,7 @@ func setup(l: Dictionary) -> void:
 	for g: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false): g.lod_bias = 5.0 if is_hero else 2.0
 	if garments and not "nocloth" in OS.get_cmdline_user_args():
 		cloth = ClothSim.new()
-		if is_hero: cloth.garment_skin = garments.skin
+		if practice_uniform: cloth.garment_skin = garments.skin
 		skel.add_child(cloth)
 
 func _bone_xf(name: String) -> Transform3D:
@@ -155,10 +157,18 @@ func _dress(l: Dictionary) -> void:
 	if is_mh:
 		var bm := body.mesh.surface_get_material(0) as BaseMaterial3D
 		if bm: skin_tex = bm.albedo_texture
-		head_off = _measure_head(body)
 		_mh_parts(parts, body, l)
+		if practice_uniform:
+			# The new head shares its skin with the tunic. Fit headgear to the skull.
+			for i in garments.mesh.get_surface_count():
+				if garments.mesh.surface_get_material(i).resource_name == "g_face":
+					head_off = _measure_head(garments, i)
+					break
+		else:
+			head_off = _measure_head(body)
 	body_mat = ShaderMaterial.new(); body_mat.shader = preload("res://shaders/character.gdshader")
 	if skin_tex:
+		if practice_uniform: body_mat.set_shader_parameter("complexion", l.get("skin", Color("edbfa8")))
 		body_mat.set_shader_parameter("skin_tex", skin_tex); body_mat.set_shader_parameter("use_skin_tex", true)
 	body_mat.set_shader_parameter("cloth_d", load("res://assets/textures/rough_linen/rough_linen_diff.jpg"))
 	body_mat.set_shader_parameter("cloth_n", load("res://assets/textures/rough_linen/rough_linen_nor.jpg"))
@@ -292,7 +302,7 @@ func set_sheathed(on: bool) -> void:
 	if back_sword: back_sword.visible = on
 
 ## Where this skull sits in its Head bone's frame, relative to the mannequin's.
-func _measure_head(body: MeshInstance3D) -> Vector3:
+func _measure_head(body: MeshInstance3D, surface := 0) -> Vector3:
 	var hi := skel.find_bone("Head")
 	var skin := body.skin
 	var head_bind := -1
@@ -304,7 +314,7 @@ func _measure_head(body: MeshInstance3D) -> Vector3:
 	# vertices in the head bone's frame as skinning sees them, then expressed in the rest-global axes _pm uses
 	var to_bone := skin.get_bind_pose(head_bind)
 	var axes := skel.get_bone_global_rest(hi).basis
-	var arr := body.mesh.surface_get_arrays(0)
+	var arr := body.mesh.surface_get_arrays(surface)
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var b: PackedInt32Array = arr[Mesh.ARRAY_BONES]; var w: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
 	var per := b.size() / v.size()
 	var top := -9.0; var back := 9.0
@@ -546,6 +556,15 @@ func _garments(p: MeshInstance3D, l: Dictionary) -> void:
 	for i in p.mesh.get_surface_count():
 		var sm := p.mesh.surface_get_material(i)
 		var key := sm.resource_name if sm else ""
+		if key == "g_face":
+			var face := ShaderMaterial.new()
+			face.shader = preload("res://shaders/portrait.gdshader")
+			face.set_shader_parameter("female", l.get("female", false))
+			face.set_shader_parameter("complexion", l.get("skin", Color("edbfa8")))
+			face.set_shader_parameter("iris", trim)
+			p.set_surface_override_material(i, face)
+			mats.append(face)
+			continue
 		if key == "g_beard": built_beard = true
 		if key == "g_hair" or key == "g_beard" or key == "g_fur":   # PS2 sculpted hair and beards (tools/makehuman/hair.py), pelts
 			var hm := ShaderMaterial.new(); hm.shader = preload("res://shaders/hair_ps2.gdshader")
@@ -558,7 +577,13 @@ func _garments(p: MeshInstance3D, l: Dictionary) -> void:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/fabric_gauze.gdshader") if sp[6] < 1.0 else preload("res://shaders/fabric.gdshader")
 		m.set_shader_parameter("color", sp[0]); m.set_shader_parameter("motif_color", sp[1])
-		m.set_shader_parameter("motif", sp[2]); m.set_shader_parameter("border", sp[3])
+		if key == "g_tunic":
+			m.set_shader_parameter("tunic", true)
+			m.set_shader_parameter("lapel", trim)
+		if practice_uniform:
+			m.set_shader_parameter("dirt", 0.08)
+		else:
+			m.set_shader_parameter("motif", sp[2]); m.set_shader_parameter("border", sp[3])
 		m.set_shader_parameter("sheen", sp[4]); m.set_shader_parameter("roughness", sp[5]); m.set_shader_parameter("alpha", sp[6])
 		m.set_shader_parameter("damask", FABRIC_DAMASK); m.set_shader_parameter("border_tex", FABRIC_BORDER); m.set_shader_parameter("weave_n", FABRIC_WEAVE)
 		if key == "g_jade": m.set_shader_parameter("weave_scale", 0.0)
@@ -580,7 +605,6 @@ func _mh_parts(parts: Array, body: MeshInstance3D, l: Dictionary) -> void:
 		if n.begins_with("high-poly") or n.begins_with("low-poly"):
 			var em := ShaderMaterial.new(); em.shader = preload("res://shaders/eye.gdshader")
 			if src: em.set_shader_parameter("tex", src.albedo_texture)
-			if is_hero: em.set_shader_parameter("detailed", true)
 			p.material_override = em; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mats.append(em)
 			continue
@@ -662,7 +686,7 @@ func _recolor(body: MeshInstance3D, l: Dictionary) -> ArrayMesh:
 	# scalp under the hair: above the hairline, which slopes down towards the nape
 	var head_o := skel.get_bone_global_rest(skel.find_bone("Head")).origin
 	var hair_line := 9.0; var head_cz := 0.0
-	var scalp_ok: bool = is_mh and not head_pts.is_empty() and not l.get("bald", false)
+	var scalp_ok: bool = is_mh and not practice_uniform and not head_pts.is_empty() and not l.get("bald", false)
 	if scalp_ok:
 		var nose := Vector3(0, 0, -9)
 		for p in head_pts:
@@ -686,11 +710,10 @@ func _recolor(body: MeshInstance3D, l: Dictionary) -> ArrayMesh:
 			if is_mh and (bn in ["Hips", "Spine", "Chest", "UpperChest"] or bn.ends_with("Shoulder") or bn.ends_with("UpperLeg")): torso_pts.append(to_rest[best] * vtx[v])
 			if is_mh and bn.ends_with("UpperArm"): _arm_pts["Left" if bn.begins_with("Left") else "Right"].append(to_rest[best] * vtx[v])
 			var c := Color(robe.r, robe.g, robe.b, 1.0)
-			if is_hero or bn in ["Head", "Neck"] or "Thumb" in bn or "Index" in bn or "Middle" in bn or "Ring" in bn or "Little" in bn or bn.ends_with("Hand"):
+			if practice_uniform or bn in ["Head", "Neck"] or "Thumb" in bn or "Index" in bn or "Middle" in bn or "Ring" in bn or "Little" in bn or bn.ends_with("Hand"):
 				c = Color(skin_c.r, skin_c.g, skin_c.b, 0.0)
 				if is_mh:
-					c = Color(0.78, 0.71, 0.67, 0) if is_hero else Color(1, 1, 1, 0)
-					if is_hero and l.has("skin"): c = Color(skin_c, 0.0)
+					c = Color(1, 1, 1, 0)
 					if bn == "Head" and scalp_ok:
 						var lp: Vector3 = to_rest[best] * vtx[v] - head_o
 						var scalp := smoothstep(hair_line - 0.008, hair_line + 0.016, lp.y + maxf(0.0, (head_cz - 0.01 - lp.z)) * 1.2)

@@ -7,6 +7,7 @@ uniform sampler2D cloth_n : hint_normal, filter_linear_mipmap, repeat_enable;
 // MakeHuman bodies: real skin texture where COLOR.a = 0
 uniform sampler2D skin_tex : source_color, filter_linear_mipmap;
 uniform bool use_skin_tex = false;
+uniform vec3 complexion : source_color = vec3(0.0);
 uniform float flash = 0.0;        // hit flash
 uniform vec3 warn_col : source_color = vec3(1.0, 0.25, 0.1);
 uniform float warn = 0.0;         // attack telegraph rim
@@ -27,6 +28,7 @@ void fragment() {
 	float lum = dot(tex, vec3(0.333));
 	// MakeHuman: COLOR.rgb on skin is a multiplier (white, or the hair colour on the scalp under thin hair)
 	vec3 skin = use_skin_tex ? texture(skin_tex, UV).rgb * base : base;
+	if (complexion.r > 0.0) skin = complexion * (0.65 + 0.35 * smoothstep(0.17,0.23,dot(NORMAL,vec3(0.47,0.53,0.7))));
 	vec3 c = mix(skin, base * (0.8 + (lum - 0.55) * 0.7), cloth);
 	ALBEDO = c;
 	ROUGHNESS = 1.0;

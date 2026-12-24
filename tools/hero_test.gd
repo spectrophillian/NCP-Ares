@@ -26,6 +26,9 @@ func _init() -> void:
 				push_error("Missing full-resolution skin or head bone for " + id)
 				quit(1)
 				return
+			if not check_uniform(rig, id):
+				quit(1)
+				return
 			for pose in ["Idle", "Jog_Fwd", "Sword_Regular_A", "Sitting_Idle"]:
 				player.lotus.influence = 1.0 if pose == "Sitting_Idle" else 0.0
 				rig.play(pose, 0)
@@ -43,4 +46,30 @@ func _init() -> void:
 							quit(1)
 							return
 			print("PASS ", id)
+	for id in ["disciple_m", "disciple_m2", "disciple_f"]:
+		var disciple = load("res://scripts/actors/rig.gd").new()
+		root.add_child(disciple)
+		disciple.setup({mh = id, female = id == "disciple_f"})
+		if not check_uniform(disciple, id):
+			quit(1)
+			return
+		print("PASS ", id)
+		disciple.queue_free()
 	quit()
+
+func check_uniform(rig, id: String) -> bool:
+	var found := {}
+	for i in rig.garments.mesh.get_surface_count():
+		var key: String = rig.garments.mesh.surface_get_material(i).resource_name
+		var material: ShaderMaterial = rig.garments.get_surface_override_material(i)
+		if key == "g_face" and material.shader != preload("res://shaders/portrait.gdshader"):
+			push_error("Missing portrait shader on " + id)
+			return false
+		if key == "g_tunic" and not material.get_shader_parameter("tunic"):
+			push_error("Missing lapels on " + id)
+			return false
+		found[key] = true
+	if not found.has_all(["g_face", "g_hair", "g_tunic", "g_sash", "g_pants", "g_boots"]) or rig.head_pts.is_empty():
+		push_error("Incomplete uniform or head on " + id)
+		return false
+	return true
