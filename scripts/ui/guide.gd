@@ -9,7 +9,7 @@ const PAGES := [
 		"2.  Meditate (C) in a spirit array to gather qi. When the qi bar is full, break through (B).",
 		"3.  Train your body (T) in the training yard by the gate. Fighting also trains it.",
 		"4.  Brew pills at Alchemist Lu's cauldron (or buy the plain ones), open chests (F) and gather glowing herbs (F) in the wild. Take pills from the inventory (I).",
-		"Press I for your inventory, Tab for your cultivation record, M for the map, H for this guide and F8 to report a bug."]],
+		"Press I for your inventory, Tab for your cultivation record, M for the map, L for your quest log, H for this guide and F8 to report a bug."]],
 	["map", "The map", [
 		"Press M for the map of the valley. It marks the sect, landmarks and the people you can speak to.",
 		"气 marks qi pools to meditate in and 练 marks training grounds; faded ones need a higher realm. Hover a mark to read it.",
@@ -91,7 +91,7 @@ const PAGES := [
 		"Waystones stand at the sect, the valley crossroads, every settlement and every cultivation isle. Touch one to attune, then travel between attuned stones (not mid-fight)."]],
 	["assist", "Harvesting assistants", [
 		"Herb-mistress Yun stands beside Alchemist Lu. Finish her tasks to hire up to three assistants.",
-		"Assistants gather from ready herb patches on their own, wherever you are. Each one more makes the whole crew twice as fast."]],
+		"Assistants gather from ready herb patches on their own, wherever you are. Each of them gathers once every ten seconds."]],
 	["sword", "Sword flight", [
 		"From Foundation, press jump three times to step onto your flying sword.",
 		"Hold Space to rise and Ctrl to sink; it holds its height when you let go. Double-tap W for full speed.",
@@ -108,6 +108,7 @@ const PAGES := [
 		"Bandits hold the passes; beasts and rival disciples roam the wilds between the settlements. New chests lie out there too."]],
 	["missions", "Missions, merit and stones", [
 		"Elder Wen's missions pay spirit stones and sect merit. Harder ones open at higher realms.",
+		"Press L for the quest log: every task under way, open to you or finished, with its progress, reward and place.",
 		"Stones buy pills, weights and gear. Merit buys cultivation methods from Archivist Shen.",
 		"Methods change how you cultivate: Cloud-Drinking (more qi, slower breakthroughs), Barrier-Piercing (the reverse) and Still Water (even)."]],
 	["chars", "Characters and saving", [

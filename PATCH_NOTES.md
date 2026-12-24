@@ -2,6 +2,19 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 25 December 2026, second update: Quest log
+
+**New**
+- Quest log: press **L**, or open it from the pause menu or the cultivation record (Tab). It lists what is under way, open to you and finished, with progress, rewards and where to go: your main road, Elder Wen's missions, Herb-mistress Yun's tasks and the Veiled Man's contracts.
+
+**Changed**
+- Each harvesting assistant now gathers once every 10 seconds, so a full crew of three makes 3 harvests every 10 seconds (it was 1).
+- The popups for what assistants gather are slightly see-through, and give way when other messages need the room.
+
+**Known issues**
+- A hero's coat can dip into the ground during push-ups.
+- Jumping, swimming and getting hit still use the older animations.
+
 ## 25 December 2026: Shorter ninth stages
 
 **Changed**

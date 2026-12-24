@@ -582,9 +582,9 @@ const HERB_QUESTS := [
 	{n = "Proof of age", text = "Bring me six herbs of a hundred years or older. Only old roots teach patience.", count = 6, kind = "deliver"},
 	{n = "Clear the fields", text = "Maddened fox spirits trample the herb beds. Drive off fifteen of them.", count = 15, kind = "fox"},
 ]
-## Herbs an assistant crew gathers per second: each extra assistant doubles everyone's pace.
+## Harvests a second: each assistant gathers once every 10 s, so the full crew of three makes 3 every 10 s.
 func assistant_rate() -> float:
-	return 0.0 if assistants <= 0 else assistants * pow(2.0, assistants - 1) / 120.0
+	return maxi(0, assistants) / 10.0
 var perm_n := {hp = 0, qi = 0, str = 0}         # how many of each were taken (kept: see pink())
 
 ## Cultivators who swallowed more than ten of the old permanent health or qi pills glow bright pink, for ever.

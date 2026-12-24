@@ -109,6 +109,8 @@ func _input(ev: InputEvent) -> void:
 			get_viewport().set_input_as_handled(); open_debug(); return
 		if ev.keycode == KEY_H and screen in ["game", "guide"] and Main.I.mode in ["play", "dialog"]:
 			get_viewport().set_input_as_handled(); toggle_guide(); return
+		if ev.keycode == KEY_L and screen in ["game", "quests"] and Main.I.mode in ["play", "dialog"]:
+			get_viewport().set_input_as_handled(); toggle_quests(); return
 	if screen == "title" and title_stage == "press" and ev.is_pressed() and not ev.is_echo() and (ev is InputEventKey or ev is InputEventMouseButton or ev is InputEventJoypadButton):
 		get_viewport().set_input_as_handled()
 		Sfx.play("gong", -10.0, 1.2, 0.0)
@@ -395,6 +397,7 @@ func show_pause() -> void:
 	_btn(v, "RESUME", func(): Main.I.pause(false))
 	_section(v, "Your cultivator")
 	_btn(v, "CULTIVATION RECORD    Tab", func(): _sheet(v, show_pause))
+	_btn(v, "QUEST LOG    L", func(): toggle_quests())
 	_btn(v, "GUIDEBOOK    H", func(): toggle_guide())
 	_section(v, "Game")
 	_btn(v, "OPTIONS", func(): show_settings(show_pause))
@@ -540,6 +543,13 @@ func toggle_guide(topic := "") -> void:
 	_clear(); screen = "guide"
 	ui.add_child(Guide.new(self, topic))
 
+const QuestLog := preload("res://scripts/ui/quest_log.gd")
+func toggle_quests() -> void:
+	if screen == "quests": close_dialog(); return
+	if screen == "game": Main.I.dialog(true)
+	_clear(); screen = "quests"
+	ui.add_child(QuestLog.new(self))
+
 func toggle_map() -> void:
 	if screen == "map": close_dialog(); return
 	if screen != "game" or Main.I.mode != "play": return
@@ -566,10 +576,11 @@ func _show_sheet(tab: String) -> void:
 	var v := _center_panel(1080)
 	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 6); v.add_child(hb)
 	var act: Button
-	for tb in [["status", "Cultivation"], ["mast", "Masteries"], ["techs", "Techniques"], ["inv", "Inventory (I)"], ["guide", "Guide (H)"]]:
+	for tb in [["status", "Cultivation"], ["mast", "Masteries"], ["techs", "Techniques"], ["quests", "Quests (L)"], ["inv", "Inventory (I)"], ["guide", "Guide (H)"]]:
 		var b := _btn(hb, ("▸ " if tb[0] == tab else "  ") + tb[1], func():
 			if tb[0] == "inv": toggle_inv()
 			elif tb[0] == "guide": toggle_guide()
+			elif tb[0] == "quests": toggle_quests()
 			else: _show_sheet(tb[0]))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if tb[0] == tab: act = b
@@ -1132,15 +1143,15 @@ func _smith_page(id: String, who: String, note := "") -> void:
 	_btn(v, "Farewell", close_dialog)
 	_focus_first(v)
 
-## Herb-mistress Yun: three tasks, each hires a harvesting assistant (each one more doubles the crew's pace).
+## Herb-mistress Yun: three tasks, each hires a harvesting assistant.
 func _herbmaster_page(id: String, who: String, note := "") -> void:
-	var crew := "You have %d of 3 assistants%s." % [G.assistants, ("; together they gather about one herb every %d s" % roundi(1.0 / G.assistant_rate())) if G.assistants > 0 else ""]
+	var crew := "You have %d of 3 assistants%s." % [G.assistants, ("; together they gather %d time%s every 10 s" % [G.assistants, "" if G.assistants == 1 else "s"]) if G.assistants > 0 else ""]
 	var v: VBoxContainer
 	if G.assistants >= 3:
 		v = _page(who, (note + "\n\n" if note != "" else "") + "All three of my best pickers work for you now. They roam the patches and bring you what they cut. " + crew)
 	elif not G.hq_on:
 		var q: Dictionary = G.HERB_QUESTS[G.assistants]
-		v = _page(who, (note + "\n\n" if note != "" else "") + "My pickers can work your herb patches while you cultivate, if you prove you respect the craft. Each one more makes the whole crew work twice as fast. " + crew + "\n\nTask: " + q.text)
+		v = _page(who, (note + "\n\n" if note != "" else "") + "My pickers can work your herb patches while you cultivate, if you prove you respect the craft. Each of them gathers once every ten seconds. " + crew + "\n\nTask: " + q.text)
 		_btn(v, "Accept: %s" % q.n, func(): G.hq_on = true; G.hq_n = 0; G.changed.emit(); toast("New task: " + q.n, Color("a8f0a0")); _herbmaster_page(id, who))
 	else:
 		var q: Dictionary = G.HERB_QUESTS[G.assistants]
@@ -1236,9 +1247,13 @@ func close_bug_report() -> void:
 func banner(title: String, sub := "", dur := 2.5) -> void:
 	banners = [{title = title, sub = sub, t = 0.0, dur = dur}]
 
-func toast(text: String, col := PAPER) -> void:
-	toasts.append({text = text, col = col, t = 0.0})
-	if toasts.size() > 4: toasts.pop_front()
+## A faint toast (small news, like what the assistants bring) is see-through and the first to make room.
+func toast(text: String, col := PAPER, faint := false) -> void:
+	toasts.append({text = text, col = col, t = 0.0, a = 0.75 if faint else 1.0})
+	if toasts.size() > 4:
+		var i := 0
+		for j in toasts.size() - 1: if toasts[j].a < 1.0: i = j; break
+		toasts.remove_at(i)
 
 func _process(dt: float) -> void:
 	t += dt
@@ -1758,6 +1773,6 @@ func _paint_toasts(c: Control, S: Vector2) -> void:
 	var y := S.y * 0.45
 	for x in toasts:
 		var a := minf(smoothstep(0.0, 0.3, x.t), 1.0 - smoothstep(4.2, 5.0, x.t))
-		var col: Color = x.col; col.a = a
+		var col: Color = x.col; col.a = a * x.a
 		_txt(c, sans_b, Vector2(S.x - 70, y), x.text, 20, col, HORIZONTAL_ALIGNMENT_RIGHT, -1, 5)
 		y += 32
