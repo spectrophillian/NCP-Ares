@@ -2,6 +2,19 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 25 December 2026, third update: A new pill cauldron
+
+**Changed**
+- Alchemist Lu's cauldron has a new menu. Every pill is on one screen with its icon and how many you can brew. Pick one to see its effect, its herbs with how many you carry, and the grade you would get.
+
+**Fixed**
+- Brewing a pill no longer throws the list back to the top. Your pill stays selected, so you can keep brewing.
+- The cauldron showed a higher success chance than the real one. It now shows the true chance; the odds themselves have not changed.
+
+**Known issues**
+- A hero's coat can dip into the ground during push-ups.
+- Jumping, swimming and getting hit still use the older animations.
+
 ## 25 December 2026, second update: Quest log and a steeper endless ladder
 
 **New**

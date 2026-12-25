@@ -938,6 +938,9 @@ func grade_of(p: float) -> int:
 	var g := -1
 	for i in GRADE_MIN.size(): if p >= GRADE_MIN[i]: g = i
 	return g
+## The chance that a brew strong enough for a grade comes out right.
+func brew_chance() -> float:
+	return minf(0.98, 0.6 + 0.012 * alch_lvl())
 ## Concoct at the cauldron. Returns {ok, rid, grade}.
 func concoct(rid: String, best: bool) -> Dictionary:
 	var picked := pick_herbs(rid, best)
@@ -946,7 +949,7 @@ func concoct(rid: String, best: bool) -> Dictionary:
 		herbs[k] = int(herbs[k]) - 1
 		if herbs[k] <= 0: herbs.erase(k)
 	var gr := grade_of(potency(picked))
-	var ok := gr >= 0 and randf() < minf(0.98, 0.6 + 0.012 * alch_lvl())
+	var ok := gr >= 0 and randf() < brew_chance()
 	var lucky := ok and gr < GRADES.size() - 1 and mast_lvl("alchemy") >= 50 and randf() < minf(0.85, (mast_lvl("alchemy") - 40) / 150.0)
 	if lucky: gr += 1
 	alch_xp += maxi(1, gr + 1)

@@ -1072,49 +1072,11 @@ func _methods_page(id: String, who: String, note := "") -> void:
 	_btn(v, "Back", func(): _npc_page(id, who))
 	_focus_first(v)
 
-func _concoct_page(id: String, who: String, note := "") -> void:
-	var v := _page(who, (note + "\n\n" if note != "" else "") + "My cauldron, then. Every pill has its own four herbs, listed below with how many you carry (green: enough, red: missing). Older herbs make a higher grade; a careless hand makes a failed pill. Your alchemy mastery: %d (success %d%%)." % [G.alch_lvl(), int(minf(0.97, 0.6 + 0.03 * G.alch_lvl()) * 100)])
-	# the recipes scroll (there are more than fit on a screen); the words above and Back below stay put
-	var page := v
-	var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.follow_focus = true
-	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
-	page.add_child(sc)
-	v = VBoxContainer.new(); v.add_theme_constant_override("separation", 6); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(v)
-	var fit := func():   # as tall as the list, but never past the top of the screen
-		if not is_instance_valid(sc): return
-		var head := page.size.y - sc.size.y
-		sc.custom_minimum_size.y = clampf(v.size.y, 120.0, logical.y - 70.0 - 60.0 - head - 60.0)
-	v.resized.connect(fit); fit.call_deferred()
-	for rid in G.RECIPES:
-		if rid == "failed" or G.RECIPES[rid].need.is_empty(): continue
-		var r: Dictionary = G.RECIPES[rid]
-		var need: Dictionary = G.recipe_herbs(rid)
-		var nt := []
-		for h in need:
-			var have := G.herb_count(h)
-			nt.append("[color=#%s]%d× %s (%d)[/color]" % ["9be07a" if have >= need[h] else "ff7a6a", need[h], G.HERBS[h].n, have])
-		var best := G.pick_herbs(rid, true); var weak := G.pick_herbs(rid, false)
-		var rl := RichTextLabel.new(); rl.bbcode_enabled = true; rl.fit_content = true; rl.scroll_active = false
-		rl.add_theme_font_override("normal_font", sans); rl.add_theme_font_size_override("normal_font_size", 18)
-		rl.text = "[color=#%s]%s %s[/color]   needs  %s" % [GOLD.to_html(false), r.g, r.n, "  ·  ".join(nt)]
-		v.add_child(rl)
-		if best.is_empty():
-			_btn(v, "      missing herbs", func(): pass, false)
-			continue
-		var gb := G.grade_of(G.potency(best)); var gw := G.grade_of(G.potency(weak))
-		var eff: String = G.pill_text(rid, maxi(gb, 0), roundi(G.potency(best)))
-		_btn(v, "      brew with your best herbs    %s    (%s)" % [(G.GRADES[gb] + " grade") if gb >= 0 else "too weak: will fail", eff], func(): _do_concoct(id, who, rid, true))
-		if weak != best:
-			_btn(v, "      ... with your weakest herbs    %s" % ((G.GRADES[gw] + " grade") if gw >= 0 else "too weak: will fail"), func(): _do_concoct(id, who, rid, false))
-	for b in v.find_children("*", "Button", true, false): (b as Button).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # long lines wrap, not widen the panel
-	_btn(page, "Back", func(): _npc_page(id, who))
-	_focus_first(v)
-
-func _do_concoct(id: String, who: String, rid: String, best: bool) -> void:
-	var res := G.concoct(rid, best)
-	Sfx.play("cast", -4.0, 0.6); Sfx.play("gong", -16.0, 1.4, 0.0)
-	var msg := "The lid rattles, then smoke. A Failed Pill. It still holds a little qi." if not res.ok else ("The cauldron sings. A %s-grade %s!" % [G.GRADES[res.grade], G.RECIPES[rid].n]) + ("  Your mastery coaxed it a grade higher." if res.get("lucky", false) else "")
-	_concoct_page(id, who, msg)
+const Cauldron := preload("res://scripts/ui/cauldron.gd")
+func _concoct_page(id: String, who: String) -> void:
+	var n := dlg_npc
+	_clear(); dlg_npc = n; screen = "dialog"
+	ui.add_child(Cauldron.new(self, func(): _npc_page(id, who)))
 
 func _smith_page(id: String, who: String, note := "") -> void:
 	var v := _page(who, (note + "\n\n" if note != "" else "") + "Weights for the yard, and honest steel for beginners. Anything finer you will have to take from someone. You carry %s stones." % G.fmt(G.stones))
