@@ -42,6 +42,31 @@ func _ready() -> void:
 	await click(c.brew_btns[1]); await shot("scrolled")
 	for i in 20: c._brew(true)
 	check("runs out cleanly", c.brew_btns[0].disabled and c.pick == last)
+	# the grade follows herb age alone; strength and duration follow mastery
+	var was: float = G.mast.alchemy; var bad_g := 0
+	for l in [0, 11, 50, 100, 300]:
+		G.mast.alchemy = G.mast_xp(l)
+		for a in G.AGES.size(): for hb in G.HERBS: if G.grade_of(["%s:%d" % [hb, a], "%s:%d" % [hb, a], "%s:%d" % [hb, a], "%s:%d" % [hb, a]]) != mini(a, 5): bad_g += 1
+	check("one age, one grade", bad_g == 0, bad_g)
+	check("mixed ages: the average, rounded down", G.grade_of(["ginseng:3", "ginseng:3", "ginseng:3", "ginseng:0"]) == 2)
+	var bad_s := []
+	for rid in c.recipes():
+		for a in 6:
+			var pw := 0.0; var pd := 0.0
+			for l in [0, 11, 50, 100]:
+				G.mast.alchemy = G.mast_xp(l)
+				var pk: Array = G.RECIPES[rid].need.map(func(x): return "%s:%d" % [x, a])
+				var q := roundi(G.potency(pk)); var r: Dictionary = G.RECIPES[rid]
+				var w: float = G.inst_amount(r.inst, q) if r.has("inst") else (G.stat_mult(q) if r.get("scaled", false) else G.elixir_mult(rid, a, q))
+				var d: float = 0.0 if r.has("inst") else G.timed_dur(rid, q)
+				if w < pw or (w == pw and not r.has("inst")) or (d <= pd and pd < 3600.0 and not r.has("inst")): bad_s.append([rid, a, l])
+				pw = w; pd = d
+				if a in [0, 2, 5] and rid in ["heal", "breath", "swift", "stone", "tiger"]: print("   %s  %s  mastery %d:  %s" % [rid, G.GRADES[a], l, G.pill_text(rid, a, q)])
+	check("mastery makes every pill stronger and longer", bad_s.is_empty(), bad_s)
+	G.mast.alchemy = was
+	G.elixirs = {"breath:5:240": 1, "breath:0:400": 1}
+	check("the best pill is the strongest, not the highest quality", G.best_pill("breath") == "breath:5:240")
+	G.buffs = []; check("a timed pill gives what it says", G.take_elixir("breath:5:240") == "" and is_equal_approx(G.buffs[0].mult, G.elixir_mult("breath", 5, 240)) and is_equal_approx(G.buffs[0].t, G.timed_dur("breath", 240)))
 	h.settings.ui_scale = 1.25; h._fit(); h._concoct_page("alchemist", "Alchemist Lu"); await wait(0.3); await shot("1.25")
 	c = h.ui.get_child(h.ui.get_child_count() - 1)
 	var pc: Control = c.get_child(0); check("fits the screen", pc.position.y >= 0 and pc.position.y + pc.size.y <= h.logical.y and pc.position.x >= 0, "%s in %s" % [pc.get_rect(), h.logical])

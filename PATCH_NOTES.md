@@ -2,6 +2,22 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 25 December 2026, fourth update: Clear pill grades
+
+**Changed**
+- A pill's grade now follows from the age of its herbs alone: 1 year Low, 10 Middle, 100 High, 1,000 Expert, 10,000 Master, 100,000 and older Peak. Mixed ages count as their average, rounded down. The cauldron shows this list.
+- Peak pills are therefore much rarer. Rarity and Alchemy mastery no longer change the grade, and the Master alchemist's chance of a grade higher is gone.
+- Alchemy mastery now makes every pill stronger, and every timed pill last longer (up to an hour). The mastery you have when you brew counts.
+- Pills you already carry keep their grade. Timed ones brewed with good mastery or rare herbs become a little stronger.
+
+**Fixed**
+- Herbs of the same age no longer give pills of different grades.
+- The cauldron showed your Alchemy mastery one level too high.
+
+**Known issues**
+- A hero's coat can dip into the ground during push-ups.
+- Jumping, swimming and getting hit still use the older animations.
+
 ## 25 December 2026, third update: A new pill cauldron
 
 **Changed**

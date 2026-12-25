@@ -55,6 +55,9 @@ func _ready() -> void:
 	for best in [true, false]:
 		var b: Button = hud._btn(side, "", func(): _brew(best)); brew_btns.append(b); _frame(b, best)
 
+	var ages := []
+	for i in G.GRADES.size(): ages.append("%s %s" % [G.AGES[i].trim_suffix("-year"), G.GRADES[i]])
+	var foot := _line("Grade by herb age in years:  " + " · ".join(ages), hud.sans, 18, hud.DIM); root.add_child(foot)
 	hud._btn(root, "Back", func(): on_back.call())
 	_refresh()
 	var can := recipes().filter(func(r): return makes(r) > 0)
@@ -99,7 +102,7 @@ func _card(rid: String) -> Button:
 
 ## Counts and highlights, without rebuilding the list.
 func _refresh() -> void:
-	skill.text = "Alchemy mastery %d   ·   success %d%%" % [G.alch_lvl(), roundi(G.brew_chance() * 100.0)]
+	skill.text = "Alchemy mastery %d   ·   success %d%%" % [G.mast_lvl("alchemy"), roundi(G.brew_chance() * 100.0)]
 	for rid: String in cards:
 		var c: Dictionary = cards[rid]; var n := makes(rid)
 		c.count.text = "×%s" % G.fmt(n) if n > 0 else ""
@@ -122,8 +125,8 @@ func _show() -> void:
 	for c in detail.get_children(): detail.remove_child(c); c.queue_free()
 	var r: Dictionary = G.RECIPES[pick]
 	var best: Array = G.pick_herbs(pick, true); var weak: Array = G.pick_herbs(pick, false)
-	var gb: int = G.grade_of(G.potency(best)) if best.size() else -1
-	var gw: int = G.grade_of(G.potency(weak)) if weak.size() else -1
+	var gb: int = G.grade_of(best) if best.size() else -1
+	var gw: int = G.grade_of(weak) if weak.size() else -1
 	var top := HBoxContainer.new(); top.add_theme_constant_override("separation", 14); detail.add_child(top)
 	top.add_child(_icon(_pill_icon(pick, gb), 96))
 	var nv := VBoxContainer.new(); nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nv.alignment = BoxContainer.ALIGNMENT_CENTER; top.add_child(nv)
@@ -140,7 +143,7 @@ func _show() -> void:
 		var ic := _icon(Icons.herb(h, age), 48); ic.modulate.a = 1.0 if ok else 0.4; row.add_child(ic)
 		var nm := _line(G.HERBS[h].n, hud.sans, 20, hud.PAPER if ok else hud.DIM); nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nm.clip_text = true; nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; nm.size_flags_vertical = Control.SIZE_FILL; row.add_child(nm)
 		var ct := _line("%s / %d" % [G.fmt(have), need[h]], hud.sans, 20, Color("9be07a") if ok else Color("ff7a6a")); ct.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; ct.size_flags_vertical = Control.SIZE_FILL; row.add_child(ct)
-	var grade := func(g: int) -> String: return "%s grade" % G.GRADES[g] if g >= 0 else "too weak, will fail"
+	var grade := func(g: int) -> String: return "%s grade" % G.GRADES[g]
 	var had := brew_btns[0].has_focus() or brew_btns[1].has_focus()
 	brew_btns[0].disabled = best.is_empty()
 	brew_btns[0].text = "Missing herbs" if best.is_empty() else ("Brew  ·  " if weak == best else "Brew with best herbs  ·  ") + grade.call(gb)
@@ -156,7 +159,7 @@ func _brew(best: bool) -> void:
 	var res: Dictionary = G.concoct(pick, best)
 	Sfx.play("cast", -4.0, 0.6); Sfx.play("gong", -16.0, 1.4, 0.0)
 	_refresh(); _show()
-	if res.ok: result.text = "%s-grade %s!%s" % [G.GRADES[res.grade], G.RECIPES[pick].n, "  A grade higher than expected." if res.get("lucky", false) else ""]
+	if res.ok: result.text = "%s-grade %s!" % [G.GRADES[res.grade], G.RECIPES[pick].n]
 	else: result.text = "It failed. You get a Failed Pill, which still holds a little qi."
 	result.add_theme_color_override("font_color", hud.JADE if res.ok else Color("ff9070"))
 	result.modulate = Color(2, 2, 2); create_tween().tween_property(result, "modulate", Color.WHITE, 0.4)

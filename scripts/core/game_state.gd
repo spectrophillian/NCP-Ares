@@ -560,9 +560,9 @@ const RAR_N := ["", "common", "uncommon", "rare"]
 const AFF := {earth = {n = "Earth", col = Color("c8a060")}, heaven = {n = "Heaven", col = Color("cfe6ff")}, yin = {n = "Yin", col = Color("b070e0")}, yang = {n = "Yang", col = Color("ff7a3a")}}
 const AGES := ["1-year", "10-year", "100-year", "1,000-year", "10,000-year", "100,000-year", "1,000,000-year", "10,000,000-year", "100,000,000-year"]
 
-# Alchemy: four named herbs in, one pill out (each pill has its own recipe). Its quality is the herbs' total potency
-# (10 per age step, times the herb's rarity) times alchemy mastery; the grade follows from the quality. Every pill's
-# strength (and a timed pill's duration) grows with its quality.
+# Alchemy: four named herbs in, one pill out (each pill has its own recipe). The grade follows from the herbs' age
+# alone (see grade_of). The quality is their total potency (10 per age step, times the herb's rarity) times alchemy
+# mastery: a pill's strength and a timed pill's duration grow with it.
 # inst: taken at once (no meridian slot); price: also sold by Alchemist Lu and Peddler Gao.
 const RECIPES := {
 	heal = {n = "Jade Marrow Pill", g = "愈", need = ["jadeleaf", "jadeleaf", "ginseng", "ginseng"], inst = "heal", price = 6, d = "restores health over two seconds", col = Color("6fd88a")},
@@ -633,16 +633,21 @@ static func inst_amount(kind: String, q: int) -> float:
 		"essence": return minf(0.6, 0.2 * s)
 		"ward": return minf(0.75, 0.3 * s)
 	return 0.0
-## A timed pill's duration grows with quality, up to six times the base.
+## A timed pill's duration grows with quality, up to an hour.
 static func timed_dur(rid: String, q: int) -> float:
 	var r: Dictionary = RECIPES[rid]
 	if r.get("scaled", false): return stat_dur(q)
-	return float(r.dur) * clampf(sqrt(maxf(q, 1) / 40.0), 1.0, 6.0)
-## Your best pill of a recipe (highest quality), or "" if you have none.
+	return maxf(r.dur, minf(3600.0, float(r.dur) * sqrt(maxf(q, 1) / 40.0)))
+## How strong a pill is, to compare pills of one recipe: by effect, then by quality.
+func pill_power(key: String) -> float:
+	var rid := key.get_slice(":", 0); var q := pill_q(key)
+	if rid == "failed" or RECIPES[rid].has("inst") or RECIPES[rid].get("scaled", false): return q
+	return elixir_mult(rid, int(key.get_slice(":", 1)), q) * 1e6 + q
+## Your best pill of a recipe (the strongest), or "" if you have none.
 func best_pill(rid: String) -> String:
 	var best := ""
 	for k: String in elixirs:
-		if k.get_slice(":", 0) == rid and (best == "" or pill_q(k) > pill_q(best)): best = k
+		if k.get_slice(":", 0) == rid and (best == "" or pill_power(k) > pill_power(best)): best = k
 	return best
 ## The pill a hotkey (0-4) would take: the one assigned, or once those run out the strongest of the same kind.
 func hot_pill(i: int) -> String:
@@ -674,12 +679,14 @@ func use_pill(key: String) -> void:
 	elixirs[key] = int(elixirs[key]) - 1
 	if elixirs[key] <= 0: elixirs.erase(key)
 
-## The strength of a timed elixir: soft stats (speed, toughness) take only part of the grade's multiplier.
-func elixir_mult(rid: String, gr: int) -> float:
+## The strength of a timed elixir: set by its grade, and raised by what its quality has over a novice's brew of common
+## herbs of that grade (mastery ×2.5 at level 50 makes the bonus a third larger, ×4 at level 100 half). Soft stats (speed, toughness) take only part of the grade's multiplier.
+func elixir_mult(rid: String, gr: int, q: int) -> float:
 	if rid == "failed": return 1.1
 	var gm: float = GRADE_MULT[mini(gr, GRADE_MULT.size() - 1)]
 	var r: Dictionary = RECIPES[rid]
-	return 1.0 + (gm - 1.0) * float(r.get("soft", 1.0))
+	var skill := pow(maxf(1.0, q / (40.0 * (gr + 1))), 0.3)
+	return 1.0 + (gm - 1.0) * float(r.get("soft", 1.0)) * skill
 
 ## One line saying what a pill in the inventory does.
 func elixir_text(key: String) -> String:
@@ -694,7 +701,7 @@ func pill_text(rid: String, gr: int, q: int) -> String:
 			"calm": return "clears %d%% of your fatigue" % roundi(a * 100.0)
 			"essence": return "adds %d%% of a stage as essence (meditate to refine it)" % roundi(a * 100.0)
 			"ward": return "your next tribulation's lightning deals %d%% less (taken by itself when it strikes)" % roundi(a * 100.0)
-	var mult := stat_mult(q) if r.get("scaled", false) else elixir_mult(rid, gr)
+	var mult := stat_mult(q) if r.get("scaled", false) else elixir_mult(rid, gr, q)
 	var dur := timed_dur(rid, q)
 	return "%s ×%.2f for %s" % [r.d, mult, ("%d min" % roundi(dur / 60.0)) if dur >= 90.0 else "%d s" % roundi(dur)]
 const GRADES := ["Low", "Middle", "High", "Expert", "Master", "Peak"]
@@ -724,7 +731,7 @@ const MASTERIES := {
 	fist = {n = "Bare Hands", g = "拳", per = 0.015, d = "unarmed damage and speed", how = "Fight with your blade sheathed, or train (T)."},
 	qi = {n = "Qi Gathering", g = "气", per = 0.01, d = "qi gathered in meditation", how = "Meditate (C) and break through."},
 	body = {n = "Body Training", g = "练", per = 0.01, d = "body points from training", how = "Train your body (T)."},
-	alchemy = {n = "Alchemy", g = "丹", per = 0.03, d = "pill potency (higher grades) and success", how = "Concoct pills at the cauldron. From Master (50) on, a pill may come out a grade higher."},
+	alchemy = {n = "Alchemy", g = "丹", per = 0.03, d = "pill strength, duration and success", how = "Concoct pills at the cauldron."},
 	gather = {n = "Herb Gathering", g = "采", per = 0.03, d = "herb gathering speed, older herbs and double finds", how = "Gather herbs by hand (F at a glowing patch)."},
 	swim = {n = "Swimming", g = "泳", per = 0.01, d = "swimming speed", how = "Swim (faster while sprinting)."},
 }
@@ -934,11 +941,13 @@ func potency(picked: Array) -> float:
 	var p := 0.0
 	for k: String in picked: p += 10.0 * (int(k.get_slice(":", 1)) + 1) * float(RAR_MULT[int(HERBS[k.get_slice(":", 0)].rar)])
 	return p * mast_mult("alchemy")
-func grade_of(p: float) -> int:
-	var g := -1
-	for i in GRADE_MIN.size(): if p >= GRADE_MIN[i]: g = i
-	return g
-## The chance that a brew strong enough for a grade comes out right.
+## The grade a brew gives: the herbs' average age, rounded down (1-year Low, 10-year Middle ... 100,000-year and older
+## Peak). Rarity and mastery don't change it.
+func grade_of(picked: Array) -> int:
+	var a := 0
+	for k: String in picked: a += int(k.get_slice(":", 1))
+	return mini(GRADES.size() - 1, a / maxi(1, picked.size()))
+## The chance that a brew comes out right.
 func brew_chance() -> float:
 	return minf(0.98, 0.6 + 0.012 * alch_lvl())
 ## Concoct at the cauldron. Returns {ok, rid, grade}.
@@ -948,16 +957,14 @@ func concoct(rid: String, best: bool) -> Dictionary:
 	for k: String in picked:
 		herbs[k] = int(herbs[k]) - 1
 		if herbs[k] <= 0: herbs.erase(k)
-	var gr := grade_of(potency(picked))
-	var ok := gr >= 0 and randf() < brew_chance()
-	var lucky := ok and gr < GRADES.size() - 1 and mast_lvl("alchemy") >= 50 and randf() < minf(0.85, (mast_lvl("alchemy") - 40) / 150.0)
-	if lucky: gr += 1
-	alch_xp += maxi(1, gr + 1)
-	add_mast("alchemy", 4.0 * (maxi(gr, 0) + 2))
+	var gr := grade_of(picked)
+	var ok := randf() < brew_chance()
+	alch_xp += gr + 1
+	add_mast("alchemy", 4.0 * (gr + 2))
 	var key := pill_key(rid, gr, roundi(potency(picked))) if ok else "failed:0:0"
 	elixirs[key] = int(elixirs.get(key, 0)) + 1
 	changed.emit(); save()
-	return {ok = ok, rid = rid if ok else "failed", grade = maxi(gr, 0), lucky = lucky}
+	return {ok = ok, rid = rid if ok else "failed", grade = gr}
 func hq_progress() -> void:
 	var q: Dictionary = HERB_QUESTS[assistants]
 	hq_n += 1
@@ -972,7 +979,7 @@ func take_elixir(key: String) -> String:
 	var rid := key.get_slice(":", 0); var gr := int(key.get_slice(":", 1))
 	var r: Dictionary = RECIPES[rid]
 	if r.has("inst"): return "%s works at once: take it from the inventory." % r.n
-	var mult: float = elixir_mult(rid, gr)
+	var mult: float = elixir_mult(rid, gr, pill_q(key))
 	var dur: float = timed_dur(rid, pill_q(key)) if rid != "failed" else float(r.dur)
 	if r.get("scaled", false): mult = stat_mult(pill_q(key))
 	for b in buffs:

@@ -61,7 +61,7 @@ const PAGES := [
 		"Two blades: the Jian (balanced, quick) and the Dao (slower, wider cuts that bite deeper), sold by Forge-master Bo. Switch in Tab → Masteries.",
 		"Masteries rise with use, to level 100: Sword, Blade and Bare Hands from landing blows, Qi Gathering from meditating, Body Training from training, Alchemy from brewing.",
 		"Each level adds to what it governs: damage for weapons, qi gained, body points gained, and pill potency and success for alchemy.",
-		"Ranks: Adept 10, Expert 25, Master 50, Grandmaster 75, Perfected 100. From Master on, an alchemist's pill may come out a grade higher."]],
+		"Ranks: Adept 10, Expert 25, Master 50, Grandmaster 75, Perfected 100."]],
 	["techs", "Techniques", [
 		"Manuals for techniques drop from particular foes or sit in chests. Learnt ones show above your arts bar.",
 		"Qi Sense (Rogue Disciples) shows foe health and marks only the best cultivation spot and the best training spot open to you, on the compass and with pillars of light.",
@@ -82,9 +82,9 @@ const PAGES := [
 		"Herbs glow in patches in the wild. Stand by one and press F to gather it.",
 		"Each herb has a nature (Earth, Heaven, Yin, Yang), a rarity and an age. Older and rarer herbs make stronger pills. The rare ones (Dragon-Bone Moss, Cloud-Veil Orchid, Nightbloom Cereus, Sun Peach) grow only in harsh places: the Frost Pass, the Scorched Ridge and the far outer lands.",
 		"At Alchemist Lu's cauldron every pill has its own recipe of four named herbs (the cauldron lists them, green when you carry enough): healing, qi, calm, essence, thunder wards, faster breakthroughs, more qi, better training, strike, health, speed, mastery or stones. Every pill can be brewed, even the ones Alchemist Lu sells.",
-		"A pill's quality (herb age × rarity × your mastery) sets how strong it is, and how long a timed pill lasts. Take pills from the inventory (I), one after another as fast as you like; meditating or training goes on.",
+		"A pill's grade follows from the age of its herbs alone: 1 year Low, 10 Middle, 100 High, 1,000 Expert, 10,000 Master, 100,000 and older Peak. Mixed ages count as their average, rounded down. Take pills from the inventory (I), one after another as fast as you like; meditating or training goes on.",
 		"Instant pills (healing, qi, calm, essence) need no room. Only a few timed pills work at once; a stronger body holds more.",
-		"Your Alchemy mastery raises the potency of every pill, and so its grade. See Weapons and masteries."]],
+		"The higher your Alchemy mastery when you brew, the stronger the pill and the longer a timed one lasts; rarer herbs help too. Mastery never changes the grade. See Weapons and masteries."]],
 	["isles", "Floating Isles and waystones", [
 		"From Void Refinement on, every realm has its own pair of sky islands: a cultivation isle (qi array and proving ring for that realm, far richer than the valley) and a hunting isle of foes at that realm's levels.",
 		"The isles near your realm appear above the valley as you climb. Fly to them; their signs and beacons show from far off.",
