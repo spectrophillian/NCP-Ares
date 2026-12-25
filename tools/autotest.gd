@@ -923,8 +923,9 @@ func _ready() -> void:
 	print("boss respawned: %s at %.0f%% health, won %s" % [is_instance_valid(bs1) and bs1.alive(), 100.0 * bs1.hp / bs1.max_hp, G.won])
 	var bl_was: int = G.blvl
 	G.blvl = 107; G.bpts = G.bneed(); d.body_up()
+	var bp_was: float = G.bpts
 	G.add_body(G.body_rate())
-	print("past Undying Body IX: now %s, body xp still grows %s" % [G.body_name(), G.bpts > 0.0])
+	print("past Undying Body IX: now %s, body xp still grows %s" % [G.body_name(), G.bpts > bp_was])
 	G.blvl = bl_was; G.bpts = 0.0
 	var wc := {}
 	for wi in 4000:

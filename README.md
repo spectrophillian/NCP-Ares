@@ -235,6 +235,7 @@ F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_us
 ## Eepy batch 6: hard requirements
 - Meditating slowly raises Max Qi; training slowly raises Max Health. Every stage has a hard requirement, following the qi and body realm tables of the Soul Cultivation Trello (Max Qi 61 to leave Mortal I, ×1.378 a stage, ×3.72 more into the next realm, ×49 a realm; Max Health 50, ×1.118 a stage, ×2.79 more into a new realm, ×5.66 a realm). Our realms have nine stages: the ninth takes the table's step into the next realm. Past the twelve named realms they grow gently (×1.075 / ×1.0375 a stage).
 - Breakthroughs no longer roll odds and never fail: B works once you meet the requirement. Max Qi / Max Health pills count, and enough for several stages leaps them (never a tribulation). Gathering past the requirement runs at 35%.
+- Body breakthroughs check Tempering, not Max Health: trained health × the square root of the lasting bonuses (path, infamy, robe, manuals; `BODY_BONUS`) × health pills. Trained health is kept through a leap, so `bpts` can be negative. Check: `-- run=body_test`.
 - Breakthrough bars are back: they show how far Max Qi / Max Health has come from the stage's floor to its requirement.
 - Foes' health and damage are rebased on the body requirement curve (health keys on the body ladder, damage on the qi ladder), so equal-rank fights stay as even as before. Arts and flight cost qi in proportion to your stage's pool.
 - Qi Sense marks only the best cultivation spot and the best training spot open to you.

@@ -283,6 +283,9 @@ func bfull() -> bool:
 # magnify Max Qi / Max Health count, so they can carry you over several requirements at once (stage leaps).
 # Past the requirement gathering goes on at OVERFLOW speed. cult / bpts: gathered within the current stage.
 const OVERFLOW := 0.35
+## How much of the lasting health bonuses (path, infamy, robe, manuals) counts towards body breakthroughs, as a
+## power: 0.5 = the square root, so a x3 bonus counts as x1.7. Max Health itself keeps the whole bonus.
+const BODY_BONUS := 0.5
 func qi_raw() -> float:
 	return qi_floor(lvl) + cult
 func body_raw() -> float:
@@ -290,8 +293,9 @@ func body_raw() -> float:
 ## What the requirement is checked against: Max Qi / Max Health as shown.
 func qi_power() -> float:
 	return max_qi()
+## (body: lasting health bonuses count at BODY_BONUS strength only, pills in full; see body_power)
 func body_power() -> float:
-	return max_hp()
+	return body_raw() * pow(hp_bonus(), BODY_BONUS) * buff("hp") * float(perm.hp)
 func bt_chance(body: bool) -> float:
 	return 1.0 if (bfull() if body else full()) else 0.0
 ## Progress through the stage towards its requirement, 0..1 (the breakthrough bar).
@@ -347,8 +351,10 @@ func stone_mult() -> float:
 		"beast": return 0.75 * (0.85 if sub == "feral" else 1.2 if sub == "primal" else 1.0)
 	return 1.0
 
+func hp_bonus() -> float:
+	return (1.0 + 0.12 * manuals.body) * path_hp() * gear_mult("robe")
 func max_hp(l := -1, b := -1) -> float:
-	return (body_raw() if b < 0 else body_floor(b)) * (1.0 + 0.12 * manuals.body) * path_hp() * gear_mult("robe") * buff("hp") * float(perm.hp)
+	return (body_raw() if b < 0 else body_floor(b)) * hp_bonus() * buff("hp") * float(perm.hp)
 func max_qi(l := -1) -> float:
 	return (qi_raw() if l < 0 else qi_floor(l)) * float(perm.qi) * buff("maxqi")
 ## Arts and flight cost qi in proportion to the stage's pool (the old pool was 60 + 12 a stage).

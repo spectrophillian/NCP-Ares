@@ -730,7 +730,7 @@ func _sheet_body(v: Control) -> void:
 	else: lc.add_child(_label("The peak of the qi ladder.", sans, 20, PAPER))
 	_section(lc, "Body  ·  %s" % G.body_name())
 	if G.blvl < G.BLAST:
-		lc.add_child(_label("Max health %s of %s to break through (Shift+B)\n+%s a second training (T)\n%s" % [
+		lc.add_child(_label("Tempering %s of %s to break through (Shift+B)\nPath, robe and manual bonuses count at reduced strength\n+%s a second training (T)\n%s" % [
 			G.fmt(G.body_power()), G.fmt(G.body_req(G.blvl)), G.fmt(G.body_rate()), odds_text(true)], sans, 20, PAPER))
 	else: lc.add_child(_label("The peak of the body ladder.", sans, 20, PAPER))
 	_section(rc, "Strength")
@@ -1517,7 +1517,7 @@ func _paint_status(c: Control, S: Vector2, m: Main) -> void:
 	var txt := "Max qi %s / %s  ·  %s" % [G.fmt(G.qi_power()), G.fmt(G.qi_req(G.lvl)), odds_text(false)] if G.lvl < G.LAST else "Qi at its peak"
 	if G.ess > 0.5: txt += "  +%s essence" % G.fmt(G.ess)
 	_txt(c, sans, Vector2(bx, y + 102), txt, 14, odds_col(false, t), HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
-	var bt := "%s · %s / %s · %s" % [G.body_name(), G.fmt(G.body_power()), G.fmt(G.body_req(G.blvl)), odds_text(true)] if G.blvl < G.BLAST else G.body_name()
+	var bt := "%s · Tempering %s / %s · %s" % [G.body_name(), G.fmt(G.body_power()), G.fmt(G.body_req(G.blvl)), odds_text(true)] if G.blvl < G.BLAST else G.body_name()
 	_txt(c, sans, Vector2(bx, y + 124), bt, 14, odds_col(true, t), HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
 	if G.fatigue > 0.5:
 		var fc := Color("ff9070") if G.fatigue > 20.0 else DIM

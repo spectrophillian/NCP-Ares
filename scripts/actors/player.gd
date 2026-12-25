@@ -336,7 +336,7 @@ func _breach() -> void:
 	# the breakthrough is paid for: qi for the qi ladder, health for the body
 	var cost := bt_cost(breach_body)
 	if breach_body and not G.bfull():   # you may always try the body: short of the requirement it fails at 1 health
-		Main.I.hud.toast("Max health %s of %s: the tempering will fail, leaving you at 1 health and exhausted." % [G.fmt(G.body_power()), G.fmt(G.body_req(G.blvl))], Color("ff9080"))
+		Main.I.hud.toast("Body tempering %s of %s: the breakthrough will fail, leaving you at 1 health and exhausted." % [G.fmt(G.body_power()), G.fmt(G.body_req(G.blvl))], Color("ff9080"))
 	if not breach_body and qi < cost:
 		Fx.say(chest(2.2), "Not enough qi to break through (needs %s)" % G.fmt(cost), Color("9fe9ff"), 20); return
 	breach_from = state if state in ["sit", "train"] else "move"
@@ -849,7 +849,7 @@ func _physics_process(dt: float) -> void:
 			var k := breach_k()
 			# the cost drains away over the channel
 			# short of the body's requirement the whole requirement drains: the tempering kills you
-			var cost := bt_cost(breach_body) if (not breach_body or G.bfull()) else G.body_req(G.blvl) * 1.05
+			var cost := bt_cost(breach_body) if (not breach_body or G.bfull()) else maxf(G.body_req(G.blvl), max_hp()) * 1.05
 			var drain := cost / maxf(0.2, G.bt_time(breach_body)) * dt
 			if breach_body:
 				hp -= drain

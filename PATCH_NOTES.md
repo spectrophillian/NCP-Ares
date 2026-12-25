@@ -2,6 +2,17 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 25 December 2026, fifth update: Slower body breakthroughs
+
+**Changed**
+- Path, infamy, robe and manual health bonuses now count towards body breakthroughs at reduced strength (their square root: a ×3 bonus counts as ×1.7). Your real health keeps the whole bonus. Health pills still count in full.
+- The body bar and the cultivation record now show this as Tempering, so it can be lower than your health.
+
+**Fixed**
+- Health could jump several times over within moments: every body breakthrough multiplied your health bonuses in again, which paid for the next breakthrough without any training. A breakthrough now keeps your trained health as it was.
+
+Body stages you already have are kept.
+
 ## 25 December 2026, fourth update: Clear pill grades
 
 **Changed**

@@ -514,7 +514,9 @@ func body_up() -> void:
 	var bleapt := 0
 	while G.blvl < G.BLAST and raw * k >= G.body_req(G.blvl) and bleapt < 60:
 		G.blvl += 1; bleapt += 1
-	G.bpts = maxf(0.0, raw - G.body_floor(G.blvl))
+	# trained health stays exactly what it was, so bpts may fall below zero when bonuses carried you here. (Lifting
+	# it to the new stage's floor multiplied the bonuses in again: each breakthrough paid for the next.)
+	G.bpts = raw - G.body_floor(G.blvl)
 	if bleapt > 0: Main.I.hud.toast("Body leap: %d more stage%s tempered at once" % [bleapt, "" if bleapt == 1 else "s"], Color("ffb070"))
 	var big := G.blvl % G.MINORS == 0
 	var col := Color("ffb070")
