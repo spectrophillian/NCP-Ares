@@ -42,7 +42,7 @@ func _init() -> void:
 				r.rotation.y = PI * 0.85 if side == 0 else PI * 0.15   # front three-quarter, then back three-quarter
 				r.play("Idle", 0.0); r.anim.speed_scale = 1.0
 				for f in 20: await physics_frame
-				r.play(mv[0], 0.1, 1.0, true)
+				r.play(r.own(mv[0]), 0.1, 1.0, true)
 				var t0 := Time.get_ticks_msec()
 				while (Time.get_ticks_msec() - t0) / 1000.0 < float(mv[1]) * r.length(): await physics_frame
 				var hip := Vector3(0, 0.95, 0)
@@ -60,7 +60,7 @@ func _init() -> void:
 	quit()
 
 func _look(id: String) -> Dictionary:
-	var l := {mh = id, sword = true, female = id.begins_with("hero_f") or id in ["disciple_f", "alchemist", "keeper"]}
+	var l := {mh = id, sword = true, female = id.begins_with("hero_f") or id.ends_with("_f") or id in ["disciple_f", "alchemist", "keeper"]}
 	if id.begins_with("hero"):
 		var path := id.get_slice("_", 2)
 		l.merge(Outfits.hero_look(l.female, path, "", {trim = Color("1c6f7d")}), true)

@@ -22,7 +22,7 @@ const COMBO_FIST := [
 ]
 const ATK_SPEED := 1.25
 const SWIM_SPEED := 6.2
-const NO_BLADE := ["Pushup_In", "Pushup", "Pushup_Out", "Pushup_In_M", "Pushup_M", "Pushup_Out_M", "Flip_F", "Dance_F", "Flip_M", "Dance_M"]   # both hands needed: the blade waits on the back
+const NO_BLADE := ["Pushup", "Flip_", "Dance_"]   # both hands needed: the blade waits on the back
 const WALK_SPEED := 1.8   # held Left Alt: a stroll, however fast you have become
 const FLIGHT_CEIL := 420.0   # absolute height sword flight can reach
 const FATIGUE_RATE := 0.45   # training tires more slowly than it used to (was 1.0)
@@ -881,7 +881,7 @@ func _physics_process(dt: float) -> void:
 				else: Main.I.director.break_through()
 		"pill":
 			if t > 0.9: state = "move"
-	var free := rig.cur in NO_BLADE
+	var free := NO_BLADE.any(func(n): return rig.cur.begins_with(n))
 	if free != _hands_free: _hands_free = free; rig.set_sheathed(free or G.sheathed)
 	# root motion from attacks and reactions, on top of the steering velocity
 	var rm := rig.take_root_motion()

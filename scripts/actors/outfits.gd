@@ -22,17 +22,21 @@ const SUB_LOOK := {
 ## Heroes without a path wear the one-piece Meshy models (set to "" to go back to hero_m / hero_f).
 const MALE_DEFAULT := "mc_fighter"
 const FEMALE_DEFAULT := "mc_fighter_f"
+## Heroes on a path wear theirs too: mc_<path> / mc_<path>_f (false goes back to hero_m_<path> / hero_f_<path>).
+const PATH_MODELS := true
 
 static func hero_id(female: bool, path: String) -> String:
 	var own := FEMALE_DEFAULT if female else MALE_DEFAULT
 	if path == "" and own != "" and ResourceLoader.exists("res://assets/chars/mh/%s.gltf" % own): return own
+	var one := "mc_" + path + ("_f" if female else "")
+	if PATH_MODELS and path != "" and ResourceLoader.exists("res://assets/chars/mh/%s.gltf" % one): return one
 	var base := "hero_f" if female else "hero_m"
 	var id := base + ("_" + path if path != "" else "")
 	return id if ResourceLoader.exists("res://assets/chars/mh/%s.gltf" % id) else base
 
 ## The player and the model viewer share the same palette.
 static func hero_look(female: bool, path: String, sub: String, realm: Dictionary) -> Dictionary:
-	var look := {mh = hero_id(female, path), female = female, hair = Color("191c29")}
+	var look := {mh = hero_id(female, path), path = path, female = female, hair = Color("191c29")}
 	if PATH_LOOK.has(path):
 		look.merge(PATH_LOOK[path])
 	elif female:

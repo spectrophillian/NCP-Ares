@@ -4,7 +4,7 @@ extends RefCounted
 
 const DIRECTIONS := ["Forward", "ForwardLeft", "Left", "BackLeft", "Back", "BackRight", "Right", "ForwardRight"]
 const SECTOR := TAU / 8.0
-const FRAMES := 32
+const FRAMES := 64
 
 static func build(lib: AnimationLibrary, skel: Skeleton3D, prefix: String) -> void:
 	if lib.has_animation(prefix + "Hold"): return

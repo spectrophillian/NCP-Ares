@@ -227,5 +227,11 @@ if __name__=='__main__':
     c=Meshy('Breakdance_1990',who='meshy_m');loop(c,.49,.5,0);mid=c.hip.mean(0);put('Dance_M',c,curl(.1),True);at('Dance_M',c,c.hip[0]-mid)
     c=Meshy('Handstand_Flip');put('Flip_F',c,curl(.2),False,True)
     c=Meshy('All_Night_Dance');loop(c,8.1,8.17,0);mid=c.hip.mean(0);put('Dance_F',c,curl(.35),True);at('Dance_F',c,c.hip[0]-mid)
+    # each path's own dance and flip (Rig.own looks for <move>_<path>_F/_M before the shared one)
+    for name,clip,who in(('Flip_beast_F','Backflip_and_Rise','meshy'),('Flip_demonic_F','Backflip_Jump','meshy'),('Flip_righteous_M','Rising_Flying_Kick','meshy_m'),('Flip_beast_M','Sprint_Roll_and_Flip','meshy_m'),('Flip_demonic_M','Backflip_and_Hooks','meshy_m')):
+        put(name,Meshy(clip,who=who),curl(.3),False,True)
+    for name,clip,who in(('Dance_righteous_F','ymca_dance','meshy'),('Dance_beast_F','Bubble_Dance','meshy'),('Dance_righteous_M','Cardio_Dance','meshy_m'),('Dance_beast_M','Hip_Hop_Dance_3','meshy_m'),('Dance_demonic_M','Hip_Hop_Dance_2','meshy_m')):
+        c=Meshy(clip,who=who);c.hip-=np.outer(np.arange(c.n)/(c.n-1),(c.hip[-1]-c.hip[0])*[1,0,1]);T=(c.n-1)/FPS;loop(c,T-.12,T-.02,0);mid=c.hip.mean(0);put(name,c,curl(.2),True);at(name,c,c.hip[0]-mid)
+    c=Meshy('Roll_Dodge',who='meshy_m');c.time([.35,.97,1.2,1.62,1.8],[0,.25,.45,.72,.95]);put('Roll_demonic_M',c,curl(.5),False,True)
     del OUT['Walk_Steady_F']
     json.dump(OUT,open(HERE+'clips.json','w'));print(os.path.getsize(HERE+'clips.json')//1024,'KB')

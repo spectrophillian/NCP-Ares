@@ -4,7 +4,8 @@ func _init() -> void:
 	await process_frame
 	var bad := 0
 	var rig_script = load("res://scripts/actors/rig.gd")
-	for id: String in ["mc_fighter", "mc_fighter_f"]:
+	var all := ["mc_fighter", "mc_fighter_f", "mc_righteous", "mc_righteous_f", "mc_beast", "mc_beast_f", "mc_demonic", "mc_demonic_f"]
+	for id: String in all.filter(func(q): return OS.get_cmdline_user_args().is_empty() or q in OS.get_cmdline_user_args()):
 		var r = rig_script.new(); root.add_child(r); r.setup({mh = id, sword = true, female = id.ends_with("_f")})
 		r.anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		for name in r.anim.get_animation_list():
@@ -32,7 +33,7 @@ func _init() -> void:
 					if at[i] < floor_y + 0.025: s.append(slides[i])   # the toe joint rides at ankle height, so "down" is relative
 				s.sort()
 				var med: float = s[s.size() / 2] if s.size() else -1.0
-				print("%s %.1f m/s %s x%.2f  slide median %.2f m/s (%d%%), lowest toe %.3f, on ground %d/%d" % [id, v, r.cur, r.anim.speed_scale, med, int(100.0 * med / v), lows.min(), s.size(), slides.size()])
+				print("%s %.1f m/s %s x%.3f  slide median %.2f m/s (%d%%), lowest toe %.3f, on ground %d/%d" % [id, v, r.cur, r.anim.speed_scale, med, int(100.0 * med / v), lows.min(), s.size(), slides.size()])
 				if s.is_empty() or med > v * 0.08: bad += 1
 		bad += check_guard(r, id)
 		r.free()

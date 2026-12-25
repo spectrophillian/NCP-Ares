@@ -925,6 +925,12 @@ const GAITS := [["Walk", 0.0, 0.7, 1.75], ["Jog_Fwd", 2.7, 0.62, 1.32], ["Sprint
 const CADENCE := {
 	"mc_fighter": [1.02, 1.0, 1.02],
 	"mc_fighter_f": [1.08, 1.02, 1.08],
+	"mc_righteous": [0.975, 0.93, 0.985],
+	"mc_righteous_f": [0.925, 0.91, 0.91],
+	"mc_beast": [0.98, 0.94, 0.975],
+	"mc_beast_f": [1.0, 0.955, 0.965],
+	"mc_demonic": [0.94, 0.885, 0.94],
+	"mc_demonic_f": [0.925, 0.905, 0.9],
 }
 var _gait := -1
 func gait(speed: float, armed := false, blend := 0.2) -> void:
@@ -980,8 +986,11 @@ func guard(velocity_local: Vector3, stepping: bool) -> void:
 		play(next, 0.12, rate)
 
 ## This character's own version of a move, where there is one: _F for women, _M for the male heroes (Meshy).
+## Heroes on a path may have their own again: Dance_beast_F, Roll_demonic_M...
 func own(n: String) -> String:
-	var mine := n + ("_F" if look.get("female", false) else "_M")
+	var who := "_F" if look.get("female", false) else "_M"
+	if textured and look.get("path", "") != "" and library.has_animation(n + "_" + look.path + who): return n + "_" + look.path + who
+	var mine := n + who
 	return mine if (look.get("female", false) or is_hero) and library.has_animation(mine) else n
 
 ## Stepping back with the eyes ahead. The clips are stored walking forward and played in reverse.

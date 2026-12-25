@@ -2,6 +2,17 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 25 December 2026, sixth update: New heroes for every path
+
+**New**
+- Six new hero models: Righteous, Beast and Demonic, each as a man and a woman, in their own clothes. Your hero changes into them when you join a path.
+- Skirts, coats and the men's ponytails move with you, and the hands have separate fingers.
+- Paths have their own emotes. Dance (N): Righteous and Beast heroes, and Demonic men. Flip (J): Beast and Demonic heroes, and Righteous men. The others keep the shared ones.
+- Demonic men have their own dodge roll.
+
+**Known issues**
+- The clothes are painted on the model, so they no longer change colour with your path's second choice (Radiant, Abyssal, Feral and so on).
+
 ## 25 December 2026, fifth update: Slower body breakthroughs
 
 **Changed**

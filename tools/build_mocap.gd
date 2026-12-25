@@ -1,10 +1,12 @@
 extends SceneTree
 ## clips.json (tools/mocap/clips.py) -> assets/chars/mocap.res, the motion-capture animation library Rig lays over the UAL one.
-##   godot --headless --path . -s tools/build_mocap.gd -- /path/to/clips.json
+##   godot --headless --path . -s tools/build_mocap.gd -- /path/to/clips.json [new]     (new: only add clips the file lacks, leave the rest untouched)
 func _init() -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OS.get_cmdline_user_args()[0]))
-	var lib := AnimationLibrary.new(); var meta := {}
+	var only_new := "new" in OS.get_cmdline_user_args()
+	var lib: AnimationLibrary = load("res://assets/chars/mocap.res") if only_new else AnimationLibrary.new(); var meta := {}
 	for n: String in d:
+		if only_new and lib.has_animation(n): continue
 		var c: Dictionary = d[n]; var a := Animation.new(); var k := int(c.n); var dt: float = 1.0 / float(c.fps)
 		a.length = (k - 1) * dt; a.loop_mode = Animation.LOOP_LINEAR if c.loop else Animation.LOOP_NONE; a.step = dt
 		for b: String in c.rot:
