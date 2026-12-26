@@ -131,7 +131,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pc := PanelContainer.new(); pc.add_theme_stylebox_override("panel", hud.frame_sb)
 	pc.set_anchors_preset(Control.PRESET_CENTER); pc.grow_horizontal = Control.GROW_DIRECTION_BOTH; pc.grow_vertical = Control.GROW_DIRECTION_BOTH
-	pc.custom_minimum_size = Vector2(1360, 760); pc.offset_left = -680; pc.offset_right = 680; pc.offset_top = -380; pc.offset_bottom = 380
+	hud.fit_panel(pc, Vector2(1360, 760))
 	add_child(pc)
 	var root := VBoxContainer.new(); root.add_theme_constant_override("separation", 10); pc.add_child(root)
 	var head := HBoxContainer.new(); root.add_child(head)
@@ -139,7 +139,10 @@ func _ready() -> void:
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(sp)
 	var k: Label = hud._label("H or Esc to close", hud.sans, 18, hud.DIM); k.autowrap_mode = TextServer.AUTOWRAP_OFF; head.add_child(k)
 	var body := HBoxContainer.new(); body.add_theme_constant_override("separation", 24); body.size_flags_vertical = Control.SIZE_EXPAND_FILL; root.add_child(body)
-	var list := VBoxContainer.new(); list.custom_minimum_size.x = 380; list.add_theme_constant_override("separation", 2); body.add_child(list)
+	var list := VBoxContainer.new(); list.custom_minimum_size.x = 380; list.add_theme_constant_override("separation", 2)
+	if Touch.on:
+		var ls := ScrollContainer.new(); ls.custom_minimum_size.x = 400; ls.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; body.add_child(ls); ls.add_child(list)
+	else: body.add_child(list)
 	for pg in PAGES:
 		var b := Button.new(); b.text = pg[1]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.mouse_entered.connect(func(): b.grab_focus())
@@ -159,7 +162,7 @@ func _show(id: String) -> void:
 	for pg in PAGES:
 		if pg[0] != id: continue
 		page_box.add_child(hud._label(pg[1], hud.serif, 30, hud.GOLD))
-		for para: String in pg[2]: page_box.add_child(hud._label(para, hud.sans, 21, hud.PAPER))
+		for para: String in (Touch.PAGES[id] if Touch.on and Touch.PAGES.has(id) else pg[2]): page_box.add_child(hud._label(para, hud.sans, 21, hud.PAPER))
 	for kk in buttons: buttons[kk].text = ("▸ " if kk == id else "") + _title(kk)
 	Sfx.play("page", -22.0, 0.9)
 

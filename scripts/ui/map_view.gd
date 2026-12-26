@@ -41,33 +41,43 @@ func _ready() -> void:
 	pc.set_anchors_preset(Control.PRESET_CENTER); pc.grow_horizontal = Control.GROW_DIRECTION_BOTH; pc.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var L: Vector2 = hud.logical
 	var ph := minf(940.0, L.y - 40.0); var pw := minf(1520.0, L.x - 40.0)
-	pc.offset_left = -pw * 0.5; pc.offset_right = pw * 0.5; pc.offset_top = -ph * 0.5; pc.offset_bottom = ph * 0.5
+	var fs: Vector2 = hud.fit_panel(pc, Vector2(pw, ph)) if Touch.on else Vector2(pw, ph)
+	pw = fs.x; ph = fs.y
+	if not Touch.on: pc.offset_left = -pw * 0.5; pc.offset_right = pw * 0.5; pc.offset_top = -ph * 0.5; pc.offset_bottom = ph * 0.5
 	add_child(pc)
 	var root := HBoxContainer.new(); root.add_theme_constant_override("separation", 20); pc.add_child(root)
 	_canvas = Control.new(); _canvas.custom_minimum_size = Vector2(minf(1040.0, pw - 460.0), ph - 60.0); _canvas.clip_contents = true
-	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
+	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP; _canvas.set_meta("drag", true)
 	_canvas.draw.connect(_draw_map); _canvas.gui_input.connect(_map_input)
 	root.add_child(_canvas)
-	var side := VBoxContainer.new(); side.add_theme_constant_override("separation", 10); side.size_flags_horizontal = Control.SIZE_EXPAND_FILL; root.add_child(side)
+	var side := VBoxContainer.new(); side.add_theme_constant_override("separation", 10); side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if Touch.on:
+		var ss := ScrollContainer.new(); ss.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ss.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; root.add_child(ss); ss.add_child(side)
+	else: root.add_child(side)
 	side.add_child(hud._label("Map of the Nine Cloud Lands", hud.serif, 34, hud.GOLD))
-	side.add_child(hud._label("Wheel or + / − to zoom  ·  drag or arrows to pan  ·  C to centre  ·  M or Esc to close", hud.sans, 16, hud.DIM))
+	side.add_child(hud._label("Drag to move  ·  pinch to zoom  ·  tap a mark to read it" if Touch.on else "Wheel or + / − to zoom  ·  drag or arrows to pan  ·  C to centre  ·  M or Esc to close", hud.sans, 16, hud.DIM))
 	_btns.herbs = hud._btn(side, "", func(): show_herbs = not show_herbs; _relabel())
 	_btns.foes = hud._btn(side, "", func(): show_foes = not show_foes; _relabel())
 	_btns.best = hud._btn(side, "", func(): _cycle_best(1))
 	_relabel()
+	var hv: Label = hud._label("", hud.sans, 19, hud.PAPER); hv.name = "Hover"; hv.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if Touch.on:
+		var zr := HBoxContainer.new(); side.add_child(zr)
+		for z: Array in [["−", func(): _zoom(0.7)], ["+", func(): _zoom(1.4)], ["Centre", func(): pan = Vector2.ZERO]]: hud._btn(zr, z[0], z[1])
+		side.add_child(hv)
 	side.add_child(hud._label("Legend", hud.serif, 24, hud.GOLD))
 	for row in [["◆", "You (arrow shows facing)", hud.GOLD], ["气", "Qi pool: meditate (C) here", hud.JADE], ["练", "Training ground: train (T) here", Color("ffb070")],
 			["人", "Person you can speak to", hud.PAPER], ["✦", "Herb patch (1)", Color("9be07a")], ["●", "Foe (2), red = awake", Color("e5341f")]]:
 		side.add_child(hud._label("%s   %s" % [row[0], row[1]], hud.sans, 18, row[2]))
 	side.add_child(hud._label("Faded marks need a higher realm.", hud.sans, 16, hud.DIM))
 	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL; side.add_child(sp)
-	var hv: Label = hud._label("", hud.sans, 19, hud.PAPER); hv.name = "Hover"; hv.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hv.custom_minimum_size.x = 380; side.add_child(hv)
-	hud._btn(side, "Close (M)", hud.close_dialog)
+	if not Touch.on: hv.custom_minimum_size.x = 380; side.add_child(hv); hud._btn(side, "Close (M)", hud.close_dialog)
 
 func _relabel() -> void:
 	_btns.herbs.text = "✦ Herbs    %s   (1)" % ("SHOWN" if show_herbs else "hidden")
 	_btns.foes.text = "● Foes    %s   (2)" % ("SHOWN" if show_foes else "hidden")
 	_btns.best.text = "★ Best grounds for    %s   (3)" % ("off" if best_for < 0 else G.qname(best_for))
+	for k in _btns: _btns[k].text = Touch.words(_btns[k].text)
 	if _canvas: _canvas.queue_redraw()
 
 func _process(dt: float) -> void:
@@ -250,12 +260,12 @@ func _marks() -> Array:
 
 func _hover_at(px: Vector2) -> void:
 	hover = ""
-	var best := 22.0
+	var best := 44.0 if Touch.on else 22.0
 	for mk in _marks():
 		var d := _to_px(mk[2]).distance_to(px)
 		if d < best: best = d; hover = "%s\n%s%s" % [mk[1], mk[4], "\n%d m away" % int(Vector2(Main.I.player.global_position.x, Main.I.player.global_position.z).distance_to(mk[2]))]
 	var hv := find_child("Hover", true, false) as Label
-	if hv: hv.text = hover
+	if hv: hv.text = Touch.words(hover)
 
 func _draw_map() -> void:
 	_clamp_pan()   # never centre past the world's edge (the player may stand near it)

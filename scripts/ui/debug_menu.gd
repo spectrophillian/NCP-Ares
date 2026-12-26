@@ -22,7 +22,7 @@ func _build() -> void:
 	for c in get_children(): c.queue_free()
 	var pc := PanelContainer.new(); pc.add_theme_stylebox_override("panel", hud.frame_sb)
 	pc.set_anchors_preset(Control.PRESET_CENTER); pc.grow_horizontal = Control.GROW_DIRECTION_BOTH; pc.grow_vertical = Control.GROW_DIRECTION_BOTH
-	pc.custom_minimum_size = Vector2(1300, 820); pc.offset_left = -650; pc.offset_right = 650; pc.offset_top = -410; pc.offset_bottom = 410
+	hud.fit_panel(pc, Vector2(1300, 820))
 	add_child(pc)
 	var root := VBoxContainer.new(); root.add_theme_constant_override("separation", 8); pc.add_child(root)
 	var head := HBoxContainer.new(); root.add_child(head)

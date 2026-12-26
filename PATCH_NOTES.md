@@ -2,6 +2,17 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 26 December 2026, fourth update: Nine Cloud Peak on your phone
+
+**New**
+- Android version, laid out for the Galaxy S24 Ultra: download `APK-BUILD-1.apk` from the `APK-BUILD-1` release. It needs a 64-bit phone; saves are separate from the PC.
+- Touch controls: a stick under your left thumb (push further to run, all the way to sprint), drag to look, pinch to zoom, and round buttons for attack, dodge, jump, guard, lock-on, palm and techniques.
+- Every menu works by touch: tap, drag to scroll, pinch the map. The back gesture closes menus, and the on-screen keyboard opens for names and bug reports.
+- The phone version pauses and saves when you switch to another app.
+
+**Changed**
+- On PC everything looks and plays as before.
+
 ## 26 December 2026, third update: New standing and jumping animations
 
 **New**

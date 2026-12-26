@@ -137,10 +137,12 @@ func _note(i: int, vol: float, delay := 0.0) -> void:
 
 # ───────────── synthesis ─────────────
 func _wav(data: PackedFloat32Array, loop := false) -> AudioStreamWAV:
+	var end := data.size()
+	if loop: data.append(data[0])   # the mixer reads the sample at loop_end itself: without one there Android (which guards the end of memory) crashes
 	var b := PackedByteArray(); b.resize(data.size() * 2)
 	for i in data.size(): b.encode_s16(i * 2, int(clampf(data[i], -1.0, 1.0) * 32000.0))
 	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = RATE; w.stereo = false; w.data = b
-	if loop: w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = data.size()
+	if loop: w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = end
 	return w
 
 ## Noise through a state-variable bandpass whose centre sweeps f0 → f1, with exponential decay.

@@ -31,7 +31,7 @@ func _ready() -> void:
 	var pc := PanelContainer.new(); pc.add_theme_stylebox_override("panel", hud.frame_sb)
 	pc.set_anchors_preset(Control.PRESET_CENTER); pc.grow_horizontal = Control.GROW_DIRECTION_BOTH; pc.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var full := Vector2(minf(1440.0, hud.logical.x - 40.0), minf(770.0, hud.logical.y - 40.0))   # a large UI scale leaves less room
-	pc.custom_minimum_size = full; pc.offset_left = -full.x * 0.5; pc.offset_right = full.x * 0.5; pc.offset_top = -full.y * 0.5; pc.offset_bottom = full.y * 0.5
+	full = hud.fit_panel(pc, full)
 	add_child(pc)
 	var root := VBoxContainer.new(); root.add_theme_constant_override("separation", 12); pc.add_child(root)
 	var head := HBoxContainer.new(); root.add_child(head)
@@ -54,6 +54,7 @@ func _ready() -> void:
 	result = hud._label("", hud.sans, 20, hud.JADE); result.custom_minimum_size.y = 56; result.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; side.add_child(result)
 	for best in [true, false]:
 		var b: Button = hud._btn(side, "", func(): _brew(best)); brew_btns.append(b); _frame(b, best)
+		if Touch.on: b.custom_minimum_size.y = 60
 
 	var ages := []
 	for i in G.GRADES.size(): ages.append("%s %s" % [G.AGES[i].trim_suffix("-year"), G.GRADES[i]])
@@ -88,7 +89,7 @@ func _pill_icon(rid: String, gr := 0) -> Texture2D:
 	return Icons.pill(G.RECIPES[rid].col, maxi(gr, 0), false, G.RECIPES.keys().find(rid))
 
 func _card(rid: String) -> Button:
-	var b := Button.new(); b.custom_minimum_size = Vector2(390, 56)
+	var b := Button.new(); b.custom_minimum_size = Vector2(390, 64 if Touch.on else 56)
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); row.offset_left = 8; row.offset_right = -12; b.add_child(row)
 	var ic := _icon(_pill_icon(rid), 44); row.add_child(ic)

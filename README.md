@@ -205,6 +205,16 @@ textures come from `python3 tools/gen_fabric.py`.
 templates in `~/.local/share/godot/export_templates/4.8.stable/`). It leaves out `tools/`, `shots/` and `bugs/`. The
 F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_userdata\Nine Cloud Peak\bugs`.
 
+## Android build
+`tools/build_android.sh APK-BUILD-1 1` (name, version code: raise the code for every new build) writes `build/android/<name>.apk`, signed, arm64 only.
+It exports from a mirror in `~/.cache/ncp-android/project` with phone-sized textures, so this folder's imports stay untouched. The signing key is in
+`~/Android/keystores/`: keep it, updates must be signed with the same key. It is never committed.
+
+- `scripts/ui/touch.gd` holds the touch controls and the key-hint rewording. `-- touch` turns them on on a PC (add `--rendering-method mobile`).
+- `tools/touch_test.gd` drives them with fake fingers: `-- touch run=touch_test part=play|menus|people out=<dir>`.
+- Phones start with interface size 1.5, PS2 lighting, low shadows and a 60 fps cap; "Enhanced" lighting needs the desktop renderer.
+- Looping sounds need one spare sample after `loop_end` (`synth.gd`): the mixer reads it, and Android crashes without it.
+
 ## Eepy batch 1
 - Weather: clear skies ~74% of the time, rain (any kind) ~23%, fog the rarest (~3%).
 - The Crimson Elder's arena forces a thunderstorm with lightning striking the stones while you stand in it.

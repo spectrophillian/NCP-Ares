@@ -49,6 +49,7 @@ static func setup_input() -> void:
 
 func _ready() -> void:
 	I = self
+	Touch.detect()
 	setup_input()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hud = Hud.new(); add_child(hud)
@@ -138,7 +139,7 @@ func start(new_game: bool) -> void:
 	player.state = "sit"; player.t = 0.0
 	player.rig.play("Sitting_Idle", 0.0)
 	hud.show_game()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Touch.mouse(Input.MOUSE_MODE_CAPTURED)
 	if new_game:
 		hud.banner("Nine Cloud Peak", "You sit in the sect's spirit array. Rise when ready: move to stand.", 4.5)
 		await get_tree().create_timer(4.6).timeout
@@ -159,17 +160,17 @@ func switch_to(sl: String, new_game := false) -> void:
 
 func show_menu(which: String) -> void:
 	mode = "menu"
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Touch.mouse(Input.MOUSE_MODE_VISIBLE)
 	hud.show_menu(which)
 
 func pause(on: bool) -> void:
 	if on:
 		mode = "pause"; get_tree().paused = true
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		Touch.mouse(Input.MOUSE_MODE_VISIBLE)
 		hud.show_pause()
 	else:
 		mode = "play"; get_tree().paused = false
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		Touch.mouse(Input.MOUSE_MODE_CAPTURED)
 		hud.show_game()
 
 func dialog(on: bool, npc: Node3D = null) -> void:
@@ -179,7 +180,7 @@ func dialog(on: bool, npc: Node3D = null) -> void:
 	if cam.talk_to and is_instance_valid(cam.talk_to): cam.talk_to.process_mode = Node.PROCESS_MODE_PAUSABLE
 	cam.talk_to = npc if on else null
 	if npc: npc.process_mode = Node.PROCESS_MODE_ALWAYS
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
+	Touch.mouse(Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED)
 
 func _load_settings() -> void:
 	var cf := ConfigFile.new()
@@ -209,7 +210,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		cam.look(ev.relative.x, ev.relative.y)
 	elif ev is InputEventMouseButton and ev.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; return
+			Touch.mouse(Input.MOUSE_MODE_CAPTURED); return
 		if ev.button_index == MOUSE_BUTTON_WHEEL_UP: cam.zoom(-0.6)
 		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam.zoom(0.6)
 	if ev.is_echo(): return
@@ -253,3 +254,8 @@ func _process(dt: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and mode != "loading":
 		G.save()
+	elif what == NOTIFICATION_APPLICATION_PAUSED and mode in ["play", "dialog", "pause"]:   # a phone switching apps may never come back
+		G.save()
+		if mode == "play": pause(true)
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and hud:
+		hud.back()

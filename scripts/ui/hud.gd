@@ -55,6 +55,7 @@ var screen := ""
 var dlg_npc: Node = null
 var t := 0.0
 var theme_ui: Theme
+var touch: Touch    # phones: on-screen controls and tap handling
 var shown := {}     # displayed bar values for smoothing
 
 class Painter extends Control:
@@ -70,11 +71,13 @@ func _ready() -> void:
 	frame_sb = _nine(_frame_img(24, false), 8, Vector4(30, 24, 30, 24))
 	slot_sb = _nine(_frame_img(10, true), 4, Vector4(6, 6, 6, 6))
 	sel_sb = _nine(_sel_img(), 8, Vector4(34, 8, 20, 8)); sel_sb.texture_margin_left = 22; sel_sb.texture_margin_right = 12
+	if Touch.on: sel_sb.content_margin_top = 16; sel_sb.content_margin_bottom = 16
 	theme_ui = _make_theme()
 	lowres = SubViewport.new(); lowres.transparent_bg = true; lowres.disable_3d = true; lowres.size_2d_override_stretch = true
 	lowres.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	lowres.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	add_child(lowres)
+	if Touch.on: _phone_defaults()
 	screen_rect = TextureRect.new(); screen_rect.set_anchors_preset(Control.PRESET_FULL_RECT); screen_rect.texture = lowres.get_texture()
 	screen_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; screen_rect.stretch_mode = TextureRect.STRETCH_SCALE
 	screen_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST; screen_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -84,6 +87,8 @@ func _ready() -> void:
 	ui = Control.new(); ui.set_anchors_preset(Control.PRESET_FULL_RECT); ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.theme = theme_ui
 	lowres.add_child(ui)
 	bug_layer = Control.new(); bug_layer.set_anchors_preset(Control.PRESET_FULL_RECT); bug_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE; bug_layer.theme = theme_ui
+	if Touch.on:
+		touch = Touch.new(self); add_child(touch)
 	lowres.add_child(bug_layer)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)   # for bug reports
 	get_viewport().size_changed.connect(_fit); _fit()
@@ -94,12 +99,14 @@ func _ready() -> void:
 func _fit() -> void:
 	var ws := get_viewport().get_visible_rect().size
 	var lh := roundf(1080.0 / clampf(float(settings.get("ui_scale", 1.0)), 0.6, 1.25) / 2.0) * 2.0   # bigger UI = fewer logical lines
+	if Touch.on: lh = roundf(1080.0 / clampf(float(settings.ui_scale), 1.2, 1.6) / 2.0) * 2.0   # 1.5 draws 360 rows: exactly a third of a 1080p phone screen, a quarter of 1440p
 	logical = Vector2(roundf(ws.x * lh / ws.y / 2.0) * 2.0, lh)
 	lowres.size = Vector2i(logical / 2.0)
 	lowres.size_2d_override = Vector2i(logical)
 
 ## Mouse and keys go to the low-res canvas first (scaled into its pixels); what it uses, the game doesn't see.
 func _input(ev: InputEvent) -> void:
+	if touch and touch.input(ev): get_viewport().set_input_as_handled(); return
 	if ev is InputEventKey and ev.pressed and not ev.echo:
 		if ev.keycode == KEY_F8 and screen != "bug":
 			get_viewport().set_input_as_handled(); open_bug_report(); return
@@ -113,12 +120,58 @@ func _input(ev: InputEvent) -> void:
 			get_viewport().set_input_as_handled(); toggle_quests(); return
 	if screen == "title" and title_stage == "press" and ev.is_pressed() and not ev.is_echo() and (ev is InputEventKey or ev is InputEventMouseButton or ev is InputEventJoypadButton):
 		get_viewport().set_input_as_handled()
-		Sfx.play("gong", -10.0, 1.2, 0.0)
-		_title_menu(); return
+		leave_press_stage(); return
 	if ev is InputEventMouse:
 		ev = ev.xformed_by(Transform2D.IDENTITY.scaled(Vector2(lowres.size) / get_viewport().get_visible_rect().size))
 	lowres.push_input(ev)
 	if lowres.is_input_handled(): get_viewport().set_input_as_handled()
+
+func leave_press_stage() -> void:
+	Sfx.play("gong", -10.0, 1.2, 0.0)
+	_title_menu()
+
+## Phones: big enough to read and press, and only the effects a phone's renderer has.
+func _phone_defaults() -> void:
+	settings.merge({ui_scale = 1.5, lighting = "ps2", shadows = "low", fps_cap = 60}, true)
+
+## What Esc does on a PC: the close button and Android's back gesture.
+func back() -> void:
+	var m := Main.I
+	if m == null or m.mode == "loading": return
+	if screen == "bug": close_bug_report()
+	elif screen == "title":
+		if title_stage == "menu": _title_menu()
+	elif m.mode == "play": m.pause(true)
+	elif m.mode == "pause":
+		if screen == "pause" and sub_page: show_pause()
+		else: m.pause(false)
+	elif m.mode == "dialog": close_dialog()
+var sub_page := false     # a page opened from the pause menu (options, record)
+
+## Sizes a full page: as asked on a PC; on a phone what the screen has beside the close button, shrunk if it can't fit.
+func fit_panel(pc: Control, want: Vector2) -> Vector2:
+	var full := want
+	if touch:
+		var room := Vector2(logical.x - touch.inset.x - touch.inset.y - 88.0, logical.y - 20.0)   # the close button sits to its right
+		full = want.min(room); full.y = room.y
+		var squeeze := func():
+			var k := minf(1.0, minf(room.x / maxf(1.0, pc.size.x), room.y / maxf(1.0, pc.size.y)))
+			pc.pivot_offset = pc.size * 0.5; pc.scale = Vector2(k, k)
+		pc.resized.connect(squeeze)
+	pc.custom_minimum_size = full
+	var ox := (touch.inset.x - touch.inset.y - 88.0) * 0.5 if touch else 0.0
+	pc.offset_left = ox - full.x * 0.5; pc.offset_right = ox + full.x * 0.5; pc.offset_top = -full.y * 0.5; pc.offset_bottom = full.y * 0.5
+	return full
+
+## A panel's column of rows. On a phone it scrolls once it is taller than the room it has.
+func _rows(pc: Control, sep: int, room: float) -> VBoxContainer:
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", sep)
+	if touch == null: pc.add_child(v); return v
+	var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; pc.add_child(sc)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(v)
+	var fit := func(): sc.custom_minimum_size.y = minf(v.get_combined_minimum_size().y, room)
+	v.minimum_size_changed.connect(fit); v.resized.connect(fit)
+	return v
 
 # ───────────── frames (generated pixel art, 2× so one design pixel = one real pixel) ─────────────
 func _nine(img: Image, margin: int, content: Vector4) -> StyleBoxTexture:
@@ -179,7 +232,7 @@ func _sel_img() -> Image:
 func _make_theme() -> Theme:
 	var th := Theme.new()
 	th.default_font = pix; th.default_font_size = 24
-	var n := StyleBoxEmpty.new(); n.content_margin_left = 34; n.content_margin_right = 20; n.content_margin_top = 8; n.content_margin_bottom = 8
+	var n := StyleBoxEmpty.new(); n.content_margin_left = 34; n.content_margin_right = 20; n.content_margin_top = 16 if Touch.on else 8; n.content_margin_bottom = n.content_margin_top
 	for st in ["normal", "disabled"]: th.set_stylebox(st, "Button", n)
 	for st in ["hover", "pressed", "focus"]: th.set_stylebox(st, "Button", sel_sb)
 	th.set_color("font_color", "Button", PAPER); th.set_color("font_hover_color", "Button", Color.WHITE); th.set_color("font_disabled_color", "Button", Color(1, 1, 1, 0.3))
@@ -204,7 +257,7 @@ func _make_theme() -> Theme:
 	var gi := Image.create(8, 12, false, Image.FORMAT_RGBA8); gi.fill(Color("f3cf73"))
 	for j in 12: gi.set_pixel(0, j, Color.BLACK); gi.set_pixel(7, j, Color.BLACK)
 	for i in 8: gi.set_pixel(i, 0, Color.BLACK); gi.set_pixel(i, 11, Color.BLACK)
-	gi.resize(16, 24, Image.INTERPOLATE_NEAREST)
+	gi.resize(32 if Touch.on else 16, 48 if Touch.on else 24, Image.INTERPOLATE_NEAREST)
 	var gt := ImageTexture.create_from_image(gi)
 	th.set_icon("grabber", "HSlider", gt); th.set_icon("grabber_highlight", "HSlider", gt)
 	return th
@@ -221,13 +274,13 @@ func _fs(f: Font, size: int) -> int:
 
 func _label(text: String, font: Font, size: int, col := PAPER, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	if font == serif and size < 26: font = pix
-	var l := Label.new(); l.text = text; l.add_theme_font_override("font", font); l.add_theme_font_size_override("font_size", _fs(font, size))
+	var l := Label.new(); l.text = Touch.words(text); l.add_theme_font_override("font", font); l.add_theme_font_size_override("font_size", _fs(font, size))
 	l.add_theme_color_override("font_color", col); l.horizontal_alignment = align
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 
 func _btn(parent: Control, text: String, cb: Callable, enabled := true) -> Button:
-	var b := Button.new(); b.text = text; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.disabled = not enabled
+	var b := Button.new(); b.text = Touch.words(text); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.disabled = not enabled
 	b.pressed.connect(func(): Sfx.play("click", -8.0); cb.call())
 	b.mouse_entered.connect(func(): if not b.disabled: b.grab_focus())
 	b.focus_entered.connect(func(): Sfx.play("page", -22.0, 0.9))
@@ -239,8 +292,7 @@ func _side_panel(width := 560.0) -> VBoxContainer:
 	pc.set_anchors_preset(Control.PRESET_CENTER_LEFT); pc.grow_vertical = Control.GROW_DIRECTION_BOTH
 	pc.offset_left = 110; pc.offset_right = 110 + width + 60
 	ui.add_child(pc)
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); pc.add_child(v)
-	return v
+	return _rows(pc, 6, logical.y - 90.0)
 
 func _center_panel(width := 880.0, bottom := false) -> VBoxContainer:
 	var pc := PanelContainer.new()
@@ -251,12 +303,15 @@ func _center_panel(width := 880.0, bottom := false) -> VBoxContainer:
 	else:
 		pc.set_anchors_preset(Control.PRESET_CENTER); pc.grow_vertical = Control.GROW_DIRECTION_BOTH; pc.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		pc.offset_left = -width * 0.5; pc.offset_right = width * 0.5
+	if touch:
+		if bottom: pc.offset_bottom = -16
+		width = minf(width, logical.x - 2.0 * maxf(touch.inset.x, touch.inset.y) - (0.0 if bottom else 160.0)); pc.offset_left = -width * 0.5; pc.offset_right = width * 0.5
 	pc.custom_minimum_size.x = width
 	ui.add_child(pc)
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); pc.add_child(v)
-	return v
+	return _rows(pc, 6, logical.y * 0.72 if bottom else logical.y - 72.0)
 
 func _focus_first(v: Control) -> void:
+	if touch: return   # nothing needs a cursor
 	await get_tree().process_frame
 	if not is_instance_valid(v) or v.is_queued_for_deletion(): return
 	for c in v.find_children("*", "Button", true, false):
@@ -277,7 +332,7 @@ func _on_progress(p: float, text: String) -> void:
 func show_title() -> void:
 	screen = "title"; title_stage = "press"; _clear()
 	if loading: loading.queue_free(); loading = null
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Touch.mouse(Input.MOUSE_MODE_VISIBLE)
 
 func _title_menu() -> void:
 	title_stage = "menu"; _clear()
@@ -358,7 +413,7 @@ func _new_char() -> void:
 	_btn(v, "A YOUNG SWORDSMAN", func(): begin.call(false))
 	_btn(v, "A YOUNG SWORDSWOMAN", func(): begin.call(true))
 	_btn(v, "BACK", _title_menu)
-	le.grab_focus.call_deferred(); le.select_all.call_deferred()
+	if touch == null: le.grab_focus.call_deferred(); le.select_all.call_deferred()   # on a phone this would pop up the keyboard
 
 func _go(new_game: bool) -> void:
 	_clear(); title_stage = ""
@@ -366,11 +421,12 @@ func _go(new_game: bool) -> void:
 
 ## Centred framed box under the logo.
 func _menu_box(width: float, y := 0.62) -> VBoxContainer:
+	if touch: width = minf(width, logical.x - 2.0 * maxf(touch.inset.x, touch.inset.y) - 160.0)
 	var pc := PanelContainer.new(); pc.add_theme_stylebox_override("panel", frame_sb)
 	pc.set_anchors_preset(Control.PRESET_CENTER_TOP); pc.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	pc.offset_left = -width * 0.5; pc.offset_right = width * 0.5; pc.offset_top = logical.y * y
 	ui.add_child(pc)
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 4); pc.add_child(v)
+	var v := _rows(pc, 0 if touch else 4, logical.y - 80.0)
 	pc.resized.connect(_keep_on_screen.bind(pc, y))
 	return v
 
@@ -390,19 +446,19 @@ func show_game() -> void:
 	screen = "game"; _clear()
 
 func show_pause() -> void:
-	screen = "pause"; _clear()
+	screen = "pause"; sub_page = false; _clear()
 	var v := _menu_box(600, 0.2)
 	v.add_child(_label("— PAUSE —", sans, 24, GOLD, HORIZONTAL_ALIGNMENT_CENTER))
 	var sp := Control.new(); sp.custom_minimum_size.y = 6; v.add_child(sp)
 	_btn(v, "RESUME", func(): Main.I.pause(false))
-	_section(v, "Your cultivator")
+	if touch == null: _section(v, "Your cultivator")
 	_btn(v, "CULTIVATION RECORD    Tab", func(): _sheet(v, show_pause))
 	_btn(v, "QUEST LOG    L", func(): toggle_quests())
 	_btn(v, "GUIDEBOOK    H", func(): toggle_guide())
-	_section(v, "Game")
+	if touch == null: _section(v, "Game")
 	_btn(v, "OPTIONS", func(): show_settings(show_pause))
 	_btn(v, "REPORT A BUG    F8", open_bug_report)
-	_section(v, "Save")
+	if touch == null: _section(v, "Save")
 	_btn(v, "SAVE", func(): G.save(); toast("Saved %s." % G.char_name, JADE); Main.I.pause(false))
 	_btn(v, "SAVE AND RETURN TO TITLE", func(): G.save(); get_tree().paused = false; get_tree().reload_current_scene.call_deferred())
 	_btn(v, "SAVE AND LEAVE THE MOUNTAIN", func(): G.save(); get_tree().quit())
@@ -417,7 +473,7 @@ func show_menu(which: String) -> void:
 		var mins := int(G.time / 60.0)
 		v.add_child(_label("The Crimson Elder lies broken on the Summit of Severed Clouds. Your golden core lights the valley like a second sun.\n\n%d foes defeated · %d missions completed · %d min %02d s" % [G.kills, _missions_done(), mins, int(G.time) % 60], sans, 22, DIM))
 		var sp := Control.new(); sp.custom_minimum_size.y = 30; v.add_child(sp)
-		_btn(v, "Keep wandering", func(): Main.I.mode = "play"; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; show_game())
+		_btn(v, "Keep wandering", func(): Main.I.mode = "play"; Touch.mouse(Input.MOUSE_MODE_CAPTURED); show_game())
 		_btn(v, "Leave the mountain", func(): get_tree().quit())
 		_focus_first(v)
 
@@ -428,20 +484,20 @@ func _missions_done() -> int:
 
 # ───────────── settings ─────────────
 func show_settings(back: Callable) -> void:
-	_clear()
+	_clear(); sub_page = true
 	var v := _menu_box(1400, 0.16 if screen != "title" else 0.3)
 	v.add_child(_label("OPTIONS", serif, 34, GOLD, HORIZONTAL_ALIGNMENT_CENTER))
-	var cols := HBoxContainer.new(); cols.add_theme_constant_override("separation", 48); v.add_child(cols)
+	var cols := HBoxContainer.new(); cols.add_theme_constant_override("separation", 28 if touch else 48); v.add_child(cols)
 	var lc := VBoxContainer.new(); lc.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lc.add_theme_constant_override("separation", 4); cols.add_child(lc)
 	var rc := VBoxContainer.new(); rc.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rc.add_theme_constant_override("separation", 4); cols.add_child(rc)
 	_section(lc, "Display and text")
-	_slider(lc, "UI scale  (%d%%)" % roundi(settings.ui_scale * 100.0), 0.6, 1.5, settings.ui_scale, func(x): settings.ui_scale = x)
+	_slider(lc, "UI scale  (%d%%)" % roundi(settings.ui_scale * 100.0), 1.2 if touch else 0.6, 1.6 if touch else 1.5, settings.ui_scale, func(x): settings.ui_scale = x)
 	var us := lc.get_child(lc.get_child_count() - 1).get_child(1) as HSlider
 	us.drag_ended.connect(func(_c): apply_settings(); show_settings(back))   # rebuild once the drag ends, at the new size
 	_toggle(lc, "Bold text (easier to read)", "bold", back)
-	_btn(lc, "Realms shown as    %s" % ("NUMBERS  (Qi Rank 3, Body Rank 2)" if settings.rank_nums else "NAMES  (Foundation Establishment)"), func():
+	_btn(lc, "Realms shown as    %s" % (("NUMBERS" if touch else "NUMBERS  (Qi Rank 3, Body Rank 2)") if settings.rank_nums else ("NAMES" if touch else "NAMES  (Foundation Establishment)")), func():
 		settings.rank_nums = not settings.rank_nums; apply_settings(); show_settings(back))
-	_toggle(lc, "Fullscreen", "fullscreen", back)
+	if touch == null: _toggle(lc, "Fullscreen", "fullscreen", back)
 	_toggle(lc, "Show FPS", "fps", back)
 	_btn(lc, "Graphics ▸", func(): show_graphics(back))
 	_section(lc, "Controls")
@@ -455,7 +511,7 @@ func show_settings(back: Callable) -> void:
 	_toggle(rc, "Mongolian throat singing (music)", "throat", back)
 	_section(rc, "Comfort")
 	_toggle(rc, "Reduce screen shake", "calm", back)
-	var sp := Control.new(); sp.custom_minimum_size.y = 16; v.add_child(sp)
+	var sp := Control.new(); sp.custom_minimum_size.y = 0 if touch else 16; v.add_child(sp)
 	var bb := _btn(v, "BACK", func(): Main.I.save_settings(); back.call())
 	bb.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_focus_first(lc)
@@ -465,17 +521,18 @@ func show_graphics(back: Callable) -> void:
 	var v := _menu_box(860, 0.22 if screen != "title" else 0.4)
 	v.add_child(_label("GRAPHICS", serif, 34, GOLD, HORIZONTAL_ALIGNMENT_CENTER))
 	var again := func(): show_graphics(back)
-	for k in ["res", "upscale", "aa", "lighting", "shadows", "view", "detail", "fps_cap"]:
+	for k in (["res", "shadows", "view", "detail", "fps_cap"] if touch else ["res", "upscale", "aa", "lighting", "shadows", "view", "detail", "fps_cap"]):
 		_cycle(v, k, again)
 	_toggle(v, "Retro PS2 filter", "retro", again)
 	_toggle(v, "Glow", "glow", again)
-	_toggle(v, "VSync", "vsync", again)
+	if touch == null: _toggle(v, "VSync", "vsync", again)
 	var note := "448 lines with the retro filter is the intended look. Raise the render resolution for a sharper image; FSR upscales it to your screen. FSR 2 replaces TAA."
 	if settings.upscale != "bilinear" and settings.res == "native": note = "FSR has nothing to upscale at native resolution: pick 720p or 1080p to gain speed."
-	v.add_child(_label(note, sans, 16, DIM))
+	if touch == null: v.add_child(_label(note, sans, 16, DIM))
 	_btn(v, "Reset to defaults", func():
 		var d := {res = "448", upscale = "bilinear", aa = "off", shadows = "high", view = "normal", detail = "ps2", glow = true, retro = true, lighting = "enhanced"}
 		for k in d: settings[k] = d[k]
+		if touch: var ui_s = settings.ui_scale; _phone_defaults(); settings.ui_scale = ui_s
 		apply_settings(); show_graphics(back))
 	_btn(v, "BACK", func(): Main.I.save_settings(); show_settings(back))
 	_focus_first(v)
@@ -490,8 +547,8 @@ func _cycle(v: Control, key: String, again: Callable) -> void:
 
 func _slider(v: Control, text: String, lo: float, hi: float, val: float, cb: Callable) -> void:
 	var h := HBoxContainer.new(); v.add_child(h)
-	var l := _label(text, sans, 21); l.custom_minimum_size.x = 340; h.add_child(l)
-	var s := HSlider.new(); s.min_value = lo; s.max_value = hi; s.step = 0.05; s.value = val; s.custom_minimum_size = Vector2(300, 32)
+	var l := _label(text, sans, 21); l.custom_minimum_size.x = 290 if touch else 340; h.add_child(l)
+	var s := HSlider.new(); s.min_value = lo; s.max_value = hi; s.step = 0.05; s.value = val; s.custom_minimum_size = Vector2(270 if touch else 300, 48 if touch else 32)
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	s.value_changed.connect(cb); h.add_child(s)
 
@@ -525,7 +582,7 @@ func apply_settings() -> void:
 		if m.cam: m.cam.sens = 0.0025 * settings.sens; m.cam.invert = settings.invert
 		if m.world and m.world.atmo: m.world.atmo.apply_gfx()
 	var want := DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
-	if DisplayServer.get_name() != "headless" and DisplayServer.window_get_mode() != want:
+	if not Touch.on and DisplayServer.get_name() != "headless" and DisplayServer.window_get_mode() != want:
 		DisplayServer.window_set_mode(want)
 		if not settings.fullscreen: DisplayServer.window_set_size(Vector2i(1600, 900))
 
@@ -573,7 +630,7 @@ func toggle_sheet() -> void:
 func _show_sheet(tab: String) -> void:
 	sheet_tab = tab
 	_clear(); screen = "sheet"
-	var v := _center_panel(1080)
+	var v := _center_panel(1300 if touch else 1080)
 	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 6); v.add_child(hb)
 	var act: Button
 	for tb in [["status", "Cultivation"], ["mast", "Masteries"], ["techs", "Techniques"], ["quests", "Quests (L)"], ["inv", "Inventory (I)"], ["guide", "Guide (H)"]]:
@@ -594,7 +651,7 @@ func _show_sheet(tab: String) -> void:
 	act.grab_focus.call_deferred()
 
 func _sheet(_v: Control, back: Callable) -> void:
-	_clear()
+	_clear(); sub_page = true
 	var v := _center_panel(1080)
 	_sheet_body(v)
 	_btn(v, "Back", back)
@@ -676,8 +733,9 @@ func _sheet_mast(v: Control) -> void:
 
 func _sheet_techs(v: Control) -> void:
 	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(0, minf(720.0, logical.y - 300.0)); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	v.add_child(sc)
-	var box := VBoxContainer.new(); box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; box.add_theme_constant_override("separation", 4); sc.add_child(box)
+	var box := VBoxContainer.new(); box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; box.add_theme_constant_override("separation", 4)
+	if touch: v.add_child(box); sc.queue_free()   # the whole page scrolls already
+	else: v.add_child(sc); sc.add_child(box)
 	var head := func(t: String, sub: String):
 		var l := _label("%s   ·   %s" % [t, sub], serif, 26, GOLD); box.add_child(l)
 	var row := func(g: String, name: String, status: String, desc: String, have: bool):
@@ -842,7 +900,7 @@ func close_dialog() -> void:
 func _page(name_text: String, body: String) -> VBoxContainer:
 	var n := dlg_npc
 	_clear(); dlg_npc = n; screen = "dialog"
-	var v := _center_panel(1100, true)
+	var v := _center_panel(1300 if touch else 1100, true)
 	v.add_child(_label(name_text, serif, 30, GOLD))
 	var rule := ColorRect.new(); rule.color = Color("b48a3c"); rule.custom_minimum_size.y = 2; v.add_child(rule)
 	v.add_child(_label(body, sans, 22, PAPER))
@@ -1161,7 +1219,7 @@ func open_bug_report() -> void:
 	_bug = {screen = screen, mode = m.mode, mouse = Input.mouse_mode, shot = shot, cat = 0}
 	bug_was_paused = get_tree().paused
 	get_tree().paused = true; m.mode = "bug"; screen = "bug"
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Touch.mouse(Input.MOUSE_MODE_VISIBLE)
 	ui.visible = false
 	_bug_box()
 
@@ -1170,11 +1228,12 @@ func _bug_box() -> void:
 	var pc := PanelContainer.new(); pc.add_theme_stylebox_override("panel", frame_sb)
 	pc.set_anchors_preset(Control.PRESET_CENTER); pc.grow_horizontal = Control.GROW_DIRECTION_BOTH; pc.grow_vertical = Control.GROW_DIRECTION_BOTH
 	pc.offset_left = -560; pc.offset_right = 560
+	if touch: pc.set_anchors_preset(Control.PRESET_CENTER_TOP); pc.grow_vertical = Control.GROW_DIRECTION_END; pc.offset_left = -560; pc.offset_right = 560; pc.offset_top = 10
 	bug_layer.add_child(pc)
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); pc.add_child(v)
 	v.add_child(_label("REPORT A BUG", serif, 34, GOLD))
 	v.add_child(_label("The game is paused and this frame was captured. Say what happened and what you expected.", sans, 20, DIM))
-	var te := TextEdit.new(); te.custom_minimum_size = Vector2(1060, 260); te.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	var te := TextEdit.new(); te.custom_minimum_size = Vector2(1060, 130 if touch else 260); te.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	te.placeholder_text = "e.g. walked into the tea house wall and got stuck"
 	v.add_child(te)
 	var h := HBoxContainer.new(); v.add_child(h)
@@ -1187,9 +1246,9 @@ func _bug_box() -> void:
 	cat.custom_minimum_size.x = 520
 	_btn(h, "SAVE REPORT", func(): _bug_submit(te.text))
 	_btn(h, "CANCEL", close_bug_report)
-	v.add_child(_label("Esc cancels  ·  reports are saved in the bugs folder", sans, 18, Color(1, 1, 1, 0.4)))
+	v.add_child(_label("Reports are saved on your phone in Documents/NineCloudPeak" if touch else "Esc cancels  ·  reports are saved in the bugs folder", sans, 18, Color(1, 1, 1, 0.4)))
 	await get_tree().process_frame
-	if is_instance_valid(te): te.grab_focus()
+	if is_instance_valid(te) and touch == null: te.grab_focus()
 
 func _bug_submit(note: String) -> void:
 	var id := BugReport.save(note, _bug.shot, BUG_CATS[_bug.cat])
@@ -1202,16 +1261,16 @@ func close_bug_report() -> void:
 	ui.visible = true
 	screen = _bug.screen; Main.I.mode = _bug.mode
 	get_tree().paused = bug_was_paused
-	Input.mouse_mode = _bug.mouse
+	Touch.mouse(_bug.mouse)
 	_bug = {}
 
 # ───────────── messages ─────────────
 func banner(title: String, sub := "", dur := 2.5) -> void:
-	banners = [{title = title, sub = sub, t = 0.0, dur = dur}]
+	banners = [{title = title, sub = Touch.words(sub), t = 0.0, dur = dur}]
 
 ## A faint toast (small news, like what the assistants bring) is see-through and the first to make room.
 func toast(text: String, col := PAPER, faint := false) -> void:
-	toasts.append({text = text, col = col, t = 0.0, a = 0.75 if faint else 1.0})
+	toasts.append({text = Touch.words(text), col = col, t = 0.0, a = 0.75 if faint else 1.0})
 	if toasts.size() > 4:
 		var i := 0
 		for j in toasts.size() - 1: if toasts[j].a < 1.0: i = j; break
@@ -1277,12 +1336,14 @@ func _paint(c: Control) -> void:
 		_paint_world_marks(c, m)
 		if screen == "game":
 			_paint_compass(c, S, m)
-			_paint_status(c, S, m)
-			_paint_arts(c, S, m)
-			_paint_techs(c, S, m)
+			if touch == null:
+				_paint_status(c, S, m)
+				_paint_arts(c, S, m)
+				_paint_techs(c, S, m)
 			_paint_corner(c, S, m)
 			_paint_boss(c, S, m)
 			_paint_hints(c, S, m)
+			if touch: touch.paint(c, S, m)
 	if screen in ["game", "title", "pause", "win"]: _paint_banner(c, S)
 	if settings.fps and screen != "loading":
 		var fps := Engine.get_frames_per_second()
@@ -1306,7 +1367,7 @@ func _paint_title(c: Control, S: Vector2) -> void:
 	_letterbox(c, S)
 	_logo(c, S, S.y * 0.36)
 	if title_stage == "press" and fmod(t, 1.1) < 0.75:
-		_txt(c, pix, Vector2(S.x * 0.5, S.y * 0.7), "PRESS ANY KEY", 48, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+		_txt(c, pix, Vector2(S.x * 0.5, S.y * 0.7), "TOUCH TO BEGIN" if touch else "PRESS ANY KEY", 48, PAPER, HORIZONTAL_ALIGNMENT_CENTER)
 	_txt(c, pix, Vector2(S.x * 0.5, S.y - 42), "NINE CLOUD PEAK  ·  A TALE OF THE AZURE CLOUD SECT", 24, Color(1, 1, 1, 0.4), HORIZONTAL_ALIGNMENT_CENTER)
 
 func _paint_loading(c: Control, S: Vector2) -> void:
@@ -1410,7 +1471,7 @@ func _paint_world_marks(c: Control, m: Main) -> void:
 		if sp != null:
 			var name_text: String = n.title
 			_txt(c, serif, sp + Vector2(0, -10), name_text, 24, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, 6)
-			_key(c, sp + Vector2(-60, 22), "F"); _txt(c, sans, sp + Vector2(-34, 30), n.verb if n is Pickup else "Speak", 19, PAPER, HORIZONTAL_ALIGNMENT_LEFT, -1, 5)
+			if touch == null: _key(c, sp + Vector2(-60, 22), "F"); _txt(c, sans, sp + Vector2(-34, 30), n.verb if n is Pickup else "Speak", 19, PAPER, HORIZONTAL_ALIGNMENT_LEFT, -1, 5)
 			if n.id == "elder" and (G.mission_ready() or not G.met_elder):
 				_txt(c, brush, sp + Vector2(0, -42), "！", 44, GOLD, HORIZONTAL_ALIGNMENT_CENTER, -1, 6)
 
@@ -1421,6 +1482,10 @@ func _key(c: Control, p: Vector2, k: String) -> void:
 
 func _paint_compass(c: Control, S: Vector2, m: Main) -> void:
 	var cx := S.x * 0.5; var y := 46.0; var w := 640.0
+	if touch:   # between the status panel and the menu buttons
+		var lx := touch.inset.x + Touch.STATUS_W + 30.0; var rx := S.x - touch.inset.y - 426.0
+		cx = (lx + rx) * 0.5; w = minf(460.0, rx - lx - 32.0)
+		if w < 120.0: return
 	c.draw_style_box(slot_sb, Rect2(cx - w * 0.5 - 16, y - 30, w + 32, 46))
 	var f := -m.cam.cam.global_basis.z
 	var head := atan2(f.x, -f.z)
@@ -1474,7 +1539,7 @@ func _paint_compass(c: Control, S: Vector2, m: Main) -> void:
 		col.a = 1.0 - 0.6 * absf(d) / (PI * 0.5)
 		_txt(c, brush, Vector2(x, y + 36), pl[0], 30 if is_goal else 24, col, HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
 		if is_goal or pl[1] == centre:
-			_txt(c, sans_b, Vector2(x, y + 60), "%s  %dm" % [pl[1], int(dist)], 17, col, HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
+			_txt(c, sans_b, Vector2(clampf(x, cx - w * 0.5 + 110.0, cx + w * 0.5 - 110.0) if touch else x, y + 60), "%s  %dm" % [pl[1], int(dist)], 17, col, HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
 		if is_goal: c.draw_colored_polygon(PackedVector2Array([Vector2(x - 6, y + 4), Vector2(x + 6, y + 4), Vector2(x, y + 12)]), GOLD)
 
 func _paint_status(c: Control, S: Vector2, m: Main) -> void:
@@ -1529,7 +1594,7 @@ func _paint_status(c: Control, S: Vector2, m: Main) -> void:
 static func odds_text(body: bool) -> String:
 	if G.bt_chance(body) >= 1.0:
 		var n := G.bt_reach(body)
-		return "ready (B)" + ("  +%d leap%s" % [n - 1, "" if n == 2 else "s"] if n > 1 else "")
+		return ("ready" if Touch.on else "ready (B)") + ("  +%d leap%s" % [n - 1, "" if n == 2 else "s"] if n > 1 else "")
 	return "%d%%" % floori(G.bt_progress(body) * 100.0)
 static func odds_col(body: bool, t: float) -> Color:
 	var base := Color("e8b890") if body else Color("e8dcc0")
@@ -1624,6 +1689,9 @@ func _paint_techs(c: Control, S: Vector2, m: Main) -> void:
 
 func _paint_corner(c: Control, S: Vector2, m: Main) -> void:
 	var x := S.x - 70.0; var y := 60.0
+	if touch:
+		if touch.drawer: return
+		x = S.x - touch.inset.y - 28.0; y = 150.0
 	c.draw_style_box(slot_sb, Rect2(x - 230, y - 34, 254, 86))
 	_txt(c, sans_b, Vector2(x, y), G.fmt(G.stones), 24, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, -1, 5)
 	_txt(c, sans, Vector2(x - 12 - sans_b.get_string_size(G.fmt(G.stones), HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x, y), "Spirit stones", 19, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, -1, 5)
@@ -1667,62 +1735,80 @@ func _paint_boss(c: Control, S: Vector2, m: Main) -> void:
 			if is_instance_valid(e) and e.alive() and e.awake and e.stats.get("elite", false) and e.global_position.distance_to(m.player.global_position) < 35.0: b = e; break
 		if b == null: return
 	_boss_shown = b
-	var w := 820.0; var x := S.x * 0.5 - w * 0.5; var y := S.y - 305.0
+	var w := 820.0; var y := S.y - 305.0
+	if touch: w = 560.0; y = 160.0 if m.director.trib == null else 236.0
+	var x := S.x * 0.5 - w * 0.5
 	_txt(c, serif, Vector2(S.x * 0.5, y - 12), b.stats.n, 28, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, 6)
 	_txt(c, sans, Vector2(S.x * 0.5, y + 34), "Qi: %s    ·    Body: %s" % [foe_rank(b.lv), foe_body(b.lv)], 16, Color(1, 0.85, 0.7, 0.8), HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
 	var k := b.hp / b.max_hp
 	_bar(c, Rect2(x, y, w, 10), k, Color("b3261a") if k > 0.5 else Color("e0461f"), Color(0, 0, 0, 0.55), _smooth("boss", k, 2.0), Color(1, 0.85, 0.6, 0.7))
 	c.draw_line(Vector2(x + w * 0.5, y - 2), Vector2(x + w * 0.5, y + 12), Color(1, 1, 1, 0.5), 1.0)
 
+## A centred hint; on a phone a long one breaks at its dots and grows upward, clear of the buttons on both sides.
+func _hint(c: Control, f: Font, p: Vector2, s: String, size: int, col: Color) -> void:
+	var lines := _wrap(s, 44) if touch else PackedStringArray([s])
+	for i in lines.size(): _txt(c, f, p - Vector2(0, (lines.size() - 1 - i) * 28.0), lines[i], size, col, HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
+
+func _wrap(s: String, n: int) -> PackedStringArray:
+	var out := PackedStringArray(); var cur := ""
+	for part in s.split("  ·  "):
+		for w in (part.split(" ") if part.length() > n else PackedStringArray([part])):
+			var j := " " if part.length() > n else "  ·  "
+			if cur != "" and cur.length() + j.length() + w.length() > n: out.append(cur); cur = w
+			else: cur = w if cur == "" else cur + j + w
+	if cur != "": out.append(cur)
+	return out
+
 func _paint_hints(c: Control, S: Vector2, m: Main) -> void:
 	var p := m.player
 	var y := S.y - 238.0; var cx := S.x * 0.5
 	var d := m.director
+	if touch: y -= 30.0
 	if d.trib:
 		_txt(c, serif, Vector2(cx, 150), "Heavenly Tribulation", 30, Color("bfe6ff"), HORIZONTAL_ALIGNMENT_CENTER, -1, 6)
 		_txt(c, sans, Vector2(cx, 180), "%d strikes remain" % (d.trib.left + d.strikes.size()), 19, PAPER, HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
 	elif p.state == "gather":
-		_txt(c, serif, Vector2(cx, y - 18), "Gathering %s" % p.gather_node.title, 22, Color("a8e0a0"), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
+		_hint(c, serif, Vector2(cx, y - 18), "Gathering %s" % p.gather_node.title, 22, Color("a8e0a0"))
 		_bar(c, Rect2(cx - 180, y - 4, 360, 7), p.gather_k(), Color("a8e0a0"), Color(0, 0, 0, 0.55))
 	elif p.state == "breach":
 		var k: float = p.breach_k()
-		_txt(c, serif, Vector2(cx, y - 18), "Breaking through the body's barrier" if p.breach_body else "Breaking through to %s" % ("the next stage"), 22, Color("ffb070") if p.breach_body else GOLD, HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
+		_hint(c, serif, Vector2(cx, y - 18), "Breaking through the body's barrier" if p.breach_body else "Breaking through to %s" % ("the next stage"), 22, Color("ffb070") if p.breach_body else GOLD)
 		_bar(c, Rect2(cx - 220, y - 4, 440, 8), k, Color("ffb070") if p.breach_body else GOLD, Color(0, 0, 0, 0.55))
 		_txt(c, sans, Vector2(cx, y + 24), "Move to abandon", 15, DIM, HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
 	elif (G.full() or G.bfull()) and not p.state in ["sit", "train"]:
 		var a := 0.7 + 0.3 * sin(t * 4.0)
 		var what := "Qi breakthrough ready" if G.full() else "Body breakthrough ready"
-		var how := "  ·  rest first: fatigue %d" % int(G.fatigue) if G.fatigue > 20.0 else ". Press B" + (" (tribulation)" if G.full() and G.major_next() else "") + ("  ·  costs %s %s" % [G.fmt(p.bt_cost(not G.full())), "health" if not G.full() else "qi"])
-		_txt(c, serif, Vector2(cx, y), what + how, 22, Color(GOLD.r, GOLD.g, GOLD.b, a), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
+		var how := "  ·  rest first: fatigue %d" % int(G.fatigue) if G.fatigue > 20.0 else ("  ·  tap Break" if touch else ". Press B") + (" (tribulation)" if G.full() and G.major_next() else "") + ("  ·  costs %s %s" % [G.fmt(p.bt_cost(not G.full())), "health" if not G.full() else "qi"])
+		_hint(c, serif, Vector2(cx, y), what + how, 22, Color(GOLD.r, GOLD.g, GOLD.b, a))
 	elif p.state == "sit":
 		var mult := m.world.meditation_mult(p.global_position)
 		var s := "Meditating" + ("  ·  qi ×%s" % G.fmt(mult) if mult > 1.0 else "") + ("  ·  refining essence" if G.ess > 0.5 else "")
 		if G.lvl < G.LAST:
 			s += "  ·  breakthrough %s" % odds_text(false)
 			if G.full(): s += "  ·  gathering on (slower) builds toward leaps"
-		_txt(c, serif, Vector2(cx, y), s, 21, JADE, HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
-		if p.zone_note != "": _txt(c, sans, Vector2(cx, y + 26), p.zone_note, 16, DIM, HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
+		_hint(c, serif, Vector2(cx, y), s, 21, JADE)
+		if p.zone_note != "": _hint(c, sans, Vector2(cx, y + (26 if touch == null else 24 + 28 * (_wrap(p.zone_note, 44).size() - 1))), Touch.words(p.zone_note), 16, DIM)
 	elif p.state == "train":
 		var z: Dictionary = m.world.training_at(p.global_position)
 		var s := ("Enduring %s  ·  too harsh for your body" % z.name) if z.harm > 0.0 else "Training the body" + ("  ·  %s ×%s" % [z.name, G.fmt(z.mult)] if z.name != "" else "")
 		if G.fatigue >= 100.0: s += "  ·  exhausted: half gains"
 		if G.blvl < G.BLAST:
-			s += "  ·  body breakthrough %s%s" % [odds_text(true), "" if not G.full() or not G.bfull() else " (Shift+B)"]
+			s += "  ·  body breakthrough %s%s" % [odds_text(true), "" if not G.full() or not G.bfull() or touch else " (Shift+B)"]
 			if G.bfull(): s += "  ·  training on (slower) builds toward leaps"
-		_txt(c, serif, Vector2(cx, y), s, 21, Color("ff9070") if z.harm > 0.0 else Color("ffc090"), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
+		_hint(c, serif, Vector2(cx, y), s, 21, Color("ff9070") if z.harm > 0.0 else Color("ffc090"))
 	elif p.ride:
-		_txt(c, serif, Vector2(cx, y), "Riding the sword" + "  ×%.1f speed (max qi)" % p.flight_mult() + "   Space rise · Ctrl sink · double-tap W for speed · sink to the ground to step off", 20, Color("9fe9ff"), HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
+		_hint(c, serif, Vector2(cx, y), "Riding the sword" + "  ×%.1f speed (max qi)" % p.flight_mult() + ("  ·  pull the stick far out for speed  ·  sink to the ground to step off" if touch else "   Space rise · Ctrl sink · double-tap W for speed · sink to the ground to step off"), 20, Color("9fe9ff"))
 	elif p.zone_note != "":
-		_txt(c, sans, Vector2(cx, y + 10), p.zone_note, 17, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
+		_hint(c, sans, Vector2(cx, y + 10), Touch.words(p.zone_note), 17, Color(1, 1, 1, 0.75))
 
 func _paint_banner(c: Control, S: Vector2) -> void:
 	if banners.is_empty(): return
 	var b: Dictionary = banners[0]
 	var k: float = b.t; var dur: float = b.dur
 	var a := minf(smoothstep(0.0, 0.3, k), 1.0 - smoothstep(dur - 0.5, dur, k))
-	var y := S.y * 0.3
+	var y := S.y * (0.42 if touch else 0.3)
 	var open := minf(1.0, k / 0.25) if k < dur - 0.4 else maxf(0.0, (dur - k) / 0.4)
-	var w := roundf(1100.0 * open / 4.0) * 4.0
+	var w := roundf((900.0 if touch else 1100.0) * open / 4.0) * 4.0
 	if w < 40.0: return
 	var r := Rect2(S.x * 0.5 - w * 0.5, y - 72, w, 160 if b.sub != "" else 124)
 	c.draw_style_box(frame_sb, r)
@@ -1733,6 +1819,12 @@ func _paint_banner(c: Control, S: Vector2) -> void:
 
 func _paint_toasts(c: Control, S: Vector2) -> void:
 	var y := S.y * 0.45
+	if touch:   # under the status panel: the right side is all buttons
+		y = 244.0
+		for x in toasts:
+			var a := minf(smoothstep(0.0, 0.3, x.t), 1.0 - smoothstep(4.2, 5.0, x.t)); var col: Color = x.col; col.a = a * x.a
+			for line in _wrap(x.text, 56): _txt(c, sans_b, Vector2(touch.inset.x + 8.0, y), line, 20, col); y += 30.0
+		return
 	for x in toasts:
 		var a := minf(smoothstep(0.0, 0.3, x.t), 1.0 - smoothstep(4.2, 5.0, x.t))
 		var col: Color = x.col; col.a = a * x.a

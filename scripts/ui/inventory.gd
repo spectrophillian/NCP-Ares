@@ -100,7 +100,7 @@ func _after_use(msg: String) -> void:
 func _build() -> void:
 	var pc := PanelContainer.new(); pc.add_theme_stylebox_override("panel", hud.frame_sb)
 	pc.set_anchors_preset(Control.PRESET_CENTER); pc.grow_horizontal = Control.GROW_DIRECTION_BOTH; pc.grow_vertical = Control.GROW_DIRECTION_BOTH
-	pc.custom_minimum_size = Vector2(1480, 760); pc.offset_left = -740; pc.offset_right = 740; pc.offset_top = -380; pc.offset_bottom = 380
+	hud.fit_panel(pc, Vector2(1480, 760))
 	add_child(pc)
 	var root := VBoxContainer.new(); root.add_theme_constant_override("separation", 10); pc.add_child(root)
 	var head := HBoxContainer.new(); root.add_child(head)
@@ -111,7 +111,7 @@ func _build() -> void:
 	var body := HBoxContainer.new(); body.add_theme_constant_override("separation", 24); body.size_flags_vertical = Control.SIZE_EXPAND_FILL; root.add_child(body)
 
 	# equipped gear
-	var eq := VBoxContainer.new(); eq.custom_minimum_size.x = 300; eq.add_theme_constant_override("separation", 8); body.add_child(eq)
+	var eq := VBoxContainer.new(); eq.custom_minimum_size.x = 270 if Touch.on else 300; eq.add_theme_constant_override("separation", 8); body.add_child(eq)
 	eq.add_child(hud._label("Equipped", hud.serif, 26, hud.GOLD))
 	for slot in G.GEAR:
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); eq.add_child(row)
@@ -124,7 +124,7 @@ func _build() -> void:
 	eq.add_child(hud._label("Better finds replace worse ones by themselves; the rest is melted for stones.", hud.sans, 15, hud.DIM))
 
 	# category tabs + grid
-	var mid := VBoxContainer.new(); mid.custom_minimum_size.x = 640; mid.add_theme_constant_override("separation", 10); body.add_child(mid)
+	var mid := VBoxContainer.new(); mid.custom_minimum_size.x = 560 if Touch.on else 640; mid.add_theme_constant_override("separation", 10); body.add_child(mid)
 	var tb := HBoxContainer.new(); tb.add_theme_constant_override("separation", 4); mid.add_child(tb)
 	tabs.clear()
 	for c in CATS:
@@ -136,16 +136,25 @@ func _build() -> void:
 	sort_btn.pressed.connect(func():
 		sort_az = not sort_az; Sfx.play("page", -16.0, 1.1); _refresh())
 	tb.add_child(sort_btn)
+	if Touch.on:   # tighter tabs, so all five fit
+		var te := StyleBoxEmpty.new(); te.content_margin_left = 8; te.content_margin_right = 8; te.content_margin_top = 16; te.content_margin_bottom = 16
+		for b: Button in tabs + [sort_btn]: for st in ["normal", "hover", "pressed", "focus"]: b.add_theme_stylebox_override(st, te)
 	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	mid.add_child(sc)
-	grid = GridContainer.new(); grid.columns = 7; grid.add_theme_constant_override("h_separation", 6); grid.add_theme_constant_override("v_separation", 6)
+	grid = GridContainer.new(); grid.columns = 6 if Touch.on else 7; grid.add_theme_constant_override("h_separation", 6); grid.add_theme_constant_override("v_separation", 6)
 	sc.add_child(grid)
 
 	# details
-	var dp := PanelContainer.new(); dp.add_theme_stylebox_override("panel", hud.slot_sb); dp.custom_minimum_size.x = 440; body.add_child(dp)
-	detail = VBoxContainer.new(); detail.add_theme_constant_override("separation", 10); dp.add_child(detail)
+	var dp := PanelContainer.new(); dp.add_theme_stylebox_override("panel", hud.slot_sb); dp.custom_minimum_size.x = 390 if Touch.on else 440; body.add_child(dp)
+	detail = VBoxContainer.new(); detail.add_theme_constant_override("separation", 10)
+	if Touch.on:
+		var ds := ScrollContainer.new(); ds.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; dp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ds.add_child(detail)
+		var mg := MarginContainer.new(); mg.add_child(ds); dp.add_child(mg)
+		for s in ["left", "right", "top", "bottom"]: mg.add_theme_constant_override("margin_" + s, 10)
+	else: dp.add_child(detail)
 
-	root.add_child(hud._label("Hover or arrow keys to inspect  ·  click, Enter or A to use  ·  Q / E change tab  ·  I or Esc to close", hud.sans, 16, hud.DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	if not Touch.on: root.add_child(hud._label("Hover or arrow keys to inspect  ·  click, Enter or A to use  ·  Q / E change tab  ·  I or Esc to close", hud.sans, 16, hud.DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	_refresh()
 
 func _tile(key: String, glyph: String, count: int, col: Color, empty := false, size := TILE, icon: Texture2D = null) -> Button:
@@ -178,7 +187,7 @@ func _tile(key: String, glyph: String, count: int, col: Color, empty := false, s
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(l)
 	b.mouse_entered.connect(func(): b.grab_focus())
 	b.focus_entered.connect(func(): _select(key))
-	b.pressed.connect(func(): _use(key))
+	b.pressed.connect(func(): _select(key) if Touch.on else _use(key))   # a tap shows it; the button beside it uses it
 	tiles[key] = b
 	return b
 
@@ -250,7 +259,7 @@ func _show_detail() -> void:
 	nv.add_child(hud._label(it.n, hud.sans, 22, it.col))
 	nv.add_child(hud._label(it.sub, hud.sans, 16, hud.DIM))
 	if it.has("count") and int(it.count) > 0: nv.add_child(hud._label("Carrying %s" % G.fmt(int(it.count)), hud.sans, 16, hud.PAPER))
-	detail.add_child(hud._label(it.desc, hud.sans, 18, hud.PAPER))
+	detail.add_child(hud._label(str(it.desc).get_slice("\nBrewed at", 0) if Touch.on else it.desc, hud.sans, 18, hud.PAPER))
 	if it.get("use_n", "") != "":
 		var b: Button = hud._btn(detail, "▸ %s  (click, Enter or A)" % it.use_n, func(): _use(sel))
 		b.focus_mode = Control.FOCUS_NONE
@@ -263,7 +272,7 @@ func _hot_row(pk: String) -> void:
 	for i in 5:
 		var on: bool = G.hotbar[i] == pk
 		var other: String = G.hotbar[i]
-		var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(64, 44)
+		var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.custom_minimum_size = Vector2(60, 60) if Touch.on else Vector2(64, 44)
 		b.text = str(i + 1); b.toggle_mode = true; b.button_pressed = on
 		b.add_theme_font_override("font", hud.sans_b); b.add_theme_font_size_override("font_size", 20)
 		if on: b.add_theme_color_override("font_color", hud.GOLD); b.add_theme_color_override("font_pressed_color", hud.GOLD)
@@ -311,15 +320,20 @@ func _tutorial() -> void:
 	pc.set_anchors_preset(Control.PRESET_CENTER); pc.grow_horizontal = Control.GROW_DIRECTION_BOTH; pc.grow_vertical = Control.GROW_DIRECTION_BOTH
 	pc.custom_minimum_size.x = 760; pc.offset_left = -380; pc.offset_right = 380
 	tut.add_child(pc)
+	if Touch.on: pc.custom_minimum_size.x = 1000; pc.offset_left = -500; pc.offset_right = 500
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); pc.add_child(v)
 	v.add_child(hud._label("Your inventory", hud.serif, 32, hud.GOLD))
-	for line in [
+	for line in ([
+		"Left: your equipped gear. Better gear you find is equipped by itself.",
+		"Middle: everything you carry. Drag to scroll; the tabs above switch between Pills, Herbs and Materials.",
+		"Tap an item to see what it does on the right, and use it with the button there.",
+		"Give a pill a quick slot with the 1-5 buttons under it: it becomes a button on the play screen."] if Touch.on else [
 		"Left: your equipped gear. Better gear you find is equipped by itself.",
 		"Middle: everything you carry. Q and E (or the shoulder buttons) switch between Pills, Herbs and Materials. Sort them A–Z with the button beside the tabs.",
 		"Hover an item or move to it with the arrows to see what it does on the right.",
 		"Click it, or press Enter / A, to use it: take a pill (as many as you like, one after another).",
 		"Put a pill on a hotkey with the 1-5 buttons under it (or press 1-5 while it is selected); in play, 1-5 take it.",
-		"Open it any time with I. Tab still shows your cultivation and techniques."]:
+		"Open it any time with I. Tab still shows your cultivation and techniques."]):
 		v.add_child(hud._label("·  " + line, hud.sans, 19, hud.PAPER))
 	var b: Button = hud._btn(v, "Got it", func():
 		G.seen["inventory"] = true

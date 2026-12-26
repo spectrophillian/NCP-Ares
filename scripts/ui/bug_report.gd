@@ -5,6 +5,9 @@ class_name BugReport
 ## an exported build.
 
 static func dir() -> String:
+	if OS.has_feature("mobile"):   # where the phone's own file app can see them, if it lets us
+		var d := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS).path_join("NineCloudPeak")
+		if DirAccess.make_dir_recursive_absolute(d) == OK: return d
 	return "user://bugs" if OS.has_feature("template") else "res://bugs"
 
 ## Grab the frame before any report UI is drawn over it.

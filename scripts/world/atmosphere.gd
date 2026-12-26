@@ -170,7 +170,7 @@ func apply_gfx() -> void:
 	env.glow_enabled = gfx.glow
 	# lighting: "ps2" is flat era lighting; "enhanced" adds contact shadows (SSAO), bounce light (SSIL),
 	# sun shafts through volumetric fog and soft shadow edges. Cheap at the 448-line render size.
-	var enh: bool = gfx.lighting == "enhanced"
+	var enh: bool = gfx.lighting == "enhanced" and RenderingServer.get_current_rendering_method() == "forward_plus"
 	env.ssao_enabled = enh; env.ssao_radius = 1.4; env.ssao_intensity = 1.6; env.ssao_power = 1.4; env.ssao_light_affect = 0.15
 	env.ssil_enabled = enh; env.ssil_radius = 4.0; env.ssil_intensity = 0.7
 	env.volumetric_fog_enabled = enh

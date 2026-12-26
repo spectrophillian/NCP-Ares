@@ -324,7 +324,7 @@ func _breach() -> void:
 	var d := Main.I.director
 	if d.trib or air or ride or swimming: return
 	if G.lvl >= G.LAST and G.blvl >= G.BLAST: return
-	var want_body := Input.is_key_pressed(KEY_SHIFT) or (G.bfull() and not G.full()) or G.lvl >= G.LAST
+	var want_body := Input.is_key_pressed(KEY_SHIFT) or (Touch.on and Touch.body_break) or (G.bfull() and not G.full()) or G.lvl >= G.LAST
 	if not want_body and not G.full():
 		var cur := G.body_power() if want_body else G.qi_power()
 		var rq := G.body_req(G.blvl) if want_body else G.qi_req(G.lvl)
@@ -663,13 +663,14 @@ func _physics_process(dt: float) -> void:
 	var want := Vector3.ZERO; var grip := 14.0
 	block = state == "move" and guard_held and not air
 	block_t = block_t + dt if block else 0.0
-	sprint = Input.is_action_pressed("dash") and state == "move" and not block and wish.length() > 0.3 and cd.dash < 0.3
+	sprint = (Input.is_action_pressed("dash") or Touch.fast) and state == "move" and not block and wish.length() > 0.3 and cd.dash < 0.3
 	# on the sword: Shift still rolls (you stay on the blade); double-tap forward for full speed until you let go
 	if Input.is_action_just_pressed("move_f"):
 		var now := Time.get_ticks_msec() / 1000.0
 		if ride and now - _fwd_tap < 0.3: ride_fast = true; Sfx.play("cast", -10.0, 1.8); Fx.ring(global_position, Color("7fe0ff"), 1.6, 0.25)
 		_fwd_tap = now
-	if not ride or not Input.is_action_pressed("move_f"): ride_fast = false
+	if ride and Touch.fast and not ride_fast: ride_fast = true; Sfx.play("cast", -10.0, 1.8)   # touch: the stick pulled far out
+	if not ride or not (Input.is_action_pressed("move_f") or Touch.fast) or (Touch.on and not Touch.fast and not Input.is_action_pressed("move_f")): ride_fast = false
 	if ride and (qi <= 0.5 or not state in ["move", "dash"] or G.realm() < 2): ride = false; jumps = 2
 	if heal_t > 0.0: heal_t -= dt; hp = minf(H, hp + H * heal_rate * dt)
 	lotus.influence = move_toward(lotus.influence, 1.0 if state == "sit" else 0.0, dt * 3.0)
