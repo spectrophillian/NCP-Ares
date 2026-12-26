@@ -121,10 +121,12 @@ static func wild(x: float, z: float, max_slope := 0.45) -> bool:
 	if Vector2(x, z).distance_to(Terrain.SHRINE) < 30.0: return false
 	if Vector2(x, z).distance_to(Terrain.SUMMIT) < 34.0: return false
 	if Grounds.built_on(x, z): return false
+	for q: Array in World.CHESTS: if absf(x - q[1].x) < 3.5 and absf(z - q[1].y) < 3.5: return false
 	if absf(x) < 12.0 and z > Terrain.STAIR_TOP.y - 4 and z < Terrain.STAIR_BOT.y + 8: return false
 	if Vector2(x, z).distance_to(Vector2(30, 75)) < 16.0: return false
 	if Vector2(x, z).length() > 540.0:
-		for t in Terrain.settlements(): if Vector2(x, z).distance_to(t.pos) < Terrain.TOWN_R + 4.0: return false
+		for t in Terrain.settlements(): if Vector2(x, z).distance_to(t.pos) < t.r + 4.0: return false
+		if Landmarks.barren(Vector2(x, z)): return false
 		for k in ["blood", "fang"]: if Vector2(x, z).distance_to(Terrain.SECT_HOMES[k].pos) < Terrain.RIVAL_R + 4.0: return false
 		for v in Vistas.list(): if Vector2(x, z).distance_to(v.pos) < Vistas.R * 1.6: return false
 	if 1.0 - Terrain.normal(x, z).y > max_slope: return false
@@ -321,13 +323,13 @@ class GrassField extends Node3D:
 		var r := RandomNumberGenerator.new(); r.seed = hash(c)
 		var buf := PackedFloat32Array(); buf.resize(int(PER_CELL * density) * 12)
 		var n := 0
-		var ox := c.x * CELL; var oz := c.y * CELL
+		var ox := c.x * CELL; var oz := c.y * CELL; var stony := absf(ox) + absf(oz) > 500.0
 		var bare: Array = (World.bare + World.mown).filter(func(q): return (q[0] as Vector2).distance_to(Vector2(ox + CELL * 0.5, oz + CELL * 0.5)) < q[1] + CELL * 0.75)
 		for i in int(PER_CELL * density):
 			var x := ox + r.randf() * CELL; var z := oz + r.randf() * CELL
 			var hh := Terrain.h(x, z)
 			if hh < 0.9 or hh < Terrain.water(x, z) + 0.1: continue
-			if Terrain.road(x, z) > 0.16: continue   # nothing grows where people walk
+			if Terrain.road(x, z) > 0.16 or (stony and Landmarks.barren(Vector2(x, z))): continue   # nothing grows where people walk, or in the stone forest
 			var sp := Terrain.splat.get_pixel(clampi(int((x + Terrain.HALF) / Terrain.RES), 0, Terrain.N - 1), clampi(int((z + Terrain.HALF) / Terrain.RES), 0, Terrain.N - 1))
 			var keep := 1.0 - sp.r * 1.4 - sp.b * 2.0 - sp.a * 2.0 - sp.g * 0.75
 			if Terrain.in_sect(x, z, 1.02): continue   # paved compound: no grass at all

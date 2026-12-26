@@ -69,7 +69,7 @@ func build(progress: Callable) -> void:
 	await get_tree().process_frame
 	await Vistas.build(self)
 	if valley_remake: RiverEnds.build(self); Grounds.build(self)
-	folk = Outlands.folk_of(self) + Outlands.path_folk(self)
+	folk = Outlands.folk_of(self) + Outlands.path_folk(self) + LongWall.folk()
 	print("outlands in %d ms" % (Time.get_ticks_msec() - to))
 	_mist()
 	_snowfall()
@@ -697,16 +697,17 @@ func _terrace_classic(tp: Vector3) -> void:
 		b.box(Vector3(1.2, 0.3, 1.2), tp + Vector3(cos(a) * 9.3, 3.75, sin(a) * 9.3), Mats.gold(), a, false)
 	b.commit()
 
+const CHESTS := [
+	["tea", Vector2(44, 84), "common"], ["road", Vector2(-62, 70), "common"], ["pines", Vector2(252, -18), "common"],
+	["meadow", Vector2(104, 28), "common"], ["ford", Vector2(-40, -24), "common"],
+	["camp", Vector2(-218, 96), "rare"], ["shrine", Vector2(214, 162), "rare"], ["south", Vector2(31, 189), "rare"], ["glade", Vector2(240, -60), "rare"],
+	["ridge", Vector2(-230, 284), "treasure"], ["frost", Vector2(108, 288), "treasure"], ["summit", Vector2(40, 340), "treasure"],
+]
 ## Treasure chests and herb patches. Chest ids are stable so their refill times survive in the save.
 func _pickups() -> void:
 	var cy := Terrain.h(0, -140)
 	npc_spots.smith = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(32, cy + 0.15, -116))
-	var chests := [
-		["tea", Vector2(44, 84), "common"], ["road", Vector2(-62, 70), "common"], ["pines", Vector2(252, -18), "common"],
-		["meadow", Vector2(104, 28), "common"], ["ford", Vector2(-40, -24), "common"],
-		["camp", Vector2(-218, 96), "rare"], ["shrine", Vector2(214, 162), "rare"], ["south", Vector2(31, 189), "rare"], ["glade", Vector2(240, -60), "rare"],
-		["ridge", Vector2(-230, 284), "treasure"], ["frost", Vector2(108, 288), "treasure"], ["summit", Vector2(40, 340), "treasure"],
-	] + Outlands.chests()
+	var chests := CHESTS + Outlands.chests()
 	# waystones at the major places: the sect, the valley crossroads and every settlement
 	var ways := [["sect", "Azure Cloud Sect", at(8.5, Terrain.STAIR_BOT.y + 12.0)], ["valley", "Valley Crossroads", at(12.0, 61.0)]]
 	for t in Terrain.settlements(): ways.append([t.id, t.n, at(t.pos.x + 2.0, t.pos.y - 9.0)])

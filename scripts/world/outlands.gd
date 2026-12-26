@@ -74,6 +74,11 @@ static func folk_of(world: World) -> Array:
 			var anim: String = ["Idle", "Idle_FoldArms", "Idle_Talking", "Idle"][rng.randi() % 4]
 			var yaw := rng.randf() * TAU
 			out.append({id = "folk_%d_%d" % [ti, j], xf = Transform3D(Basis(Vector3.UP, yaw), world.at(p.x, p.y, 0.05)), look = look, name = name, anim = anim})
+		if tw.kind == "market" and World.valley_remake:   # and the people in its streets
+			for j in LanternTown.FOLK.size():
+				var fem := rng.randf() < 0.5; var p := Grounds._in(tw.pos, LanternTown.FOLK[j][0], LanternTown.FOLK[j][1]); var robe := Color.from_hsv(rng.randf_range(0.0, 0.12), rng.randf_range(0.3, 0.62), rng.randf_range(0.3, 0.55))
+				var look := {mh = (["disciple_f", "keeper", "alchemist"] if fem else ["disciple_m", "disciple_m2", "archivist"])[rng.randi() % 3], female = fem, robe = robe, trim = robe.darkened(0.5), pants = robe.darkened(0.35), sword = false, robe_len = rng.randf_range(0.6, 0.9), sleeves = true, skin = Color("c99a72").lerp(Color("a8744c"), rng.randf()), hair = Color("17130f")}
+				out.append({id = "folk_%d_%d" % [ti, n + j], xf = Transform3D(Basis(Vector3.UP, rng.randf() * TAU), world.at(p.x, p.y, 0.1)), look = look, name = "%s %s" % [["Innkeeper", "Lantern-maker", "Singer", "Porter", "Tea-seller", "Silk-dealer", "Dice-player", "Traveller"][j % 8], SURNAMES[rng.randi() % SURNAMES.size()]], anim = ["Idle", "Idle_Talking", "Idle_FoldArms"][j % 3]})
 		if tw.kind == "market":
 			var mp: Vector2 = tw.pos + Vector2(3.5, 0)
 			out.append({id = "merchant", xf = Transform3D(Basis(Vector3.UP, PI * 0.5), world.at(mp.x, mp.y, 0.05)),
@@ -133,6 +138,7 @@ static func build(world: World) -> void:
 	thatch_mat = Mats.pbr("forest_leaves_02", 3.0, Color("b09a68"))
 	for ti in Terrain.settlements().size():
 		var tw: Dictionary = Terrain.settlements()[ti]
+		if tw.kind == "market" and World.valley_remake: await LanternTown.build(world, tw); continue
 		var c: Vector2 = tw.pos
 		var rng := RandomNumberGenerator.new(); rng.seed = 900 + ti
 		var houses := 5 if tw.kind == "hamlet" else 8

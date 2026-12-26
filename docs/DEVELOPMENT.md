@@ -17,6 +17,9 @@ For playing, see the [README](../README.md). The project needs Godot 4.8; the fi
 | Azure Cloud Sect | `scripts/world/azure_sect.gd` |
 | Summit, tea house, shrine | `scripts/world/inner_valley.gd` |
 | Landmarks and the land under them | `scripts/world/landmarks.gd`, `vistas.gd` |
+| The Carved Sage | `scripts/world/sage.gd`; the sculpture itself is made by `tools/blender/sage.py` (`blender -b --python tools/blender/sage.py`), modelled on photos of the Leshan and Longmen Buddhas |
+| The Long Wall and its garrison | `scripts/world/long_wall.gd` |
+| Red Lantern Market | `scripts/world/lantern_town.gd` |
 | The five outer sects | `scripts/world/sects.gd` |
 | Cultivation and training grounds | `scripts/world/grounds.gd` |
 | Floating isles | `scripts/world/isles.gd`, `sky_isle.gd` |
@@ -55,7 +58,7 @@ Add `--headless --audio-driver Dummy --fixed-fps 60 --path .` to the first two k
 
 | Start with | Tests |
 |---|---|
-| `-s tools/<name>.gd` | `leap_test`, `valley_test`, `sights_test` (parts `sights`, `sects`, `ground`), `roads_test` (parts `walk`, `rest`), `grounds_test`, `azure_sect_test`, `isles_window`, `gait_test`, `hero_test` |
+| `-s tools/<name>.gd` | `leap_test`, `valley_test`, `sights_test` (parts `sights`, `sects`, `ground`), `roads_test` (parts `walk`, `rest`), `wall_test` (the Long Wall walked end to end, the market's streets), `grounds_test`, `azure_sect_test`, `isles_window`, `gait_test`, `hero_test` |
 | `-- run=<name>` | `body_test`, `quest_test`, `travel_test`, `blade_test`, `lake_test`, `valley_fight` |
 | `-- run=<name>`, needs a display | `moves_test`, `bug_test`; `perf` (frame times per place), `draw_census` (what is drawn, by distance), `place_shot`, `vista_shot`, `map_shot` (pictures) |
 | `-- autotest fast`, needs a display | a scripted play-through, pictures in `shots/play_*.png` |

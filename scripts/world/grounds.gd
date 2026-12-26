@@ -61,11 +61,11 @@ static func survey(raw: Callable) -> void:
 	for q: Array in [["willow", 1.57], ["red", 3.14], ["ashen", 2.36], ["fangroot", 3.14], ["misty", 3.53], ["pine", 0.79]]: spots[q[0]] = town[q[0]] + Vector2.from_angle(q[1]) * 42.0
 	var vista := {}; for v in Vistas.list(): vista[v.kind] = v.pos
 	spots.tea = Vector2(28, 100); spots.well = Vector2(-132, -109); spots.camp = PIT
-	spots.terraces = _in(vista.terraces, Landmarks.HILL.x, Landmarks.HILL.y); spots.pagoda = _in(vista.pagoda, Landmarks.LAKE_ISLES[1].x, Landmarks.LAKE_ISLES[1].y); spots.colossus = _in(vista.colossus, 0.0, -18.8)
+	spots.terraces = _in(vista.terraces, Landmarks.HILL.x, Landmarks.HILL.y); spots.pagoda = _in(vista.pagoda, Landmarks.LAKE_ISLES[1].x, Landmarks.LAKE_ISLES[1].y); spots.colossus = _in(vista.colossus, Sage.PALM.x, Sage.Z + Sage.PALM.z)
 	spots.hanging = _in(vista.hanging, 19.0, -19.0); spots.wall = _in(vista.wall, 22.0, -21.0); spots.plum = PLUM
 	spots.blood = BASIN; spots.fang = BEASTS
 	var flat := []   # worked out from the untouched land, then used all at once
-	for id in ["willow", "red", "ashen", "fangroot", "misty", "pine", "tea", "well", "hanging", "wall", "plum", "camp", "fang", "blood"]: flat.append([spots[id], 12.0 if id in ["willow", "fang", "plum", "blood"] else 9.5, raw.call(spots[id])])
+	for id in ["willow", "red", "ashen", "fangroot", "misty", "pine", "tea", "well", "hanging", "wall", "plum", "camp", "fang", "blood"]: flat.append([spots[id], 15.0 if id == "misty" else 12.0 if id in ["willow", "fang", "plum", "blood"] else 9.5, raw.call(spots[id])])
 	for q: Array in [[Vector2(234.7, -52.3), 8.0], [Vector2(94.0, 102.8), 8.5], [Vector2(-223.5, 279.0), 9.0]]: flat.append([q[0], q[1], raw.call(q[0])])
 	flat.append([_in(vista.spires, Landmarks.MESA.x, Landmarks.MESA.y), 12.0, raw.call(_in(vista.spires, Landmarks.MESA.x, Landmarks.MESA.y))]); flat.append([_in(vista.spires, Landmarks.POOL.x, Landmarks.POOL.y), 10.0, raw.call(_in(vista.spires, Landmarks.POOL.x, Landmarks.POOL.y))])
 	levels = flat
@@ -131,7 +131,7 @@ static func look(id: String) -> Dictionary:
 		"terraces": return {rim = st.call(Color(1.02, 0.96, 0.82)), tint = Color(0.98, 0.92, 0.78), motif = 5, dark = Color("3c5c50"), light = Color("d8ecc8")}
 		"pagoda": return {rim = _pale(), tex = "white_plaster_rough_01", tint = Color(1.5, 1.58, 1.72), grime = 0.3, motif = 2, dark = Color("28365c"), light = Color("fbfaf0")}
 		"blood": return {rim = st.call(Color(0.38, 0.3, 0.3)), tint = Color(0.46, 0.36, 0.36), motif = 3, dark = Color("240608"), light = Color("c02420")}
-		"colossus": return {rim = Mats.plain(Color("c07a52"), 0.9, 0.0, "sage"), tint = Color(2.1, 1.44, 1.0), grime = 0.3, motif = 1, dark = Color("7a3c24"), light = Color("ffe0a0")}
+		"colossus": return {rim = st.call(Color(1.05, 0.96, 0.84)), tint = Color(1.02, 0.92, 0.8), grime = 0.3, motif = 1, dark = Color("7a3c24"), light = Color("ffe0a0")}
 		# where a realm's own grounds open at a sight of the outer lands (isles.gd)
 		"at_spires": return {rim = st.call(Color(1.1, 1.06, 0.96), 0.6, "cliff_side", 4.0), tint = Color(0.94, 0.9, 0.82)}
 		"at_terraces": return look("terraces")
@@ -309,15 +309,16 @@ static func _fangroot(w: World) -> void:
 static func _misty(w: World) -> void:
 	var c := w.at(spots.misty.x, spots.misty.y); var b := SiteKit.new(w, "MistySprings"); b.far = 320.0; var pool := Mats.plain(Color("5a8c90"), 0.06, 0.25, "spring"); var stone := SiteKit.tone("cliff_side", 3.0, Color(1.2, 1.36, 1.42), "mist", 0.5)
 	_array(w, "misty", c)
-	for q: Array in [[0.9, 9.8, 3.3], [2.75, 9.9, 3.6], [4.7, 9.5, 2.9]]:
-		var p := _gd(c, q[0], q[1]); b.turn(p, [[-0.6, q[2] + 0.2], [0.06, q[2]]], pool, 20); _bank(b, p, q[2] + 0.1, int(q[0] * 10), 0.85, 99.0, 0.0, SiteKit.tone("leafy_grass", 1.4, Color(0.66, 0.8, 0.56), "mistmoss", 0.5, 0.0)); _pads(b, p + Vector3(0, 0.06, 0), 0.6, q[2] - 0.7, 6, int(q[2] * 10))
+	var F := _frame(spots.misty); var turn_ := func(a: float) -> float: var v := F * _dir(a); return atan2(v.z, v.x)   # the pools lie on the side the road does not pass
+	for q: Array in [[3.25, 10.6, 3.2], [4.32, 10.8, 3.5], [5.36, 10.4, 2.9]]:
+		var p := _gd(c, turn_.call(q[0]), q[1]); p.y = c.y + 0.03; World.mown.append([Vector2(p.x, p.z), q[2] + 0.5]); b.turn(p, [[-0.6, q[2] + 0.2], [0.06, q[2]]], pool, 20); _bank(b, p, q[2] + 0.1, int(q[0] * 10), 0.85, 99.0, 0.0, SiteKit.tone("leafy_grass", 1.4, Color(0.66, 0.8, 0.56), "mistmoss", 0.5, 0.0)); _pads(b, p + Vector3(0, 0.06, 0), 0.6, q[2] - 0.7, 6, int(q[2] * 10))
 		w._smoke(p + Vector3(0, 0.1, 0))
-	for q: Array in [[0.05, 7.6, 3.6], [1.85, 7.9, 4.6], [3.75, 7.8, 3.2], [5.5, 7.7, 4.0], [1.6, 9.2, 2.2], [3.95, 9.3, 1.8]]: b.crag(_gd(c, q[0], q[1], -0.4), 0.85, q[2], int(q[2] * 17), stone, SiteKit.tone("leafy_grass", 1.4, Color(0.66, 0.8, 0.56), "mistmoss", 0.5, 0.0))
+	for q: Array in [[5.95, 8.3, 3.6], [3.78, 8.4, 4.6], [2.65, 8.2, 3.2], [4.85, 8.3, 4.0], [3.86, 10.4, 2.2], [4.93, 10.3, 1.8]]: b.crag(_gd(c, turn_.call(q[0]), q[1], -0.4), 0.85, q[2], int(q[2] * 17), stone, SiteKit.tone("leafy_grass", 1.4, Color(0.66, 0.8, 0.56), "mistmoss", 0.5, 0.0))
 	var cane := Mats.plain(Color("9a8a4c"), 0.8, 0.0, "cane")   # a bamboo spout between two pools
-	var a := _gd(c, 1.72, 11.6); b.turn(a, [[-0.3, 0.07], [1.7, 0.06]], cane, 7); b.beam(a + Vector3(0, 1.5, 0), _gd(c, 1.4, 10.6, 1.05), 0.17, cane, 0.12); b.beam(_gd(c, 1.4, 10.6, 1.02), _gd(c, 1.38, 10.5, 0.1), 0.05, Mats.plain(Color("a8d8dc"), 0.1, 0.2, "spout"))
-	for s: float in [0.45, 4.1]: b.path_light(_gd(c, s, 6.9), 1.05, Color("d8f4ff"))
+	var a := _gd(c, turn_.call(3.82), 13.2); b.turn(a, [[-0.3, 0.07], [1.7, 0.06]], cane, 7); b.beam(a + Vector3(0, 1.5, 0), _gd(c, turn_.call(4.04), 11.6, 1.05), 0.17, cane, 0.12); b.beam(_gd(c, turn_.call(4.04), 11.6, 1.02), _gd(c, turn_.call(4.05), 11.5, 0.1), 0.05, Mats.plain(Color("a8d8dc"), 0.1, 0.2, "spout"))
+	for s: float in [1.0, 2.2]: b.path_light(_gd(c, turn_.call(s), 8.2), 1.05, Color("d8f4ff"))
 	SkyIsle.clouds(b, c + Vector3(0, 4.4, 0), 10.0, 31, 11)
-	b.commit(); w.flora.tree("pine", _gd(c, 2.2, 12.6), 0.62); w.flora.tree("pine", _gd(c, 5.2, 11.6), 0.5)
+	b.commit(); w.flora.tree("pine", _gd(c, turn_.call(3.0), 14.0), 0.62); w.flora.tree("pine", _gd(c, turn_.call(4.85), 13.6), 0.5)
 
 ## The top paddy of the Dragon-Spine Terraces, roofed over: a stair climbs the hill to it.
 static func _terraces(w: World) -> void:
@@ -380,16 +381,13 @@ static func _blood_pool(w: World, c: Vector3, open_: bool) -> void:
 static func _palm(w: World) -> void:
 	var c := w.at(spots.colossus.x, spots.colossus.y); var B := _frame(Vector2.ZERO); var vp := Vector2.ZERO
 	for q in Vistas.list(): if q.kind == "colossus": vp = q.pos
-	B = _frame(vp); var base := Vistas.ground({pos = vp}); var b := SiteKit.new(w, "SagePalm"); var carve := Mats.plain(Color("c07a52"), 0.9, 0.0, "sage"); var gold := Mats.plain(Color("b8904a"), 0.6, 0.3, "sage_halo")
-	var o := Vector3(c.x, base.y + 10.6, c.z); var S := base + B * Vector3(0, 0, -30.0); var L := func(x: float, y: float, z: float) -> Vector3: return S + B * Vector3(x, y, z)
+	B = _frame(vp); var base := Vistas.ground({pos = vp}); var b := SiteKit.new(w, "SagePalm"); var carve := Sage.dressed(w); var gold := Mats.plain(Color("b8904a"), 0.6, 0.3, "sage_halo")
+	var o := Vector3(c.x, base.y + Sage.PALM.y, c.z)
 	_array(w, "colossus", o)
 	b.turn(o, [[-3.6, 1.0], [-3.0, 1.9], [-1.9, 3.6], [-0.7, 5.2], [-0.1, 5.9], [0.02, 5.8]], carve, 28); var s := CylinderShape3D.new(); s.radius = 5.8; s.height = 1.0; b.shapes.append([s, Transform3D(Basis.IDENTITY, o - Vector3(0, 0.49, 0))]); var u := CylinderShape3D.new(); u.radius = 3.4; u.height = 3.0; b.shapes.append([u, Transform3D(Basis.IDENTITY, o - Vector3(0, 2.4, 0))])
 	for r: Array in [[14, 5.7, 0.3, 1.5, 0.0], [14, 5.0, -1.3, 1.6, 0.5]]:   # two rows of petals
 		for k in r[0]:
 			var a: float = (k + r[4]) * TAU / r[0]; b.mesh(Vistas._sph(), carve, Transform3D(Basis.from_euler(Vector3(-0.75, a, 0)) * Basis.from_scale(Vector3(1.35, 0.42, r[3])), o + Vector3(sin(a) * r[1], r[2] - 0.5, cos(a) * r[1])))
-	for x: float in [-1.0, 1.0]:   # the hands that hold it
-		Vistas._limb(b, L.call(x * 5.4, 9.0, 3.2), L.call(x * 3.4, 7.6, 8.6), 2.0, 1.5, carve); Vistas._ell(b, L.call(x * 2.6, 7.5, 10.2), B, Vector3(2.0, 1.0, 2.8), carve)
-		for i in 4: Vistas._limb(b, L.call(x * (1.2 + i * 0.95), 7.7, 11.8), L.call(x * (1.5 + i * 1.05), 9.0 + 0.1 * i, 13.6 - 0.35 * i), 0.5, 0.34, carve, 7)
 	b.ring(o + Vector3(0, 0.06, 0), 5.45, 5.65, gold, 0.1, 40)
 	for k in 6: var a := (k + 0.5) * TAU / 6.0; b.turn(o + _dir(a) * 5.4 * 1.0, [[0.0, 0.2], [0.24, 0.14], [0.32, 0.3], [0.42, 0.3]], gold, 8); b.fire(o + _dir(a) * 5.4 + Vector3(0, 0.38, 0), 0.5, Color("ffc870"), 0.6)
 	b.lamp(o + Vector3(0, 2.4, 0), Color("ffd8a0"), 0.95, 14.0)

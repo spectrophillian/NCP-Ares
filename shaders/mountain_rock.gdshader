@@ -1,5 +1,9 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_MOBILE
+render_mode diffuse_lambert, specular_disabled, shadows_disabled;   // (with shadows the phone renderer leaves black holes where the sun only grazes the rock)
+#else
 render_mode diffuse_lambert, specular_disabled;
+#endif
 // Crags, ledges and boulders of the mountains themselves (Landmarks.rock): the terrain's own rock and grime.
 #include "mountain_rock.gdshaderinc"
 uniform float snowline = 1.0;

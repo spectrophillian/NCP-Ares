@@ -61,7 +61,7 @@ static func settlements() -> Array:
 	for i in 4:
 		var d: Vector2 = PASSES[i].normalized()
 		var p := d.rotated(rng.randf_range(-0.06, 0.06)) * rng.randf_range(660.0, 700.0)
-		towns.append({id = "town%d" % i, n = named[i][0], kind = named[i][1], pos = p})
+		towns.append({id = "town%d" % i, n = named[i][0], kind = named[i][1], pos = p, r = LanternTown.R if named[i][1] == "market" and World.valley_remake else TOWN_R})
 	var extra := [["Misty Hollow", "hamlet"], ["Pine Crossing", "hamlet"]]
 	var placed := 0
 	var tries := 0
@@ -74,7 +74,7 @@ static func settlements() -> Array:
 		for c: Vector2 in DRAWN_HALLS: if p.distance_to(c) < 220.0: ok = false
 		if absf(p.y - river_z(p.x)) < 50.0: ok = false
 		if not ok: continue
-		towns.append({id = "town%d" % (4 + placed), n = extra[placed][0], kind = extra[placed][1], pos = p})
+		towns.append({id = "town%d" % (4 + placed), n = extra[placed][0], kind = extra[placed][1], pos = p, r = TOWN_R})
 		placed += 1
 	return towns
 
@@ -158,7 +158,7 @@ static func _raw(x: float, z: float, n1: FastNoiseLite, n2: FastNoiseLite, n3: F
 	# level ground for the settlements and the rival sects' compounds
 	if r > 560.0:
 		for t in settlements():
-			var e2 := p.distance_to(t.pos) / TOWN_R
+			var e2: float = p.distance_to(t.pos) / t.r
 			if e2 < 1.6: h = lerpf(_site_h(t.pos, n1, n2), h, _ss(0.75, 1.5, e2))
 		for k in ["blood", "fang"]:
 			var c: Vector2 = SECT_HOMES[k].pos
@@ -172,6 +172,8 @@ static func _raw(x: float, z: float, n1: FastNoiseLite, n2: FastNoiseLite, n3: F
 			var e5 := p.distance_to(v.pos) / Vistas.R
 			if e5 < 1.6: h = lerpf(_site_h(v.pos, n1, n2) + 1.0, h, _ss(0.8, 1.5, e5))
 		h = Landmarks.shape(p, h, n2, n3)   # the great sights and the outer sects carve their own land
+	elif r > 380.0 and Landmarks.frames.has("wall"):   # (the Long Wall alone reaches in as far as the inner range)
+		var fw: Dictionary = Landmarks.frames.wall; if absf(p.x - fw.p.x) < fw.r and absf(p.y - fw.p.y) < fw.r: h = LongWall.shape(Landmarks.local(fw, p), h, fw.y)
 	for q: Array in Grounds.levels:   # and for the training and cultivation grounds that lie on open slopes
 		var e6: float = p.distance_to(q[0]) / q[1]
 		if e6 < 1.7: h = lerpf(q[2], h, _ss(1.0, 1.7, e6))
@@ -349,11 +351,13 @@ static func _splat_row(iz: int, n2: FastNoiseLite) -> void:
 			var river := 1.0 - _ss(0.3, 1.5, hh)
 			var shrine := 1.0 - _ss(30.0, 52.0, p.distance_to(SHRINE))
 			if p.length() > 560.0:   # beaten earth in the settlements, paving in the rival compounds
-				for t in settlements(): road = maxf(road, 0.8 * (1.0 - _ss(TOWN_R * 0.55, TOWN_R * 0.95, p.distance_to(t.pos))))
+				for t in settlements(): road = maxf(road, 0.8 * (1.0 - _ss(t.r * 0.55, t.r * 0.95, p.distance_to(t.pos))))
 				for k in ["blood", "fang"]: paved = maxf(paved, 1.0 - _ss(RIVAL_R * 0.7, RIVAL_R * 0.82, p.distance_to(SECT_HOMES[k].pos)))
 				for k in PATH_HALLS: paved = maxf(paved, 1.0 - _ss(RIVAL_R * 0.7, RIVAL_R * 0.82, p.distance_to(PATH_HALLS[k].pos)))
 				if not World.valley_remake: for v in Vistas.list(): paved = maxf(paved, 1.0 - _ss(Vistas.R * 0.75, Vistas.R * 0.9, p.distance_to(v.pos)))
 				river = maxf(river, Landmarks.strand(p)); paved *= 1.0 - river
+				road = maxf(road, LongWall.trodden(p))
+				if Landmarks.barren(p): forest = 0.0; river = maxf(river, 0.62)   # the stone forest: gravel and bare rock
 			var col := Color(maxf(road * 0.95, shrine * 0.5 * fn), forest * (1.0 - road), paved, river)
 			row[ix * 4] = col.r8; row[ix * 4 + 1] = col.g8; row[ix * 4 + 2] = col.b8; row[ix * 4 + 3] = col.a8
 	_rows[iz] = row

@@ -1057,6 +1057,7 @@ func _npc_page(id: String, who: String, note := "") -> void:
 		_:
 			if id.begins_with("folk_"): v = _page(who, Outlands.folk_talk(id))
 			elif id.begins_with("pathdisc_"): v = _page(who, Outlands.path_talk(id))
+			elif id.begins_with("wallguard_"): v = _page(who, LongWall.talk(id))
 			else: v = _page(who, "...")
 	_btn(v, "Farewell", close_dialog)
 	_focus_first(v)

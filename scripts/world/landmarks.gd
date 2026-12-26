@@ -12,17 +12,17 @@ static func survey(raw: Callable) -> void:
 	frames = {}; lakes = []; _fold = FastNoiseLite.new(); _fold.seed = 1406; _fold.frequency = 0.021; _fold.fractal_octaves = 2
 	if not World.valley_remake: return
 	var out := {}
-	for v in Vistas.list(): if v.kind in ["hanging", "terraces", "pagoda", "spires"]: out[v.kind] = [v.pos, {hanging = 175.0, terraces = 185.0, pagoda = 130.0, spires = 0.0}[v.kind]]
+	for v in Vistas.list(): out[v.kind] = [v.pos, {hanging = 175.0, terraces = 185.0, pagoda = 130.0, spires = 0.0, colossus = 185.0, wall = 345.0}[v.kind]]
 	for k in Sects.PLAN: out[k] = [Sects.home(k), 72.0]
 	for k: String in out:
 		var B := Grounds._frame(out[k][0]); var p: Vector2 = out[k][0]
 		out[k] = {p = p, ax = Vector2(B.x.x, B.x.z), az = Vector2(B.z.x, B.z.z), y = raw.call(p), r = out[k][1]}
 	frames = out   # all at once: from here on `shape` works
-	lakes = [{kind = "pagoda", p = out.pagoda.p, y = out.pagoda.y - 0.6, r = 120.0}, {kind = "demonic", p = out.demonic.p, y = out.demonic.y - 0.6, r = 48.0}]
+	lakes = [{kind = "pagoda", p = out.pagoda.p, y = out.pagoda.y - 0.6, r = 120.0}, {kind = "demonic", p = out.demonic.p, y = out.demonic.y - 0.6, r = 48.0}, {kind = "terraces", p = out.terraces.p, y = out.terraces.y - 0.45, r = 75.0}]
 
 ## Does a square of terrain hold carved ground?
 static func fine(corner: Vector2, size: float) -> bool:
-	for k in ["hanging", "terraces"]:
+	for k in ["hanging", "terraces", "colossus"]:
 		var c: Vector2 = frames[k].p + frames[k].az * -70.0
 		if c.x > corner.x - 75.0 and c.y > corner.y - 75.0 and c.x < corner.x + size + 75.0 and c.y < corner.y + size + 75.0: return true
 	return false
@@ -38,15 +38,25 @@ static func shape(p: Vector2, h: float, n2: FastNoiseLite, n3: FastNoiseLite) ->
 		var q := local(f, p)
 		match k:
 			"hanging": h = _mountain(q, h, f.y, p, n2, n3)
-			"terraces": h = _hill(q, h, f.y, p)
+			"terraces": h = _bed(k, q, _hill(q, h, f.y, p), f.y - 0.45, f.y)
+			"colossus": h = Sage.shape(q, h, f.y, p, n2, n3)
+			"wall": h = LongWall.shape(q, h, f.y)
 			"pagoda": h = _bed(k, q, h, f.y - 0.6, f.y)
 			"demonic": h = _bed(k, q, Sects.shape(k, q, h, f.y), f.y - 0.6, f.y)
 			"blood", "fang", "righteous", "beast": h = Sects.shape(k, q, h, f.y)
 	return h
 
+## The stone forest grows nothing but stone: no grass, no trees, no moss.
+static func barren(p: Vector2) -> bool:
+	if not frames.has("spires"): return false
+	var f: Dictionary = frames.spires; if absf(p.x - f.p.x) > 230.0 or absf(p.y - f.p.y) > 230.0: return false
+	var q := local(f, p); return absf(q.x) < 93.0 and q.y > -205.0 and q.y < 145.0
+
 ## Metres to the water's edge: below zero in the water.
 static func shore(kind: String, x: float, z: float) -> float:
 	if kind == "demonic": return Sects.abyss_shore(x, z)
+	if kind == "terraces":   # the millpool, with a tongue of it under the wheel
+		var u := Vector2(x - POND.x, (z - POND.y) * 1.12); var b0 := atan2(u.y, u.x); return minf(u.length() - POND.z * (1.0 + 0.09 * sin(b0 * 2.0 + 0.7) + 0.06 * sin(b0 * 3.0 + 2.0)), Vector2((x - brook(z)) * 1.1, z - POND.y + 9.0).length() - 3.3)
 	# a long lake bent round the meadow in front of it, its outline drawn by hand rather than compass
 	var q := Vector2(x / 98.0, (z + 50.0) / 60.0); var a := atan2(q.y, q.x)
 	var s := (q.length() - 1.0 - 0.06 * sin(a * 3.0 + 0.6) - 0.045 * sin(a * 5.0 + 2.1)) * lerpf(60.0, 98.0, absf(cos(a)))
@@ -59,6 +69,7 @@ static func _bed(kind: String, q: Vector2, h: float, level: float, top: float) -
 	var s := shore(kind, q.x, q.y)
 	if s > 18.0: return h
 	if s < 0.0: return level - 0.12 - 3.0 * _ss(0.0, 10.0, -s)
+	if kind == "terraces" and slope(q.x, q.y) > 0.0: return lerpf(level + 0.05, h, _ss(0.0, 1.2, s))   # the fields keep their edge
 	var isle := false
 	if kind == "pagoda":
 		for i: Vector3 in LAKE_ISLES: if Vector2(q.x - i.x, q.y - i.y).length() < i.z + 1.0: isle = true
@@ -307,6 +318,8 @@ static func build(w: World, kind: String, c: Vector3, B: Basis) -> void:
 		"terraces": _paddies(w, b, d, c, B)
 		"spires": _forest(b, d, c, B)
 		"pagoda": _lake(w, b, d, c, B)
+		"colossus": Sage.build(w, b, d, c, B)
+		"wall": LongWall.build(w, b, d, c, B)
 	if kind != "spires":   # the gate towards the valley
 		b.gate(c + B * Vector3(0, 0, 27.0), yaw, 1.7)
 		for s: float in [-1.0, 1.0]: d.fire_bowl(c + B * Vector3(s * 8.4, 0, 27.6), Color("ffb060"), 1.15, s > 0.0)
@@ -319,8 +332,9 @@ static func _keep(kind: String, circles: Array, foes := true) -> void:
 ## What needs the trees to exist first (called by Grounds.open).
 static func open(w: World) -> void:
 	var at := func(k: String, x: float, z: float) -> Vector3: var f: Dictionary = frames[k]; var g: Vector2 = f.p + f.ax * x + f.az * z; return Vector3(g.x, Terrain.h(g.x, g.y) - 0.2, g.y)
-	for q: Array in [["terraces", -34.0, -30.0, "broad", 1.1, 0.0], ["terraces", 33.0, -27.0, "broad", 1.0, 0.7], ["pagoda", 27.0, 16.0, "blossom", 1.0, 0.8], ["pagoda", -29.0, 14.0, "blossom", 0.9, 0.8], ["pagoda", 18.0, -62.0, "pine", 0.9, 0.0], ["pagoda", -3.5, -78.0, "broad", 0.9, 0.7]]:
+	for q: Array in [["terraces", -45.0, -14.0, "broad", 1.1, 0.0], ["terraces", 33.0, -27.0, "broad", 1.0, 0.7], ["pagoda", 27.0, 16.0, "blossom", 1.0, 0.8], ["pagoda", -29.0, 14.0, "blossom", 0.9, 0.8], ["pagoda", 18.0, -62.0, "pine", 0.9, 0.0], ["pagoda", -3.5, -78.0, "broad", 0.9, 0.7]]:
 		w.flora.tree(q[3], at.call(q[0], q[1], q[2]), q[4], Color(1.5, 1.05, 1.25) if q[3] == "blossom" else Color("c4452a"), q[5])
+	w.flora.tree("pine", _pine, 0.5)
 	var n := 0   # the woods that keep the water for the terraces, above and beside them
 	for i in 260:
 		if n >= 34: break
@@ -466,7 +480,7 @@ static func _paddies(w: World, b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> 
 		_quad(run, runn, L.call(x - hw, y + 0.21, z), L.call(x + hw, y + 0.21, z), L.call(x1 + hw, y + 0.21, z1), L.call(x1 - hw, y + 0.21, z1), Vector3.UP)
 		for s: float in [-1.0, 1.0]: b.lump(L.call(x + s * hw * 1.4, y + 0.1, z - 0.3), Vector3(0.9, 0.8, 1.1), i * 3 + int(s), Mats.wall_stone(), bund, 6)
 	b._push(Grounds._water(Color("4a7476")), run, runn); var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = falling(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.root.add_child(mi)
-	var wz := step_z(0, brook) + 2.7; _wheel(b, L.call(brook(wz), 0.0, wz), yaw)
+	var wz := step_z(0, brook) + 2.7; _wheel(w, b, L.call(brook(wz), 0.0, wz), yaw); _pond(w, b, d, L)
 	var stand := func(x: float, i: int, back: float) -> Array: var z := step_z(i, func(_z): return x) - back; var fd := downhill(x, z); return [L.call(x, (i + 1) * STEP_H, z), yaw + atan2(fd.x, fd.y)]   # a place on terrace i, looking downhill
 	for q: Array in houses: var s: Array = stand.call(q[0], q[1], 1.9); _stilts(b, d, s[0], s[1], int(absf(q[0])) + int(q[1]))
 	for q: Array in [[14.0, 1, 1.9], [-14.0, 2, -1.2], [36.0, 3, 0.8]]: var s: Array = stand.call(q[0], q[1], 1.5); _buffalo(b, s[0], s[1] + q[2])
@@ -493,14 +507,36 @@ static func _stilts(b: SiteKit, d: SiteKit, p: Vector3, yaw: float, seed: int) -
 	Outlands._gable(b, L.call(0, y + 2.55, 0.5), yaw, hw + 0.9, hd + 1.35, 1.9, Outlands.thatch_mat); d.lantern(L.call(hw - 0.3, y + 2.3, hd + 0.9), yaw, 0.6)
 	for i in 3: b.beam(L.call(-hw + 0.4 + i * 0.5, y + 2.2, hd + 0.7), L.call(-hw + 0.4 + i * 0.5, y + 1.3, hd + 0.7), 0.14, SiteKit.tone("forest_leaves_02", 0.9, Color(1.7, 1.2, 0.5), "corn", 0.3, 0.0))
 
-static func _wheel(b: SiteKit, p: Vector3, yaw: float) -> void:
-	var B := Basis(Vector3.UP, yaw + PI * 0.5); var wood := Mats.dark_wood(); var o := p + Vector3(0, 2.7, 0); var ax := B.z
-	for s: float in [-0.55, 0.55]: SkyIsle.hoop(b, o + ax * s, B, 2.6, 0.17, wood, 20); SkyIsle.hoop(b, o + ax * s, B, 1.1, 0.12, wood, 10)
+static func _wheel(w: World, b: SiteKit, p: Vector3, yaw: float) -> void:
+	var B := Basis(Vector3.UP, yaw + PI * 0.5); var dark := Mats.dark_wood(); var o := p + Vector3(0, 2.7, 0); var ax := B.z
+	var hub := WaterWheel.new(); hub.name = "WaterWheel"; b.root.add_child(hub); hub.position = o; hub.basis = B
+	var k := SiteKit.new(hub, "Turning"); k.far = 420.0; var wood := Mats.plain(Color("4a3322"), 0.95, 0.0, "wheelwood"); var board := Mats.plain(Color("6e4e32"), 0.95, 0.0, "wheelboard")   # (plain colours: a texture laid from the world would swim over it)
+	for s: float in [-0.55, 0.55]: SkyIsle.hoop(k, Vector3(0, 0, s), Basis.IDENTITY, 2.6, 0.17, wood, 20); SkyIsle.hoop(k, Vector3(0, 0, s), Basis.IDENTITY, 1.1, 0.12, wood, 10)
 	for i in 12:
-		var e := B * Vector3(cos(i * TAU / 12.0), sin(i * TAU / 12.0), 0); b.box(Vector3(0.12, 0.6, 1.2), o + e * 2.55, SiteKit.tone("wood_floor_worn", 1.6, Color(0.9, 0.72, 0.5), "paddle", 0.6, 0.0), 0.0, false)
-		for s: float in [-0.5, 0.5]: b.beam(o + ax * s, o + ax * s + e * 2.6, 0.1, wood)
-	b.beam(o - ax * 1.5, o + ax * 1.5, 0.26, wood); for s: float in [-1.35, 1.35]: b.beam(p + ax * s + B.x * 1.3 - Vector3(0, 0.3, 0), o + ax * s, 0.24, wood); b.beam(p + ax * s - B.x * 1.3 - Vector3(0, 0.3, 0), o + ax * s, 0.24, wood)
-	solid(b, Vector3(4.6, 5.0, 1.6), Transform3D(B, o)); b.turn(p + Vector3(0, -0.05, 0), [[-0.3, 3.0], [0.06, 2.9]], Grounds._water(Color("4a7476")), 16); for i in 11: b.lump(p + _dir(i * TAU / 11.0) * 3.0, Vector3(1.1, 0.7, 0.9), 20 + i, Mats.wall_stone(), moss(), 7)
+		var a := i * TAU / 12.0; var e := Vector3(cos(a), sin(a), 0); var m := BoxMesh.new(); m.size = Vector3(0.12, 0.62, 1.2); k.mesh(m, board, Transform3D(Basis(Vector3.BACK, a + PI * 0.5 + 0.35), e * 2.5))
+		for s: float in [-0.5, 0.5]: k.beam(Vector3(0, 0, s), Vector3(0, 0, s) + e * 2.6, 0.1, wood)
+	k.beam(Vector3(0, 0, -1.5), Vector3(0, 0, 1.5), 0.26, wood); k.commit()
+	for s: float in [-1.35, 1.35]: b.beam(p + ax * s + B.x * 1.3 - Vector3(0, 1.4, 0), o + ax * s, 0.24, dark); b.beam(p + ax * s - B.x * 1.3 - Vector3(0, 1.4, 0), o + ax * s, 0.24, dark)
+	solid(b, Vector3(4.6, 5.0, 1.6), Transform3D(B, o))
+
+## The pond the brook ends in: a millpool below the wheel, reeds and lilies along it, a plank to fish from.
+const POND := Vector3(-27.5, -47.5, 10.5)
+static func _pond(w: World, b: SiteKit, d: SiteKit, L: Callable) -> void:
+	sheet(w, b, "terraces", Color("1c3a38"), Color("4a7470"), Color("a4b4b0")); var rng := RandomNumberGenerator.new(); rng.seed = 909; var f: Dictionary = frames.terraces
+	var edge := func(a: float) -> float:
+		var r := 4.0
+		while shore("terraces", POND.x + cos(a) * r, POND.y + sin(a) * r) < 0.0: r += 0.1
+		return r
+	for i in 30:
+		var a := i * TAU / 30.0; var r: float = edge.call(a); if absf(angle_difference(a, 0.5)) < 0.34: continue
+		var p: Vector3 = L.call(POND.x + cos(a) * (r + 0.3), -0.2, POND.y + sin(a) * (r + 0.3))
+		if i % 3 != 1: b.lump(p, Vector3(rng.randf_range(0.9, 1.9), rng.randf_range(0.6, 1.1), rng.randf_range(0.9, 1.5)), 940 + i, Mats.wall_stone(), moss(), 7)
+		else: Grounds._reeds(d, L.call(POND.x + cos(a) * (r - 0.7), -0.6, POND.y + sin(a) * (r - 0.7)), 7, 60 + i, 1.8)
+	Grounds._pads(d, L.call(POND.x + 3.0, -0.42, POND.y + 1.5), 1.5, 5.0, 11, 33)
+	var a0: Vector3 = L.call(POND.x + 11.5, 0.12, POND.y + 5.6); var a1: Vector3 = L.call(POND.x + 4.4, 0.12, POND.y + 2.0); var way := (a1 - a0).normalized(); var yaw := atan2(way.x, way.z); var wood := SiteKit.tone("wood_floor_worn", 1.6, Color(0.86, 0.68, 0.5), "plank", 0.7, 0.0)
+	b.box(Vector3(1.7, 0.14, a0.distance_to(a1)), (a0 + a1) * 0.5, wood, yaw); for i in 4: for s: float in [-0.75, 0.75]: b.beam(a0.lerp(a1, i / 3.0) + Vector3.UP.cross(way) * s - Vector3(0, 2.6, 0), a0.lerp(a1, i / 3.0) + Vector3.UP.cross(way) * s + Vector3(0, 0.25, 0), 0.16, Mats.dark_wood())
+	b.path_light(a0 + Vector3.UP.cross(way) * 1.7 - Vector3(0, 0.1, 0), 1.05, Color("ffd09a"), 0.7)
+	_keep("terraces", [[POND.x, POND.y, 15.0]])
 
 static func _buffalo(b: SiteKit, p: Vector3, yaw: float) -> void:
 	var hide := SiteKit.tone("rough_linen", 0.9, Color(0.42, 0.36, 0.34), "buffalo", 0.5, 0.0); var horn := Mats.plain(Color("5c5346"), 0.8, 0.0, "horn"); var B := Basis(Vector3.UP, yaw); var L := func(x: float, y: float, z: float) -> Vector3: return p + B * Vector3(x, y, z)
@@ -533,12 +569,12 @@ static func needle(b: SiteKit, p: Vector3, r: float, h: float, way: float, seed:
 
 const MESA := Vector3(-41, 24, 5.6)    # x, z, radius of the tall rock with the pavilion on it
 const POOL := Vector3(-35, -9, 8.0)    # the Sword-Washing Pool
-const FOREST_PINES := [[-13.0, 36.0, 1.1], [17.0, 34.0, 0.9], [-24.0, -20.0, 1.0], [24.0, -19.0, 1.1], [42.0, 10.0, 0.9]]   # x, z, size
+static var _pine := Vector3.ZERO       # the only tree in it, on the rock across the bridge
 ## Nine hundred and more blades of grey stone in close ranks, with lanes winding between them: a stone that never fell wedged
 ## over the way in, a pool with swords of rock standing in it, a rock to climb for the view.
 static func _forest(b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> void:
 	var f: Dictionary = frames.spires; var yaw := B.get_euler().y; var rng := RandomNumberGenerator.new(); rng.seed = 10000; b.far = 900.0
-	var stones := [rock(Color(1.04, 1.06, 1.06), "karst", 0.78), rock(Color(0.84, 0.87, 0.89), "karstdark", 0.8), rock(Color(1.2, 1.18, 1.12), "karstpale", 0.7)]; var green := moss(); var joint := yaw + 0.5
+	var stones := [rock(Color(1.04, 1.06, 1.06), "karst", 0.78), rock(Color(0.84, 0.87, 0.89), "karstdark", 0.8), rock(Color(1.2, 1.18, 1.12), "karstpale", 0.7)]; var green: Material = null; var joint := yaw + 0.5
 	var at := func(x: float, z: float, dy := 0.0) -> Vector3: var g: Vector2 = f.p + f.ax * x + f.az * z; return Vector3(g.x, Terrain.h(g.x, g.y) + dy, g.y)
 	var road := func(x: float, z: float) -> bool: var g: Vector2 = f.p + f.ax * x + f.az * z; return Terrain.path_at(g.x, g.y) > 0.02
 	var free := func(x: float, z: float, r: float) -> bool:   # how close stone may stand to the lanes and grounds
@@ -547,7 +583,6 @@ static func _forest(b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> void:
 		if absf(x) < 4.6 + r and z > 0.0 and z < 64.0: return false                                   # in from the valley
 		if absf(x - 0.35 * (z + 20.0) * sin(z * 0.06)) < 3.0 + r * 0.8 and z < -20.0: return false      # out at the back, past the road
 		if absf(z - (0.13 * (x + 24.0) + 9.0)) < 2.4 + r * 0.6 and x < -20.0 and x > -46.0: return false   # to the pavilion's rock and the pool
-		for p: Array in FOREST_PINES: if q.distance_to(Vector2(p[0], p[1])) < 3.4 + r: return false
 		for k in 8: if road.call(x + cos(k * TAU / 8.0) * (r + 2.4), z + sin(k * TAU / 8.0) * (r + 2.4)): return false
 		return not road.call(x, z)
 	var put := []   # [x, z, r] of all that stands, so nothing grows into anything
@@ -623,12 +658,11 @@ static func _forest(b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> void:
 	b.skin(mr, stones[0], green, 0.6); post(b, m0 - Vector3(0, 1.5, 0), rr * 0.97, H + 1.5); b.ring(m0 + Vector3(0, H + 0.03, 0), 0.0, rr * 0.95, Mats.court_floor(), 0.1, 24)
 	_spiral(b, m0, B, -0.35, 4.7, rr * 0.93, rr + 2.3, H + 0.03, Mats.stone())
 	_kiosk(b, m0 + Vector3(0, H + 0.02, 0), 2.7, 3.5); d.lantern(m0 + Vector3(0, H + 3.1, 0), 0.0, 0.9)
-	var m1: Vector3 = at.call(MESA.x - 17.0, MESA.y + 7.0, 0.0); m1.y = m0.y; b.turn(m1, [[-7.0, 4.8], [-1.5, 4.4], [H * 0.3, 3.7], [H * 0.36, 3.95], [H * 0.7, 3.4], [H - 0.4, 3.7], [H, 3.5]], stones[1], 12); post(b, m1 - Vector3(0, 7.0, 0), 3.6, H + 7.0); cliff_pine(b, m1 + B * Vector3(-1.2, H, 0.6), 1.05, 31); b.ring(m1 + Vector3(0, H + 0.03, 0), 0.0, 3.3, green, 0.1, 18); d.path_light(m1 + B * Vector3(0.6, H, -1.9), 0.9)
+	var m1: Vector3 = at.call(MESA.x - 17.0, MESA.y + 7.0, 0.0); m1.y = m0.y; b.turn(m1, [[-7.0, 4.8], [-1.5, 4.4], [H * 0.3, 3.7], [H * 0.36, 3.95], [H * 0.7, 3.4], [H - 0.4, 3.7], [H, 3.5]], stones[1], 12); post(b, m1 - Vector3(0, 7.0, 0), 3.6, H + 7.0); b.ring(m1 + Vector3(0, H + 0.03, 0), 0.0, 3.3, stones[2], 0.1, 18); _pine = m1 + B * Vector3(-1.2, H - 0.25, 0.6); d.path_light(m1 + B * Vector3(0.6, H, -1.9), 0.9)
 	var to := (m1 - m0); to.y = 0.0; to = to.normalized(); plank_bridge(b, m0 + to * (rr * 0.97 + 0.02) + Vector3(0, H + 0.03, 0), m1 - to * 3.62 + Vector3(0, H + 0.03, 0), 1.9, 0.75)
 	var puffs := []
 	for i in 26: var a := i * 2.4; var R := 26.0 + 84.0 * sqrt((i + 0.5) / 26.0); puffs.append([at.call(cos(a) * R, sin(a) * R, 3.0 + 5.0 * (i % 4)), rng.randf_range(16.0, 30.0), 0.26])
 	SkyIsle.cards(b, puffs)
-	for q: Array in FOREST_PINES: cliff_pine(d, at.call(q[0], q[1], 0.0), q[2], int(q[0]) + 90)
 	_keep("spires", [[MESA.x, MESA.y, 9.0], [POOL.x, POOL.y, 9.0], [0, 30, 9.0], [m1.x * 0.0 + MESA.x - 17.0, MESA.y + 7.0, 5.0]])
 
 ## A pavilion with a step up into its open side (its floor lies 0.4 above p).
@@ -910,9 +944,10 @@ static func _cave(b: SiteKit, d: SiteKit, p: Vector3, B: Basis, yaw: float, w: f
 	d.lantern(L.call(w * 0.5 + 0.5, h - 0.2, 0.95), yaw, 0.7)
 
 ## A small figure sitting in a lit hollow of the rock.
-static func _niche(d: SiteKit, p: Vector3, B: Basis, yaw: float, s: float, seed: int, stone: Material) -> void:
+static func _niche(d: SiteKit, p: Vector3, B: Basis, yaw: float, s: float, seed: int, stone: Material, plain: Material = null) -> void:
 	var L := func(x: float, y: float, z: float) -> Vector3: return p + B * (Vector3(x, y, z) * s)
-	var fig := SiteKit.tone("mossy_stone_wall", 2.0, Color(1.3, 1.16, 0.95) if seed % 5 else Color(1.9, 1.4, 0.7), "niche", 0.5, 0.0); var glow := Mats.glow(Color("8a4c20"), 0.5, 1.0, false)
+	var fig := SiteKit.tone("mossy_stone_wall", 2.0, Color(1.3, 1.16, 0.95) if seed % 5 else Color(1.9, 1.4, 0.7), "niche", 0.5, 0.0); var glow: Material = Mats.glow(Color("8a4c20"), 0.5, 1.0, false)
+	if plain: fig = plain; glow = Mats.plain(Color("1c1814"), 1.0, 0.0, "nichedark")
 	var X := B * Basis(Vector3.RIGHT, PI * 0.5)
 	d.turn(L.call(0, 0.85, -0.6), [[0.0, 1.45 * s], [0.62 * s, 1.36 * s], [0.74 * s, 1.16 * s]], stone, 11, X, 1.0, seed * 0.7)   # a boss of rock, hewn open
 	d.turn(L.call(0, 0.95, 0.06), [[0.0, 0.62 * s], [0.12 * s, 0.62 * s]], glow, 12, X); d.box(Vector3(1.24, 0.86, 0.12) * s, L.call(0, 0.5, 0.12), glow, yaw, false)

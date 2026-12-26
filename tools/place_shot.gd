@@ -31,7 +31,7 @@ func _places() -> Dictionary:
 		out[k] = [c, {air = [Vector3(q.x * R, R * 0.7, q.y * R), Vector3.ZERO], eye = [Vector3(q.y * R * 0.6, 0, -q.x * R * 0.6), Vector3(0, 1.5, 0)]}]
 		var e: Vector3 = c + out[k][1].eye[0]; out[k][1].eye[0].y = maxf(Terrain.h(e.x, e.z) - c.y, 0.0) + 2.4
 	for k: String in Grounds.spots:   # the landmarks' own grounds, as g_<id>
-		var o: Vector2 = Grounds.spots[k]; var lift: float = {terraces = 9.9, colossus = 10.6}.get(k, 0.0); var c := Vector3(o.x, Terrain.h(o.x, o.y) + lift, o.y); var u := -o.normalized(); var v := u.orthogonal()
+		var o: Vector2 = Grounds.spots[k]; var lift: float = {terraces = 9.9, colossus = Sage.PALM.y}.get(k, 0.0); var c := Vector3(o.x, Terrain.h(o.x, o.y) + lift, o.y); var u := -o.normalized(); var v := u.orthogonal()
 		if k == "colossus": c.y = Terrain.h(Grounds._vista(k).x, Grounds._vista(k).y) + lift
 		out["g_" + k] = [c, {air = [Vector3(u.x * 17.0 + v.x * 6.0, 12.0, u.y * 17.0 + v.y * 6.0), Vector3(0, 0.5, 0)], eye = [Vector3(v.x * 13.5 + u.x * 6.0, 2.6 - lift * 0.0, v.y * 13.5 + u.y * 6.0), Vector3(0, 1.6, 0)]}]
 	for k: String in Terrain.PATH_HALLS:   # the path halls' terrace (c_) and proving ring (t_)

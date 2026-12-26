@@ -49,7 +49,7 @@ func _add_marker(r: Array) -> void:
 ## Who a demonic cultivator may cut down: "innocent" (villagers), "sect" (sect disciples), "righteous"
 ## (Righteous Path disciples); quest-givers and masters never.
 func victim_kind() -> String:
-	if id.begins_with("folk_"): return "innocent"
+	if id.begins_with("folk_") or id.begins_with("wallguard_"): return "innocent"
 	if id.begins_with("disciple") or id == "gate": return "sect"
 	if id.begins_with("pathdisc_righteous"): return "righteous"
 	return ""

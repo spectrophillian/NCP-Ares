@@ -2,6 +2,20 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 26 December 2026, eighth update: The Long Wall, the Carved Sage and Red Lantern Market
+
+**New**
+- The Long Wall is now a real wall: about 800 m long, with a tower at every bend, climbing into the mountains on both sides. The road goes through its gate, and you can walk along the top from end to end.
+- A garrison lives behind the gate, with barracks, a hall, stables and a drill ground. Its 19 guards are friendly and will talk to you.
+- The Carved Sage is a new statue, cut into the cliff itself and modelled on photos of the great Buddhas of Leshan and Longmen. The cultivation circle (qi ×80) still lies in its open hand.
+- Red Lantern Market has grown into a town: two streets of red-lacquered shops, a three-storey inn, stalls round a lantern mast, and lanterns strung over every street.
+- The water wheel at the Dragon-Spine Terraces turns, and the brook ends in a pond you can swim in.
+
+**Changed**
+- Nothing grows in the Stone Forest any more, except one pine on the rock across the rope bridge.
+- The hot springs at Misty Hollow lie on level ground, clear of the road.
+- The new Android build is `APK-BUILD-5`.
+
 ## 26 December 2026, seventh update: The Blood River Basin moves out
 
 **Changed**

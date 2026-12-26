@@ -24,4 +24,5 @@ func _ready() -> void:
 	await go("pagoda", "to the far bank under the mountain", Vector2(30, -88), [Vector2(34, -108)])
 	await go("demonic", "out between the petals at the front", Vector2(10, 4), [Vector2(6.5, 20), Vector2(5.5, 27)])
 	await go("demonic", "onto the pavilion's isle", Vector2(16, -2), [Vector2(9.5, -9.5)])
+	await go("terraces", "out of the millpool by the bank", Vector2(-27.5, -46), [Vector2(-27, -36), Vector2(-24, -28)])
 	print("lake %s" % ("PASS" if bad == 0 else "FAILED: %d" % bad)); get_tree().quit(1 if bad else 0)
