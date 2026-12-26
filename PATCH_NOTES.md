@@ -2,6 +2,18 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 26 December 2026, second update: Path circles and new sword moves
+
+**New**
+- Every path has its own cultivation and body training circles, also in breakthroughs. Righteous: gold and blue, with a lotus around 正 and an upright sword. Demonic: blood red, with a vortex and a devouring mask. Beast: yellow, with a nine-tailed fox and a tiger.
+- The jian and the dao have their own three-hit combos. Jian: a cross cut, a rising cut and a lunging thrust. Dao: a wide sweep, a rising cut and an overhead cleave.
+- A trail of light follows the blade.
+
+**Changed**
+- Circles have bright glowing rims, and finer lines up close.
+- Swings are quicker: about 55% more jian hits and 20% more dao hits in the same time.
+- Each hit does a little less damage: 20% less with the jian and 5% less with the dao. Over time both swords still do more damage than before (about 25% and 17%).
+
 ## 26 December 2026: New cultivation circles
 
 **New**

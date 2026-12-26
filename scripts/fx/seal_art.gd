@@ -2,12 +2,15 @@ extends RefCounted
 ## Vector stamps for the cultivation discs. Coordinates are relative to the centre.
 ## Draw a motif at twelve o'clock, then turn copies around the disc. Leave the
 ## middle of each new band clear for the independently spinning earlier realms.
-const SIZE := 256
+const SIZE := 512
 const INK := "#10141a"
 
 static func draw(kind: String) -> Image:
+	return _rasterize(kind, _art(kind))
+
+static func _rasterize(kind: String, art: String) -> Image:
 	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="-128 -128 256 256">' % [SIZE, SIZE]
-	svg += '<g fill="white">' + _art(kind) + '</g></svg>'
+	svg += '<g fill="white">' + art + '</g></svg>'
 	var img := Image.new()
 	if img.load_svg_from_string(svg) != OK:
 		push_error("Cannot rasterize seal: " + kind)

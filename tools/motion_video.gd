@@ -1,6 +1,6 @@
 extends SceneTree
 ## Both heroes through walking, running and fighting: godot --write-movie out.avi --fixed-fps 30 --path . -s tools/motion_video.gd
-var rigs: Array[Rig] = []; var tag: Label3D; var fl: MeshInstance3D; var off := 0.0
+var rigs: Array = []; var tag: Label3D; var fl: MeshInstance3D; var off := 0.0
 func _init() -> void:
 	await process_frame
 	root.size = Vector2i(960, 540)
@@ -12,11 +12,17 @@ func _init() -> void:
 	var cam := Camera3D.new(); root.add_child(cam); cam.fov = 38; cam.position = Vector3(5.2, 1.7, -2.6); cam.look_at(Vector3(0, 0.95, 0))
 	tag = Label3D.new(); tag.position = Vector3(0, 2.45, 0); tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; tag.pixel_size = 0.006; root.add_child(tag)
 	for i in 2:
-		var r := Rig.new(); root.add_child(r); r.setup({mh = ["mc_fighter", "mc_fighter_f"][i], sword = true, female = i == 1}); r.position.z = [-0.95, 0.95][i]; r.position.x = [0.5, -0.5][i]; rigs.append(r)
+		var r = load("res://scripts/actors/rig.gd").new(); root.add_child(r); r.setup({mh = ["mc_fighter", "mc_fighter_f"][i], sword = true, back_weapon = true, female = i == 1}); r.position.z = [-0.95, 0.95][i]; r.position.x = [0.5, -0.5][i]; rigs.append(r)
 	for r in rigs: r.play("Idle", 0.0)
 	await run("Standing", 0.0, 1.5)
 	await run("Walk", 1.7, 2.6); await run("Run", 7.0, 3.0); await run("Sprint", 11.0, 2.5); await run("Run", 7.0, 0.8)
-	await hit("Sword combo", [["Sword_Idle", 0.8, 1.0], ["Sword_Regular_A", 0.34, 1.25], ["Sword_Regular_B", 0.42, 1.25], ["Sword_Regular_C", 1.6, 1.25], ["Sword_Idle", 0.5, 1.0]])
+	await hit("Sword combo", [["Sword_Idle", 0.8, 1.0]])
+	var player = load("res://scripts/actors/player.gd")
+	for c in player.COMBO:
+		for r in rigs: r.blade_strike(c, player.ATK_SPEED, Color("71e4df"))
+		var duration: float = rigs[0].length() if c == player.COMBO.back() else c.chain
+		for i in ceili(duration * 30 / player.ATK_SPEED): await frame(0.0)
+	await hit("Sword combo", [["Sword_Idle", 0.5, 1.0]])
 	await hit("Lunge and overhead cut", [["Sword_Dash_RM", 0.7, 1.6], ["Sword_Attack", 0.85, 1.25], ["Sword_Idle", 0.5, 1.0]])
 	await hit("Guard", [["Sword_Block", 0.16, 2.0], ["Guard_Walk", 1.4, 1.3]])
 	for r in rigs: r.set_sheathed(true)

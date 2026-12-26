@@ -487,7 +487,7 @@ func level_up() -> void:
 	var big := G.lvl % G.MINORS == 0
 	Sfx.play("gong", 0.0, 1.0, 0.0)
 	if big and G.realm() >= 3: Sfx.play("thunder", -6.0, 0.8, 0.0)
-	Fx.ascend(p.global_position, r.aura, G.realm(), big)
+	Fx.ascend(p.global_position, r.aura, G.realm(), big, G.path)
 	G.add_mast("qi", 30.0 if big else 6.0)
 	for e in foes:
 		if is_instance_valid(e) and e.alive() and p.flat_dist(e) < (12.0 if big else 6.0): hurt_foe(e, 0.6, 14.0, p.global_position, true)
@@ -499,7 +499,7 @@ func level_up() -> void:
 		Main.I.hud.banner("STAGE LEAP  ×%d" % leapt, "%d stage%s skipped!   %s %s  →  %s %s" % [leapt, "" if leapt == 1 else "s", fr.n, G.NUMERALS[from_lvl % G.MINORS], r.n, G.stage_name()], 5.0)
 		Main.I.hud.toast("Stage Leap: skipped %d stage%s (%s → %s)" % [leapt, "" if leapt == 1 else "s", G.NUMERALS[from_lvl % G.MINORS], G.stage_name()], Color("ffe08a"))
 		Sfx.play("gong", 0.0, 1.3, 0.0); Sfx.play("thunder", -8.0, 1.4, 0.0)
-		for k in leapt: Fx.ascend(p.global_position, r.aura.lerp(Color("ffe08a"), 0.5), G.realm() + 2 + k, false)
+		for k in leapt: Fx.ascend(p.global_position, r.aura.lerp(Color("ffe08a"), 0.5), G.realm() + 2 + k, false, G.path)
 	else:
 		Main.I.hud.banner("Breakthrough", "%s %s" % [r.n, G.stage_name()], 2.6)
 	G.changed.emit(); G.save()
@@ -521,7 +521,7 @@ func body_up() -> void:
 	var big := G.blvl % G.MINORS == 0
 	var col := Color("ffb070")
 	Sfx.play("gong", -2.0, 0.8, 0.0); Sfx.play("hit_heavy", -4.0)
-	Fx.ascend(p.global_position, col, G.brealm(), big)
+	Fx.ascend(p.global_position, col, G.brealm(), big, G.path)
 	G.add_mast("body", 30.0 if big else 6.0)
 	if big: Main.I.hud.banner(G.bname(), "Your body is remade. Health and strength surge.", 4.0)
 	else: Main.I.hud.banner("Body Tempered", G.body_name(), 2.4)

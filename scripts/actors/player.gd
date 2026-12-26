@@ -2,23 +2,23 @@ class_name Player
 extends Actor
 ## The cultivator. States: move, atk, dash, cast, call, slam, dive, hurt, dead, sit, train, breach, gather, tech, pill.
 
+# Timings in clip seconds. The hit lands as the edge crosses the target.
+# These swings are shorter than the old ones, so each hit does a little less (jian -20%, dao -5%).
 const COMBO := [
-	{anim = "Sword_Regular_A", hit = 0.23, chain = 0.3, end = 0.43, mul = 1.0, reach = 2.6, kb = 4.0, rec = "Sword_Regular_A_Rec", tilt = -0.35, arc = 2.4},
-	{anim = "Sword_Regular_B", hit = 0.27, chain = 0.36, end = 0.53, mul = 1.15, reach = 2.6, kb = 4.0, rec = "Sword_Regular_B_Rec", tilt = 0.4, arc = 2.4},
-	{anim = "Sword_Regular_C", hit = 0.65, chain = 0.95, end = 1.15, mul = 2.0, reach = 3.2, kb = 11.0, rec = "", tilt = -0.1, arc = 4.4},
+	{anim = "Jian_Cross", hit = 0.16, chain = 0.26, end = 0.36, mul = 0.8, reach = 2.6, kb = 4.0},
+	{anim = "Jian_Rise", hit = 0.15, chain = 0.25, end = 0.35, mul = 0.92, reach = 2.6, kb = 4.0},
+	{anim = "Jian_Pierce", hit = 0.23, chain = 0.49, end = 0.55, mul = 1.6, reach = 3.2, kb = 11.0},
 ]
-# the dao fights differently from the jian: a hooking slash, a great diagonal cleave, an overhead chop.
-# Slower and heavier: more damage and knockback, wider arcs.
 const COMBO_DAO := [
-	{anim = "Melee_Hook", hit = 0.25, chain = 0.36, end = 0.47, mul = 1.1, reach = 2.5, kb = 5.0, rec = "Melee_Hook_Rec", tilt = 0.3, arc = 3.0},
-	{anim = "Sword_Attack", hit = 0.38, chain = 0.62, end = 0.85, mul = 1.45, reach = 2.9, kb = 7.0, rec = "", tilt = -0.3, arc = 3.4},
-	{anim = "TreeChopping", hit = 0.17, chain = 0.5, end = 0.7, mul = 2.3, reach = 3.0, kb = 12.0, rec = "", tilt = 0.0, arc = 3.0},
+	{anim = "Dao_Sweep", hit = 0.21, chain = 0.32, end = 0.42, mul = 1.05, reach = 2.5, kb = 5.0},
+	{anim = "Dao_Lift", hit = 0.20, chain = 0.34, end = 0.44, mul = 1.38, reach = 2.9, kb = 7.0},
+	{anim = "Dao_Cleave", hit = 0.27, chain = 0.53, end = 0.62, mul = 2.2, reach = 3.0, kb = 12.0},
 ]
 # bare hands (blade sheathed): jab, cross, roundhouse kick
 const COMBO_FIST := [
-	{anim = "Punch_Jab", hit = 0.2, chain = 0.3, end = 0.46, mul = 0.8, reach = 2.0, kb = 2.5, rec = "", tilt = 0.0, arc = 1.2},
-	{anim = "Punch_Cross", hit = 0.24, chain = 0.36, end = 0.56, mul = 1.0, reach = 2.1, kb = 3.5, rec = "", tilt = 0.0, arc = 1.2},
-	{anim = "Kick_Round", hit = 0.22, chain = 0.34, end = 0.46, mul = 1.9, reach = 2.3, kb = 10.0, rec = "", tilt = 0.0, arc = 1.6},
+	{anim = "Punch_Jab", hit = 0.2, chain = 0.3, end = 0.46, mul = 0.8, reach = 2.0, kb = 2.5},
+	{anim = "Punch_Cross", hit = 0.24, chain = 0.36, end = 0.56, mul = 1.0, reach = 2.1, kb = 3.5},
+	{anim = "Kick_Round", hit = 0.22, chain = 0.34, end = 0.46, mul = 1.9, reach = 2.3, kb = 10.0},
 ]
 const ATK_SPEED := 1.25
 const SWIM_SPEED := 6.2
@@ -527,7 +527,8 @@ func strike() -> void:
 	elif wish.length() > 0.1: yaw = atan2(wish.x, wish.z)
 	var c: Dictionary = combo_list()[atk]
 	rush = clampf(flat_dist(e) - 1.4, 0.0, 3.4) / (c.hit / aspd()) if e else 0.0
-	rig.play(c.anim, 0.06, aspd(), true)
+	if G.sheathed: rig.play(c.anim, 0.06, aspd(), true)
+	else: rig.blade_strike(c, aspd(), G.realm_data().aura)
 	Sfx.play("swing", -6.0 if not G.sheathed else -10.0, (1.0 + atk * 0.08) * (1.25 if G.sheathed else (0.85 if G.weapon == "dao" else 1.0)))
 
 # ───────────── damage ─────────────
@@ -725,12 +726,11 @@ func _physics_process(dt: float) -> void:
 				var col: Color = G.realm_data().aura
 				var reach: float = c.reach * (wp.reach if not G.sheathed else 1.0)
 				if G.sheathed: Fx.burst(chest(1.25) + fwd() * 1.1, col.lerp(Color.WHITE, 0.5), 8 + atk * 6, 4.0 + atk * 2.0, 0.09, 0.22, 0.0)
-				else: Fx.slash(chest(1.15), rig.global_basis, col, reach * 0.85, c.arc * (1.2 if G.weapon == "dao" else 1.0), c.tilt, 0.2, 0.28 * (1.4 if G.weapon == "dao" else 1.0))
+				elif c.anim == "Jian_Pierce": Fx.burst(chest(1.15) + fwd() * 2.0, col, 10, 3.0, 0.1, 0.15, 0.0)
 				var n: int = Main.I.director.melee(self, reach, c.mul * G.strike_mult(), c.kb, atk == 2, -0.2 if atk == 2 else 0.25)
 				if n > 0: G.add_mast(wp.mast, float(n) * (1.5 if atk == 2 else 1.0))
 			if at > c.end:
 				state = "move"; t = 0.0
-				if c.rec != "": rig.play(c.rec, 0.1, 1.3)
 				follow = rig.cur
 		"dash":
 			var k := clampf(t / 0.42, 0.0, 1.0)

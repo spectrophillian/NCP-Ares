@@ -117,6 +117,11 @@ const EYE_Y := 0.098
 const EYE_Z := 0.098
 const MOCAP := "res://assets/chars/mocap.res"
 const GuardSteps := preload("res://scripts/actors/guard_steps.gd")
+const BladeForms := preload("res://scripts/actors/blade_forms.gd")
+const BladeTrail := preload("res://scripts/fx/blade_trail.gd")
+var blade_prefix := ""
+var _trail: BladeTrail
+var _grip_tween: Tween
 var _guard_prefix := ""
 var _cadence: Array = []
 
@@ -137,6 +142,9 @@ func setup(l: Dictionary) -> void:
 	add_child(model)
 	scale = Vector3.ONE * l.get("scale", 1.0)
 	skel = model.find_children("*", "Skeleton3D", true, false)[0]
+	if l.get("back_weapon", false):
+		blade_prefix = (mh if mh != "" else path.get_file().get_basename()) + "_"
+		BladeForms.new().build(library, skel, blade_prefix)
 	if mh in CADENCE and library.has_animation("Sword_Block") and ResourceLoader.exists(MOCAP):
 		_cadence = CADENCE[mh]
 		_guard_prefix = "Guard_" + mh + "_"
@@ -630,9 +638,11 @@ func _mh_parts(parts: Array, body: MeshInstance3D, l: Dictionary) -> void:
 		mats.append(hm)
 
 ## Weapons are built along +Y with the grip at the origin; turn that into the closed fist.
+const WEAPON_BASIS := Basis(Vector3.UP, Vector3.RIGHT, Vector3.FORWARD)
+
 func _orient_weapon(w: Node3D) -> void:
 	# blade out of the thumb side of the fist, edge toward the knuckles
-	w.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)), Vector3(0.0, 0.085, 0.025))
+	w.transform = Transform3D(WEAPON_BASIS, Vector3(0.0, 0.085, 0.025))
 
 func add_child_skinned(mi: MeshInstance3D) -> void:
 	skel.add_child(mi)
@@ -905,11 +915,25 @@ static func saber(s := 1.0) -> Node3D:
 	return root
 
 # ───────────── playback ─────────────
+func blade_strike(c: Dictionary, speed: float, color: Color) -> void:
+	play(blade_prefix + c.anim, 0.04, speed, true)
+	if not weapon: return
+	if not _trail:
+		_trail = BladeTrail.new()
+		weapon.add_child(_trail)
+	_trail.start(skel, anim, c.hit, color, look.get("saber", false))
+
 func play(n: String, blend := 0.15, speed := 1.0, restart := false) -> void:
 	if not library.has_animation(n): return
 	if n == cur and not restart and anim.is_playing():
 		anim.speed_scale = speed
 		return
+	if weapon and blade_prefix != "" and n.begins_with(blade_prefix) != cur.begins_with(blade_prefix):
+		var angle := BladeForms.GRIP if n.begins_with(blade_prefix) else 0.0
+		var grip := Basis(Vector3.BACK, angle) * WEAPON_BASIS
+		if _grip_tween: _grip_tween.kill()
+		_grip_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+		_grip_tween.tween_property(weapon, "quaternion", grip.get_rotation_quaternion(), blend)
 	anim.speed_scale = speed
 	anim.play(n, blend)
 	if restart: anim.seek(0.0, true)

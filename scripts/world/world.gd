@@ -25,7 +25,7 @@ func at(x: float, z: float, dy := 0.0) -> Vector3: return Vector3(x, Terrain.h(x
 
 func build(progress: Callable) -> void:
 	progress.call(0.05, "Raising the mountains")
-	Taiji.prewarm()   # cultivation seal textures, on a worker thread
+	Taiji.prewarm(G.path)   # cultivation seal textures, on a worker thread
 	await get_tree().process_frame
 	var tg := Time.get_ticks_msec()
 	Glow.points = []

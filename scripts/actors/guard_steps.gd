@@ -12,6 +12,15 @@ static func build(lib: AnimationLibrary, skel: Skeleton3D, prefix: String) -> vo
 	# The body is in the common retargeted frame, with +Z forward and +X to the fighter's left.
 	var root := skel.get_bone_parent(skel.find_bone("Hips"))
 	var base := skel.get_bone_global_rest(root) if root >= 0 else Transform3D.IDENTITY
+	var legs := measure_legs(skel)
+	for i in DIRECTIONS.size() + 1:
+		var hold := i == DIRECTIONS.size()
+		var dir := Vector3.ZERO if hold else Vector3(sin(i * SECTOR), 0, cos(i * SECTOR))
+		var name: String = prefix + ("Hold" if hold else DIRECTIONS[i])
+		var clip := _cycle(block, base, skel.motion_scale, legs, dir)
+		lib.add_animation(name, clip)
+
+static func measure_legs(skel: Skeleton3D) -> Array:
 	var legs := []
 	for side: String in ["Left", "Right"]:
 		var thigh := skel.find_bone(side + "UpperLeg")
@@ -24,12 +33,7 @@ static func build(lib: AnimationLibrary, skel: Skeleton3D, prefix: String) -> vo
 			lower = skel.get_bone_rest(foot).origin.length(),
 			ankle = skel.get_bone_global_rest(foot)
 		})
-	for i in DIRECTIONS.size() + 1:
-		var hold := i == DIRECTIONS.size()
-		var dir := Vector3.ZERO if hold else Vector3(sin(i * SECTOR), 0, cos(i * SECTOR))
-		var name: String = prefix + ("Hold" if hold else DIRECTIONS[i])
-		var clip := _cycle(block, base, skel.motion_scale, legs, dir)
-		lib.add_animation(name, clip)
+	return legs
 
 static func _cycle(block: Animation, base: Transform3D, scale: float, legs: Array, dir: Vector3) -> Animation:
 	var hold := dir == Vector3.ZERO
@@ -91,14 +95,14 @@ static func _cycle(block: Animation, base: Transform3D, scale: float, legs: Arra
 				foot.y += 0.105 * scale * pow(sin(PI * u), 2)
 				pitch = 0.16 * sin(TAU * u) * dir.z
 			var yaw := 0.18 * side + dir.x * 0.12
-			_leg(clip, tracks, leg, t, pelvis, hip + pelvis * leg.socket, foot, yaw, pitch)
+			pose_leg(clip, tracks, leg, t, pelvis, hip + pelvis * leg.socket, foot, yaw, pitch)
 	return clip
 
 static func _key(clip: Animation, track: int, t: float, b: Basis) -> void:
 	clip.rotation_track_insert_key(track, t, b.get_rotation_quaternion().normalized())
 
 ## Two-link solve in the plane of the knee. Local +Y follows each bone.
-static func _leg(clip: Animation, tracks: Dictionary, leg: Dictionary, t: float, pelvis: Basis,
+static func pose_leg(clip: Animation, tracks: Dictionary, leg: Dictionary, t: float, pelvis: Basis,
 		socket: Vector3, target: Vector3, yaw: float, pitch: float) -> void:
 	var side: String = leg.side
 	var axis := (target - socket).normalized()
