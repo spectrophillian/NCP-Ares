@@ -6,7 +6,7 @@ func _init() -> void:
 	var rig_script = load("res://scripts/actors/rig.gd")
 	var all := ["mc_fighter", "mc_fighter_f", "mc_righteous", "mc_righteous_f", "mc_beast", "mc_beast_f", "mc_demonic", "mc_demonic_f"]
 	for id: String in all.filter(func(q): return OS.get_cmdline_user_args().is_empty() or q in OS.get_cmdline_user_args()):
-		var r = rig_script.new(); root.add_child(r); r.setup({mh = id, sword = true, female = id.ends_with("_f")})
+		var r = rig_script.new(); root.add_child(r); r.setup({mh = id, sword = true, back_weapon = true, female = id.ends_with("_f")})
 		r.anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		for name in r.anim.get_animation_list():
 			var clip: Animation = r.anim.get_animation(name)

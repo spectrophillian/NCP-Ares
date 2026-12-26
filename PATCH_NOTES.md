@@ -2,6 +2,15 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 26 December 2026, third update: New standing and jumping animations
+
+**New**
+- Your hero stands more naturally: relaxed shoulders, breathing and small shifts of weight, with a separate ready stance when enemies are near.
+- New jumps: a rising leap, a flowing second jump and a hop onto the flying sword, with its own riding stance.
+- You now fall and land with bent knees. You can still move while landing.
+
+Jump height, flight and movement speed are the same as before.
+
 ## 26 December 2026, second update: Path circles and new sword moves
 
 **New**

@@ -219,13 +219,14 @@ func _jump() -> void:
 	if ride: return
 	if not air or swimming:
 		velocity.y = 10.0; air = true; jumps = 1; swimming = false; state = "move"; Sfx.play("dash", -8.0, 1.2)
-		rig.play("Jump", 0.12, 1.0)
+		rig.play("Leap", 0.075, 1.0, true)
 	elif G.realm() > 0 and jumps < 2:
 		velocity.y = 10.5; jumps = 2; state = "move"; Sfx.play("dash", -6.0, 1.4)
 		Fx.ring(global_position, Color("d6fff0"), 1.6, 0.3)
-		rig.play("NinjaJump_Start", 0.05, 1.6, true)
+		rig.play("Cloud_Step", 0.095, 1.0, true)
 	elif G.realm() > 1 and qi > 5.0 * G.qi_k() and state == "move":
 		ride = true; ride_y = global_position.y + 1.0
+		rig.play("Mount", 0.11, 1.0, true)
 		Sfx.play("cast", -6.0, 1.3); Fx.ring(global_position, Color("7fe0ff"), 2.2, 0.3)
 
 ## Y: sheathe the blade on the back (and fight bare-handed) or draw it again.
@@ -690,18 +691,23 @@ func _physics_process(dt: float) -> void:
 			elif wish.length() > 0.1: face(wish, 12.0, dt)
 			if ride:
 				qi -= 5.0 * G.qi_k() * dt; grip = 4.0
-				rig.play("Spell_Simple_Idle", 0.3)
+				if rig.cur != "Mount" or rig.done(): rig.play("Ride", 0.14)
 			elif swimming:
 				grip = 4.5
 				if wish.length() > 0.1: G.add_mast("swim", dt * (1.6 if sprint else 1.0))
 				rig.play("Swim_Fwd" if wish.length() > 0.1 else "Swim_Idle", 0.3, (1.5 if sprint else 1.15) if wish.length() > 0.1 else 1.0)
 			elif air:
 				grip = 5.0
-				if rig.cur != "NinjaJump_Start" or rig.done(): rig.play("Jump", 0.2)
+				# Use vertical speed so stepping off a cliff or ending an air dash
+				# never replays takeoff. Hold the last falling pose on long drops.
+				if rig.cur != "Fall" and (velocity.y < -2.0 or rig.cur not in ["Leap", "Cloud_Step"]):
+					rig.play("Fall", 0.16)
 			elif block:
 				grip = 20.0
 				var horizontal := Vector3(velocity.x, 0, velocity.z)
 				rig.guard(horizontal.rotated(Vector3.UP, -yaw), wish.length() > 0.15 and block_t > 0.12)
+			elif rig.cur == "Land" and rig.pos() < (0.065 if wish.length() > 0.1 else 0.18):
+				pass # movement is still live while the knees absorb the landing
 			elif wish.length() > 0.1:
 				follow = ""
 				if backing: rig.gait_back(Vector2(velocity.x, velocity.z).length(), not G.sheathed)
@@ -932,10 +938,13 @@ func _physics_process(dt: float) -> void:
 	elif not is_on_floor() or velocity.y > 0.0:
 		velocity.y -= GRAV * dt
 	var was_air := air
+	var landing_speed := -velocity.y
 	if state in ["sit", "dead", "train", "breach", "gather"]: velocity.x = 0.0; velocity.z = 0.0
 	move_and_slide()
 	air = not is_on_floor()
 	if was_air and not air:
+		if state == "move" and not swimming and not ride and landing_speed > 4.0:
+			rig.play("Land", 0.055, 1.0, true)
 		jumps = 0; air_dashed = false
 		Fx.burst(global_position + Vector3(0, 0.1, 0), Color("a89878"), 8, 2.0, 0.45, 0.5, 1.0, 0.0, true)
 		Sfx.play("step", -6.0)

@@ -117,6 +117,8 @@ const EYE_Y := 0.098
 const EYE_Z := 0.098
 const MOCAP := "res://assets/chars/mocap.res"
 const GuardSteps := preload("res://scripts/actors/guard_steps.gd")
+const Travel := preload("res://scripts/actors/travel.gd")
+static var _travel := {}
 const BladeForms := preload("res://scripts/actors/blade_forms.gd")
 const BladeTrail := preload("res://scripts/fx/blade_trail.gd")
 var blade_prefix := ""
@@ -154,7 +156,12 @@ func setup(l: Dictionary) -> void:
 	else:
 		anim = AnimationPlayer.new(); model.add_child(anim); anim.root_node = NodePath("..")
 	for lib in anim.get_animation_library_list(): anim.remove_animation_library(lib)
-	anim.add_animation_library("", library)
+	if blade_prefix != "":
+		if not _travel.has(blade_prefix):
+			_travel[blade_prefix] = Travel.new().build(library, skel)
+		anim.add_animation_library("", _travel[blade_prefix])
+	else:
+		anim.add_animation_library("", library)
 	anim.playback_default_blend_time = 0.15
 	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
 	_dress(l)
@@ -924,7 +931,7 @@ func blade_strike(c: Dictionary, speed: float, color: Color) -> void:
 	_trail.start(skel, anim, c.hit, color, look.get("saber", false))
 
 func play(n: String, blend := 0.15, speed := 1.0, restart := false) -> void:
-	if not library.has_animation(n): return
+	if not anim.has_animation(n): return
 	if n == cur and not restart and anim.is_playing():
 		anim.speed_scale = speed
 		return
@@ -963,14 +970,14 @@ func gait(speed: float, armed := false, blend := 0.2) -> void:
 	for i in GAITS.size():
 		if v >= GAITS[i][1] * (0.9 if i == _gait else 1.0): g = i   # a little stickiness at the borders
 	var n: String = GAITS[g][0]
-	if armed and library.has_animation(n.trim_suffix("_Fwd") + "_Sword"): n = n.trim_suffix("_Fwd") + "_Sword"
+	if armed and anim.has_animation(n.trim_suffix("_Fwd") + "_Sword"): n = n.trim_suffix("_Fwd") + "_Sword"
 	n = own(n)
-	if not library.has_animation(n): return
-	var a := library.get_animation(n)
+	if not anim.has_animation(n): return
+	var a := anim.get_animation(n)
 	var k := clampf(v / float(a.get_meta("speed", 5.6)), GAITS[g][2], GAITS[g][3])
 	if not _cadence.is_empty() and a.has_meta("speed"): k *= _cadence[g]
 	if n != cur:
-		var same_step := _gait >= 0 and cur != "" and library.has_animation(cur) and library.get_animation(cur).has_meta("speed")
+		var same_step := _gait >= 0 and cur != "" and anim.has_animation(cur) and anim.get_animation(cur).has_meta("speed")
 		var ph := fposmod(pos() / maxf(length(), 0.01), 1.0) if same_step else 0.0
 		play(n, blend, k)
 		if same_step: anim.seek(ph * a.length, true)
@@ -1000,9 +1007,9 @@ func guard(velocity_local: Vector3, stepping: bool) -> void:
 	var angle := atan2(velocity_local.x, velocity_local.z)
 	var index := posmod(roundi(angle / GuardSteps.SECTOR), GuardSteps.DIRECTIONS.size())
 	var next: String = _guard_prefix + GuardSteps.DIRECTIONS[index]
-	var clip := library.get_animation(next)
+	var clip := anim.get_animation(next)
 	var rate := clampf(speed / float(clip.get_meta("speed")), 0.25, 1.65)
-	if cur != next and holding and library.get_animation(cur).has_meta("speed"):
+	if cur != next and holding and anim.get_animation(cur).has_meta("speed"):
 		var phase := pos() / length()
 		play(next, 0.11, rate)
 		anim.seek(phase * clip.length, true)
@@ -1020,9 +1027,9 @@ func own(n: String) -> String:
 ## Stepping back with the eyes ahead. The clips are stored walking forward and played in reverse.
 func gait_back(speed: float, armed := false) -> void:
 	var n := own("Walk_Back_Sword" if armed else "Walk_Back")
-	if not library.has_animation(n): n = "Walk_Sword" if armed else "Walk"
-	if not library.has_animation(n): return
-	play(n, 0.2, -clampf(speed / maxf(scale.x, 0.1) / float(library.get_animation(n).get_meta("speed", 1.6)), 0.5, 1.75))
+	if not anim.has_animation(n): n = "Walk_Sword" if armed else "Walk"
+	if not anim.has_animation(n): return
+	play(n, 0.2, -clampf(speed / maxf(scale.x, 0.1) / float(anim.get_animation(n).get_meta("speed", 1.6)), 0.5, 1.75))
 	_gait = -1
 
 ## Bodies lean: into a turn, forward when pushing off, back when braking. turn = yaw speed (rad/s), push = acceleration ahead (m/s²).
@@ -1036,7 +1043,7 @@ func pos() -> float:
 	return anim.current_animation_position
 
 func length() -> float:
-	return library.get_animation(cur).length if cur != "" else 0.0
+	return anim.get_animation(cur).length if cur != "" else 0.0
 
 func done() -> bool:
 	return cur == "" or (not anim.is_playing()) or anim.current_animation_position >= length() - 0.001

@@ -223,6 +223,7 @@ F9 debug menu stays on for testers. F8 bug reports go to `%APPDATA%\Godot\app_us
 - Herb-specific recipes (e.g. Barrier-Breaking: 2 Mountain Ginseng + 2 Stoneroot Tuber); the cauldron lists each pill's herbs in green (enough) or red (missing).
 - Swimming mastery (泳): +1% swim speed per level, raised by swimming (faster while sprinting).
 - Circles: `scripts/fx/seal_art.gd` holds the pathless symbols, `path_seals.gd` those of each path, `shaders/cultivation.gdshader` the rims and glow. All on one sheet: `godot --headless --path . -s tools/seal_sheet.gd [-- righteous|demonic|beast]`.
+- Standing, jumping, falling, landing and sword-riding poses of the player: `scripts/actors/travel.gd`, baked per hero. Check: `godot --headless --fixed-fps 60 --path . -- run=travel_test`.
 - Sword combos: `scripts/actors/blade_forms.gd` bakes the jian and dao swings per hero from key poses; `scripts/fx/blade_trail.gd` draws the trail; timings and damage are `COMBO` / `COMBO_DAO` in player.gd. Check: `godot --headless --fixed-fps 60 --path . -- run=blade_test`.
 - Gambling: Gambler Qian at Red Lantern Market. Three-dice Big/Small (1:1, triples lose) or a Triple (30:1), and stone gambling: buy a rough spirit stone and cut it (mostly duds; chips, veins, cores, ancient herbs, a rare Stone Heart ×20 or Immortal's Marrow ×80). Stakes grow with your realm.
 
