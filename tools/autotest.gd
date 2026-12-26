@@ -613,7 +613,7 @@ func _ready() -> void:
 	await shot("elder_phase")
 	for f in m.director.foes: if is_instance_valid(f) and f.zone == "summit": f.queue_free()
 	m.director.foes = m.director.foes.filter(func(f): return is_instance_valid(f) and f.zone != "summit")
-	m.director.boss_engaged = false; p.god = false
+	m.director.boss_engaged = false   # stay protected: his last blows are still in the air, and the climb below needs a living hero
 	await wait(0.2)
 	# batch D1: the endless ladder stays finite and named; zones have fixed foe levels
 	for l in [0, 107, 108, 500, 2000, 9107]:
