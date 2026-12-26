@@ -174,7 +174,7 @@ static func build(world: World) -> void:
 	b.commit()
 	world.fire_spots.append(world.at(Terrain.settlements()[0].pos.x, Terrain.settlements()[0].pos.y, 0.3))
 	if World.valley_remake:   # each sect built after its own mind (sects.gd)
-		for k: String in Sects.PLAN: Sects.build(world, k)
+		for k: String in Sects.PLAN: Sects.build(world, k); await world.get_tree().process_frame
 		return
 	_rival(world, "blood", Color("6a1018"), Color("1a0a0c"))
 	_rival(world, "fang", Color("5a5a3a"), Color("c08a2a"))

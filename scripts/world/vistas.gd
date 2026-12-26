@@ -47,7 +47,7 @@ static func build(w: World) -> void:
 		var out: Vector2 = (v.pos as Vector2).normalized()
 		var yaw := atan2(-out.x, -out.y)                 # facing the valley
 		var B := Basis(Vector3.UP, yaw)
-		if Landmarks.frames.has(v.kind): Landmarks.build(w, v.kind, c, B); _name(w, v, c); continue
+		if Landmarks.frames.has(v.kind): Landmarks.build(w, v.kind, c, B); _name(w, v, c); await w.get_tree().process_frame; continue
 		var b := Builder.new(w, v.n)
 		match v.kind:
 			"spires": _spires(b, c)

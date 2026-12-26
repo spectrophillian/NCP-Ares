@@ -59,13 +59,15 @@ func build(progress: Callable) -> void:
 	progress.call(0.45, "Raising the sect halls")
 	await get_tree().process_frame
 	_sect()
-	_valley()
-	_camp()
-	_shrine()
-	_summit()
+	await get_tree().process_frame   # a frame between places keeps the loading screen alive on slow phones
+	_valley(); _camp(); _shrine(); _summit()
+	progress.call(0.5, "Raising the outer sects")
+	await get_tree().process_frame
 	var to := Time.get_ticks_msec()
-	Outlands.build(self)
-	Vistas.build(self)
+	await Outlands.build(self)
+	progress.call(0.55, "Carving the great sights")
+	await get_tree().process_frame
+	await Vistas.build(self)
 	if valley_remake: Grounds.build(self)
 	folk = Outlands.folk_of(self) + Outlands.path_folk(self)
 	print("outlands in %d ms" % (Time.get_ticks_msec() - to))
