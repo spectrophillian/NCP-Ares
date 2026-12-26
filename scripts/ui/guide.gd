@@ -18,11 +18,13 @@ const PAGES := [
 	["qi", "Qi and realms", [
 		"Your Qi realm sets your strike and unlocks arts. There are 12 realms of 9 stages, from Mortal to Golden Immortal.",
 		"Meditate (C) to gather qi. Spirit arrays multiply it: the Sect Spirit Array ×2, the Pine Glade ×4, the Ley Font ×10, the Summit ×25 and the Cloud Sea Terrace ×80. The stronger arrays need a higher realm.",
+		"Every landmark has one ground of its own. To sit at: the tea house ×2, the old well west of the sect, Willow Ford and Fangroot ×4, Misty Hollow and the Dragon-Spine Terraces ×10, the pagoda lake and the Blood River Sect ×25, the palm of the Carved Sage ×80.",
 		"Kills leave essence. Meditating also refines that essence into qi.",
 		"When the bar is full, hold still and break through (B). It takes a few seconds; moving abandons it."]],
 	["body", "Body training", [
 		"Your Body realm sets most of your health. It has 12 realms of 9 stages, from Skin Tempering to Undying Body.",
 		"Train (T) to raise it. Training grounds multiply it: the Sect Training Yard ×1.5, the Cold Torrent Ford ×3, the Ember Spring ×6, the Scorched Ridge ×15 and the Frost Pass ×40. A ground above your body realm only hurts you.",
+		"Other landmarks have a ring to train in: Pine Crossing ×3, Red Lantern Market and Ashen Hamlet ×6, the Hanging Cloud Monastery and the Long Wall ×15, the Stone Forest ×40. Bandits hold the one at Black Ridge (×3) and the Iron Fang the one before their hall (×15).",
 		"Landing hits, taking blows and kills also train the body.",
 		"Training builds fatigue. See Fatigue."]],
 	["fatigue", "Fatigue", [
@@ -33,12 +35,13 @@ const PAGES := [
 	["break", "Breakthroughs and tribulation", [
 		"Meditating slowly raises your Max Qi; training slowly raises your Max Health. Each stage has a hard requirement (Max Qi 61 to leave Mortal I, about ×1.38 a stage and ×49 a realm; Max Health 50, about ×1.12 a stage and ×5.7 a realm). The bars under your health and qi show how far you are.",
 		"Once you meet the requirement, press B to break through (Shift+B for the body). It never fails. Better rings and some pills make the channelling quicker.",
-		"Pills that raise Max Qi (Qi Sea) or Max Health (Vitality) count towards the requirement, so a strong one can carry you over several stages at once.",
+		"Pills that raise Max Qi (Qi Sea) or Max Health (Vitality) count towards the requirement, except on the ninth stage: you enter a new realm on your own strength alone. If a pill carried you up a stage, pills count again only once your own strength has caught up with it.",
 		"The last stage of every realm calls a Heavenly Tribulation: lightning falls on glowing circles around you. Keep moving and survive every strike to enter the next realm.",
 		"A Thunder Ward pill, brewed or bought from Alchemist Lu, makes the next tribulation's lightning weaker. Your strongest one is swallowed by itself.",
 		"Breakthroughs cost you: qi for the qi ladder, health for the body. The cost grows with every stage and realm (shown when the bar is full).",
 		"After a breakthrough you go straight back to what you were doing: meditating or training.",
-		"Past the requirement you keep gathering at about a third of the speed: enough Max Qi or Max Health for the next stages too means a breakthrough leaps them all, but never a tribulation.",
+		"Past the requirement you keep gathering at a fifth of the speed. A great surplus makes a breakthrough skip stages: one if you are as strong as someone 2 stages ahead, two if 6 ahead, three if 12 ahead. Three is the most.",
+		"No realm can be skipped, on either ladder: every leap stops at the ninth stage, and entering a new realm is always a breakthrough of its own.",
 		"A seal turns beneath you while you cultivate: qi seals for meditation, body seals for training. It gains a ring and grows with every realm. Scroll out to see it whole.",
 		"Flying from a tribulation (on the sword, or hanging high in the air) brings Heaven's Wrath: twice the strikes, twice as fast, twice as wide, three times the bolts."]],
 	["combat", "Combat", [

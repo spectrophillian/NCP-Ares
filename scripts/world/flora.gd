@@ -120,6 +120,7 @@ static func wild(x: float, z: float, max_slope := 0.45) -> bool:
 	if Vector2(x, z).distance_to(Terrain.CAMP) < 32.0: return false
 	if Vector2(x, z).distance_to(Terrain.SHRINE) < 30.0: return false
 	if Vector2(x, z).distance_to(Terrain.SUMMIT) < 34.0: return false
+	for q: Array in Grounds.sites: if Vector2(x, z).distance_squared_to(q[0]) < q[1] * q[1]: return false
 	if absf(x) < 12.0 and z > Terrain.STAIR_TOP.y - 4 and z < Terrain.STAIR_BOT.y + 8: return false
 	if Vector2(x, z).distance_to(Vector2(30, 75)) < 16.0: return false
 	if Vector2(x, z).length() > 540.0:
@@ -276,7 +277,7 @@ class GrassField extends Node3D:
 	func _ready() -> void:
 		blade = _blade_mesh()
 		mat = ShaderMaterial.new(); mat.shader = preload("res://shaders/grass.gdshader")
-		mat.set_shader_parameter("macro", macro)
+		mat.set_shader_parameter("macro", macro); mat.set_shader_parameter("blight", World.blight); mat.set_shader_parameter("snow_zone", Vector3(60, 300, 120) if World.valley_remake else Vector3.ZERO)
 		mat.set_shader_parameter("clump_tex", _clump_tex())
 		mat.set_shader_parameter("fade_start", (RADIUS - 1.5) * CELL); mat.set_shader_parameter("fade_end", (RADIUS - 0.3) * CELL)
 
@@ -313,14 +314,16 @@ class GrassField extends Node3D:
 		var buf := PackedFloat32Array(); buf.resize(int(PER_CELL * density) * 12)
 		var n := 0
 		var ox := c.x * CELL; var oz := c.y * CELL
+		var bare: Array = (World.bare + World.mown).filter(func(q): return (q[0] as Vector2).distance_to(Vector2(ox + CELL * 0.5, oz + CELL * 0.5)) < q[1] + CELL * 0.75)
 		for i in int(PER_CELL * density):
 			var x := ox + r.randf() * CELL; var z := oz + r.randf() * CELL
 			var hh := Terrain.h(x, z)
-			if hh < 0.9: continue
+			if hh < 0.9 or hh < Terrain.water(x, z) + 0.1: continue
 			var sp := Terrain.splat.get_pixel(clampi(int((x + Terrain.HALF) / Terrain.RES), 0, Terrain.N - 1), clampi(int((z + Terrain.HALF) / Terrain.RES), 0, Terrain.N - 1))
 			var keep := 1.0 - sp.r * 1.4 - sp.b * 2.0 - sp.a * 2.0 - sp.g * 0.75
 			if Terrain.in_sect(x, z, 1.02): continue   # paved compound: no grass at all
 			if Vector2(x - Terrain.SUMMIT.x, z - Terrain.SUMMIT.y).length() < 42.0: continue
+			if not bare.is_empty() and bare.any(func(q): return (q[0] as Vector2).distance_squared_to(Vector2(x, z)) < q[1] * q[1]): continue
 			if r.randf() > keep: continue
 			var nrm := Terrain.normal(x, z)
 			if nrm.y < 0.8: continue

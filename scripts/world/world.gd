@@ -4,6 +4,17 @@ extends Node3D
 
 ## The redesigned Azure Cloud Sect (scripts/world/azure_sect.gd) is the default; `-- sect_classic` builds the original.
 var sect_remake := not "sect_classic" in OS.get_cmdline_user_args()
+## The summit, tea house, shrine and floating isles in the same style (scripts/world/inner_valley.gd, isles.gd);
+## `-- valley_classic` builds the originals.
+static var valley_remake := not "valley_classic" in OS.get_cmdline_user_args()
+## Built-over ground, [centre, radius]: no grass grows, no herbs sprout and no foes appear there.
+static var bare := []
+static var mown := []   # as bare, but only for the grass
+## Ground gone to ash: x, z, radius (0: none). See the terrain and grass shaders.
+static var blight := Vector3.ZERO
+static func is_bare(x: float, z: float) -> bool:
+	for q in bare: if (q[0] as Vector2).distance_squared_to(Vector2(x, z)) < q[1] * q[1]: return true
+	return false
 var atmo: Atmosphere
 var terrain: Terrain
 var flora: Flora
@@ -28,7 +39,7 @@ func build(progress: Callable) -> void:
 	Taiji.prewarm(G.path)   # cultivation seal textures, on a worker thread
 	await get_tree().process_frame
 	var tg := Time.get_ticks_msec()
-	Glow.points = []
+	Glow.points = []; bare = []; mown = []; blight = Vector3.ZERO
 	Isles.clear()
 	Terrain.generate()
 	print("terrain generated in %d ms" % (Time.get_ticks_msec() - tg))
@@ -55,6 +66,7 @@ func build(progress: Callable) -> void:
 	var to := Time.get_ticks_msec()
 	Outlands.build(self)
 	Vistas.build(self)
+	if valley_remake: Grounds.build(self)
 	folk = Outlands.folk_of(self) + Outlands.path_folk(self)
 	print("outlands in %d ms" % (Time.get_ticks_msec() - to))
 	_mist()
@@ -69,6 +81,7 @@ func build(progress: Callable) -> void:
 	Glow.build(self)
 	atmo.apply_gfx()   # view distance reaches the trees and grass placed above
 	await get_tree().process_frame
+	await _free_herbs()
 
 func _terrain_mat() -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/terrain.gdshader")
@@ -117,20 +130,24 @@ func _far_mountains() -> void:
 		add_child(mi)
 
 # ───────────── the sect ─────────────
-func _array(pos: Vector3, radius: float, mult: float, col := Color("73f2c6"), title := "Spirit Array", req := 0) -> void:
+## `look` fits the dais to its place: rim (a material), tex / tint / scale / grime of its top, motif (see the shader), dark, light.
+func _array(pos: Vector3, radius: float, mult: float, col := Color("73f2c6"), title := "Spirit Array", req := 0, look := {}) -> void:
+	var rim: Material = look.get("rim", Mats.court_floor())
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/array.gdshader")
-	m.set_shader_parameter("stone_d", load("res://assets/textures/monastery_stone_floor/monastery_stone_floor_diff.jpg"))
+	m.set_shader_parameter("stone_d", load("res://assets/textures/%s/%s_diff.jpg" % [look.get("tex", "monastery_stone_floor"), look.get("tex", "monastery_stone_floor")]))
+	for q: Array in [["tint", "stone_tint"], ["scale", "tex_scale"], ["grime", "grime"], ["motif", "motif"], ["dark", "ink_dark"], ["light", "ink_light"]]:
+		if look.has(q[0]): m.set_shader_parameter(q[1], look[q[0]])
 	m.set_shader_parameter("glow_col", col)
 	var c := CylinderMesh.new(); c.top_radius = radius; c.bottom_radius = radius + 0.3; c.height = 0.5; c.radial_segments = 64
 	var mi := MeshInstance3D.new(); mi.mesh = c; mi.position = pos + Vector3(0, 0.1, 0)
-	mi.set_surface_override_material(0, Mats.court_floor())
+	mi.set_surface_override_material(0, rim)
 	add_child(mi)
 	var top := PlaneMesh.new(); top.size = Vector2(radius * 2, radius * 2)
 	var tmi := MeshInstance3D.new(); tmi.mesh = top; tmi.material_override = m; tmi.position = pos + Vector3(0, 0.36, 0)
 	add_child(tmi)
 	# sloped stone rim so the dais can be walked onto (the player has no step-up)
 	var bev := CylinderMesh.new(); bev.top_radius = radius + 0.32; bev.bottom_radius = radius + 1.6; bev.height = 0.34; bev.radial_segments = 48
-	var bmi := MeshInstance3D.new(); bmi.mesh = bev; bmi.position = pos + Vector3(0, 0.17, 0); bmi.material_override = Mats.court_floor(); add_child(bmi)
+	var bmi := MeshInstance3D.new(); bmi.mesh = bev; bmi.position = pos + Vector3(0, 0.17, 0); bmi.material_override = rim; add_child(bmi)
 	var hull := PackedVector3Array()
 	for k in 32:
 		var a := k * TAU / 32.0
@@ -272,7 +289,7 @@ func _sect() -> void:
 	# meditation arrays: sect array doubles refinement; a small one at the summit
 	_array(Vector3(0, cy + 0.15, -140), 7.0, 2.0, Color("73f2c6"), "Sect Spirit Array", 0)
 	# training yard: dummies to strike while refining the body
-	_train_ring(Vector3(24, cy + 0.15, -122), 6.0, Color("ffb070"), "Sect Training Yard", 1.5, 0, 0.8, false)
+	_train_ring(Vector3(24, cy + 0.15, -122), 6.0, Color("ffb070"), "Sect Training Yard", 1.5, 0, 0.8, false, not valley_remake)
 	for i in 3: _dummy(Vector3(20 + i * 4.0, cy + 0.15, -125 + (i % 2) * 2.0), PI * 0.5 * (i - 1) * 0.3)
 	npc_spots.elder = Transform3D(Basis(Vector3.UP, 0.0), Vector3(1.9, cy + 1.3, -194.2))   # on the main hall platform (top cy + 1.29), between the front columns
 	npc_spots.alchemist = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-32.5, cy + 0.15, -155))
@@ -385,6 +402,7 @@ func _valley() -> void:
 	var rz := Terrain.river_z(0.0)
 	var a := at(0, rz - 17.0); var c := at(0, rz + 17.0)
 	b.bridge(a + Vector3(0, -0.2, 0), c + Vector3(0, -0.2, 0), 5.5, 3.5)
+	if valley_remake: b.commit(); InnerValley.tea_house(self); return
 	# the tea house stands on a slope: a stone plinth from below the lowest ground up to a level floor above the highest
 	var lo := 1e9; var hi := -1e9
 	for ix in 5:
@@ -465,21 +483,22 @@ func _camp() -> void:
 ## the shrine (ghost fire) and the summit (blood fire).
 func _more_lights() -> void:
 	var b := Builder.new(self, "Lights")
-	b.brazier(at(9.0, 64.0)); b.brazier(at(3.0, 68.5))
+	if not valley_remake: b.brazier(at(9.0, 64.0)); b.brazier(at(3.0, 68.5))
 	for sx: float in [-1.0, 1.0]: b.brazier(at(18.0 + sx * 6.0, 42.0))
 	b.beacon(at(26.0, 30.0), Color("ffb060"))
 	var sh := Terrain.SHRINE
-	for k in 4:
+	for k in (0 if valley_remake else 4):
 		var a := k * TAU / 4.0 + 0.4
 		b.brazier(at(sh.x + cos(a) * 18.0, sh.y + sin(a) * 18.0), Color("b070ff"))
 	var su := Terrain.SUMMIT
-	for k in 8:
+	for k in (0 if valley_remake else 8):
 		var a := k * TAU / 8.0 + 0.2
 		var p := Vector3(su.x + cos(a) * 30.0, Terrain.SUMMIT_H, su.y + sin(a) * 30.0)
 		b.brazier(p, Color("ff3020"))
 	b.commit(false)
 
 func _shrine() -> void:
+	if valley_remake: InnerValley.shrine(self); return
 	var b := Builder.new(self, "Shrine")
 	var c := at(Terrain.SHRINE.x, Terrain.SHRINE.y)
 	var st := Mats.pbr("mossy_stone_wall", 2.0, Color("9a948a"))
@@ -515,6 +534,10 @@ func _shrine() -> void:
 
 # ───────────── Summit of Severed Clouds ─────────────
 func _summit() -> void:
+	if valley_remake:
+		InnerValley.summit(self)
+		_array(at(Terrain.SUMMIT.x, Terrain.SUMMIT.y) + Vector3(0, 0.05, -4), 5.0, 25.0, Color("ffd35a"), "Summit Golden Array", 3)
+		return
 	var b := Builder.new(self, "Summit")
 	var c := at(Terrain.SUMMIT.x, Terrain.SUMMIT.y)
 	var st := Mats.pbr("monastery_stone_floor", 3.0, Color("b9b3a7"))
@@ -590,6 +613,7 @@ func _summit_arena(c: Vector3, st: Material) -> void:
 
 ## Stone steps up the Frost Pass stairways (the terrain beneath is the graded walking surface).
 func _frost_stairs() -> void:
+	if valley_remake: InnerValley.mountain_stairs(self); return
 	var b := Builder.new(self, "FrostStairs")
 	var st := Mats.pbr("monastery_stone_floor", 2.0, Color("c8ccd0"))
 	for rp in Terrain.FROST_RAMPS:
@@ -641,10 +665,22 @@ func _mist() -> void:
 ## Qi zones and body zones out in the valley. Harder places need a higher realm and pay far more.
 func _cultivation_sites() -> void:
 	npc_spots.veiled = Transform3D(Basis(Vector3.UP, PI * 0.8), at(188.0, 119.0, 0.05))
-	_array(at(234.7, -52.3, -0.1), 5.0, 4.0, Color("9ff0a8"), "Whispering Pine Glade", 1)
-	_array(at(194.0, 125.3, -0.1), 5.0, 10.0, Color("ff6a8a"), "Sunken Ley Font", 2)
+	_array(at(234.7, -52.3, -0.1), 5.0, 4.0, Color("9ff0a8"), "Whispering Pine Glade", 1, Grounds.look("glade"))
+	_array(at(194.0, 125.3, -0.1), 5.0, 10.0, Color("ff6a8a"), "Sunken Ley Font", 2, Grounds.look("font"))
 	# the Cloud Sea Terrace floats east of the sect: reach it on the sword
 	var tp := Vector3(120, 96, -150)
+	if valley_remake: SkyIsle.terrace(self, tp)
+	else: _terrace_classic(tp)
+	_array(tp + Vector3(0, -0.25, 0), 6.0, 80.0, Color("bfe8ff"), "Cloud Sea Terrace", 5, Grounds.look("sky"))
+	var own := not valley_remake   # the old posts; the remake's places mark their own rings
+	_train_ring(at(-28.3, 7.5), 6.0, Color("9fd8ff"), "Cold Torrent Ford", 3.0, 1, 1.0, false, own)
+	_train_ring(at(94.0, 102.8), 6.0, Color("ff9a5a"), "Ember Spring", 6.0, 2, 1.2, true, own)
+	_train_ring(at(-223.5, 279.0), 7.0, Color("ff5a2a"), "Scorched Ridge", 15.0, 3, 1.5, true, own)
+	_train_ring(at(36.0, 278.0), 7.0, Color("dff4ff"), "Frost Pass", 40.0, 5, 1.8, false, own)
+	if valley_remake: Grounds.open(self)
+	_frost_stairs()
+
+func _terrace_classic(tp: Vector3) -> void:
 	var b := Builder.new(self, "Terrace")
 	var rock := Mats.pbr("cliff_side", 2.0, Color("9a948a"))
 	b.cyl(10.5, 10.0, 2.4, tp + Vector3(0, -1.2, 0), Mats.wall_stone(), 20, true)
@@ -655,12 +691,6 @@ func _cultivation_sites() -> void:
 		b.box(Vector3(0.9, 3.6, 0.9), tp + Vector3(cos(a) * 9.3, 1.8, sin(a) * 9.3), Mats.wall_stone(), a, true)
 		b.box(Vector3(1.2, 0.3, 1.2), tp + Vector3(cos(a) * 9.3, 3.75, sin(a) * 9.3), Mats.gold(), a, false)
 	b.commit()
-	_array(tp + Vector3(0, -0.25, 0), 6.0, 80.0, Color("bfe8ff"), "Cloud Sea Terrace", 5)
-	_train_ring(at(-28.3, 7.5), 6.0, Color("9fd8ff"), "Cold Torrent Ford", 3.0, 1, 1.0, false)
-	_train_ring(at(94.0, 102.8), 6.0, Color("ff9a5a"), "Ember Spring", 6.0, 2, 1.2, true)
-	_train_ring(at(-223.5, 279.0), 7.0, Color("ff5a2a"), "Scorched Ridge", 15.0, 3, 1.5, true)
-	_train_ring(at(36.0, 278.0), 7.0, Color("dff4ff"), "Frost Pass", 40.0, 5, 1.8, false)
-	_frost_stairs()
 
 ## Treasure chests and herb patches. Chest ids are stable so their refill times survive in the save.
 func _pickups() -> void:
@@ -678,7 +708,7 @@ func _pickups() -> void:
 	for k in Terrain.PATH_HALLS:
 		var hp: Vector2 = Terrain.PATH_HALLS[k].pos
 		var hb := Basis(Vector3.UP, atan2(-hp.x, -hp.y))
-		ways.append(["hall_" + k, Terrain.PATH_HALLS[k].n, at(hp.x, hp.y) + hb * Vector3(4.0, 0, 18.0)])
+		ways.append(["hall_" + k, Terrain.PATH_HALLS[k].n, Sects.spot(k, Sects.PLAN[k].way.x, Sects.PLAN[k].way.y) if valley_remake else at(hp.x, hp.y) + hb * Vector3(4.0, 0, 18.0)])
 	for wy in ways:
 		var ws := Pickup.new(); add_child(ws); ws.setup_waystone(wy[0], wy[2], wy[1]); pickups.append(ws)
 	for c in chests:
@@ -708,17 +738,36 @@ func _pickups() -> void:
 			for tries in 30:
 				var a := randf() * TAU; var r := randf_range(2.0, pt[1])
 				var x: float = pt[0].x + cos(a) * r; var z: float = pt[0].y + sin(a) * r
-				if h(x, z) < 0.6 or Terrain.in_sect(x, z, 1.4): continue
+				if h(x, z) < Terrain.water(x, z) + 0.6 or Terrain.in_sect(x, z, 1.4) or is_bare(x, z): continue
 				var hp := Pickup.new(); add_child(hp)
 				var kinds: Array = pt[2]
-				hp.setup_herb("herb%d" % n, at(x, z, -0.02), kinds[randi() % kinds.size()], pt[4])
+				hp.setup_herb("herb%d" % n, at(x, z, -0.02), kinds[randi() % kinds.size()], pt[4]); hp.set_meta("patch", pt)
 				pickups.append(hp); n += 1
 				break
 
-func _train_ring(pos: Vector3, r: float, col: Color, title: String, mult: float, req: int, tire: float, smoke: bool) -> void:
+## Herbs sprout at random: one that came up inside a wall, or walled in on most sides, comes up elsewhere in its patch.
+func _free_herbs() -> void:
+	await get_tree().physics_frame; await get_tree().physics_frame   # the new walls are solid from here on
+	var space := get_world_3d().direct_space_state; var body := CapsuleShape3D.new(); body.radius = 0.45; body.height = 1.7
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = body; q.collision_mask = 1
+	var free := func(p: Vector3) -> bool:
+		var open := 0
+		for i in 12:   # can somebody stand beside it?
+			var o := Vector2(p.x, p.z) + Vector2.from_angle(i * TAU / 12.0) * 1.4; q.transform = Transform3D(Basis.IDENTITY, Vector3(o.x, h(o.x, o.y) + 1.1, o.y))   # not on a slope too steep to stand on either
+			if Terrain.normal(o.x, o.y).y > 0.85 and space.intersect_shape(q, 1).is_empty(): open += 1
+		q.transform = Transform3D(Basis.IDENTITY, p + Vector3(0, 1.1, 0)); return open >= 7 and space.intersect_shape(q, 1).is_empty()
+	for hp in pickups:
+		if hp.kind != "herb" or not hp.has_meta("patch") or free.call(hp.position): continue
+		var pt: Array = hp.get_meta("patch")
+		for tries in 150:
+			var o: Vector2 = pt[0] + Vector2.from_angle(randf() * TAU) * randf_range(2.0, pt[1] * (1.0 + tries / 100.0)); var p := at(o.x, o.y, -0.02)
+			if p.y < Terrain.water(o.x, o.y) + 0.6 or Terrain.in_sect(o.x, o.y, 1.4) or is_bare(o.x, o.y) or not free.call(p): continue
+			hp.position = p; break
+
+func _train_ring(pos: Vector3, r: float, col: Color, title: String, mult: float, req: int, tire: float, smoke: bool, posts := true) -> void:
 	var b := Builder.new(self, title)
 	var cap := Mats.glow(col, 2.0)
-	for k in 10:
+	for k in (10 if posts else 0):   # without posts, the place marks its own ring (see Grounds)
 		var a := k * TAU / 10.0
 		var p := Vector3(pos.x + cos(a) * r, 0, pos.z + sin(a) * r)
 		# planted in the ground: from below the lowest ground round its foot to 1.3 m above its own ground
@@ -784,16 +833,14 @@ func _zones() -> void:
 		{id = "pass_high", lvr = [49, 54], pos = Vector2(86, 300), r = 9.0, kinds = ["frostfox", "icewraith", "icewraith"], max = 5, lv = 5, min = 45, shelf = true},
 	] + Outlands.zones()
 
-## The richest qi zone you can draw on, and the harshest training ground you can bear (Qi Sense).
-func best_qi_zone() -> Dictionary:
-	var best := {}
-	for a in arrays:
-		if G.realm() >= a.req and (not a.has("path") or a.path == G.path) and (best.is_empty() or a.mult > best.mult): best = a
-	return best
-func best_train_zone() -> Dictionary:
-	var best := {}
-	for z in train_zones:
-		if G.brealm() >= z.req and (not z.has("path") or z.path == G.path) and (best.is_empty() or z.mult > best.mult): best = z
+## The richest qi zone you can draw on, and the harshest training ground you can bear (Qi Sense). Of equals, the nearest.
+func best_qi_zone() -> Dictionary: return _best(arrays, G.realm())
+func best_train_zone() -> Dictionary: return _best(train_zones, G.brealm())
+func _best(zones: Array, realm: int) -> Dictionary:
+	var best := {}; var me: Vector3 = Main.I.player.global_position if Main.I and Main.I.player else Vector3.ZERO
+	for z in zones:
+		if realm < z.req or (z.has("path") and z.path != G.path): continue
+		if best.is_empty() or z.mult > best.mult or (z.mult == best.mult and me.distance_squared_to(z.pos) < me.distance_squared_to(best.pos)): best = z
 	return best
 
 var _beacons := []

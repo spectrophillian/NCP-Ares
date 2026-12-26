@@ -160,6 +160,10 @@ static func _raw(x: float, z: float, n1: FastNoiseLite, n2: FastNoiseLite, n3: F
 		for v in Vistas.list():
 			var e5 := p.distance_to(v.pos) / Vistas.R
 			if e5 < 1.6: h = lerpf(_site_h(v.pos, n1, n2) + 1.0, h, _ss(0.8, 1.5, e5))
+		h = Landmarks.shape(p, h, n2, n3)   # the great sights and the outer sects carve their own land
+	for q: Array in Grounds.levels:   # and for the training and cultivation grounds that lie on open slopes
+		var e6: float = p.distance_to(q[0]) / q[1]
+		if e6 < 1.7: h = lerpf(q[2], h, _ss(1.0, 1.7, e6))
 	return h
 
 static func build_paths() -> void:
@@ -183,8 +187,10 @@ static func build_paths() -> void:
 	# the ring road around the outer lands, through every settlement and both rival sects
 	var stops := []
 	for t in tw: stops.append(t.pos)
-	stops.append(SECT_HOMES.blood.pos); stops.append(SECT_HOMES.fang.pos)
-	for k in PATH_HALLS: stops.append(PATH_HALLS[k].pos)
+	for c: Vector2 in [SECT_HOMES.blood.pos, SECT_HOMES.fang.pos] + PATH_HALLS.values().map(func(q): return q.pos):
+		var gate := c - c.normalized() * 44.0 if World.valley_remake else c   # past the sects' gates, not through their halls
+		stops.append(gate)
+		if gate != c: paths.append(road.call([gate, c - c.normalized() * 34.0]))
 	stops.sort_custom(func(a, b): return a.angle() < b.angle())
 	for i in stops.size():
 		var a: Vector2 = stops[i]; var b: Vector2 = stops[(i + 1) % stops.size()]
@@ -222,6 +228,9 @@ static func generate() -> void:
 	var n3 := FastNoiseLite.new(); n3.seed = 21; n3.frequency = 0.006; n3.fractal_octaves = 5; n3.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	build_paths(); _stamp_paths()
 	Vistas.list()   # built here, once: the height rows below read it from many threads at once
+	var raw := func(p: Vector2) -> float: return _raw(p.x, p.y, n1, n2, n3)
+	Landmarks.frames = {}; Grounds.levels = []
+	Landmarks.survey(raw); Grounds.survey(raw)
 	# rows on worker threads: each writes its own row array, joined afterwards
 	_rows.resize(N)
 	var task := WorkerThreadPool.add_group_task(Terrain._height_row.bind(n1, n2, n3), N, -1, true, "terrain heights")
@@ -270,6 +279,14 @@ static func h(x: float, z: float) -> float:
 	var k := iz * N + ix
 	return lerpf(lerpf(heights[k], heights[k + 1], u), lerpf(heights[k + N], heights[k + N + 1], u), v)
 
+## The water's level at x, z: a lake's where one lies, the river's everywhere else.
+static func water(x: float, z: float) -> float:
+	for q in Landmarks.lakes:
+		if absf(x - q.p.x) > q.r or absf(z - q.p.y) > q.r: continue
+		var l := Landmarks.local(Landmarks.frames[q.kind], Vector2(x, z))
+		if Landmarks.shore(q.kind, l.x, l.y) < 0.5: return q.y
+	return WATER
+
 static func normal(x: float, z: float) -> Vector3:
 	return Vector3(h(x - 1, z) - h(x + 1, z), 2.0, h(x, z - 1) - h(x, z + 1)).normalized()
 
@@ -315,6 +332,7 @@ static func _splat_row(iz: int, n2: FastNoiseLite) -> void:
 				for k in ["blood", "fang"]: paved = maxf(paved, 1.0 - _ss(RIVAL_R * 0.7, RIVAL_R * 0.82, p.distance_to(SECT_HOMES[k].pos)))
 				for k in PATH_HALLS: paved = maxf(paved, 1.0 - _ss(RIVAL_R * 0.7, RIVAL_R * 0.82, p.distance_to(PATH_HALLS[k].pos)))
 				for v in Vistas.list(): paved = maxf(paved, 1.0 - _ss(Vistas.R * 0.75, Vistas.R * 0.9, p.distance_to(v.pos)))
+				river = maxf(river, Landmarks.strand(p)); paved *= 1.0 - river
 			var col := Color(maxf(road * 0.95, shrine * 0.5 * fn), forest * (1.0 - road), paved, river)
 			row[ix * 4] = col.r8; row[ix * 4 + 1] = col.g8; row[ix * 4 + 2] = col.b8; row[ix * 4 + 3] = col.a8
 	_rows[iz] = row
@@ -369,6 +387,7 @@ func build(mat: Material) -> void:
 			var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], coarse)
 			var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # self-shadowing acnes under vertex lighting
+			if not Landmarks.frames.is_empty() and Landmarks.fine(Vector2(cx, cz) * CHUNK * RES - Vector2(HALF, HALF), CHUNK * RES): mi.lod_bias = 6.0   # carved ground: its ledges must not melt in the distance
 			mi.visibility_range_end = 1000.0   # past this the fog has swallowed it (scaled by the view-distance option)
 			add_child(mi)
 	var body := StaticBody3D.new(); body.name = "TerrainBody"; body.collision_layer = 1

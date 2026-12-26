@@ -47,6 +47,7 @@ static func build(w: World) -> void:
 		var out: Vector2 = (v.pos as Vector2).normalized()
 		var yaw := atan2(-out.x, -out.y)                 # facing the valley
 		var B := Basis(Vector3.UP, yaw)
+		if Landmarks.frames.has(v.kind): Landmarks.build(w, v.kind, c, B); _name(w, v, c); continue
 		var b := Builder.new(w, v.n)
 		match v.kind:
 			"spires": _spires(b, c)
@@ -59,10 +60,13 @@ static func build(w: World) -> void:
 		b.paifang(c + B * Vector3(0, 0, 26.0), yaw, 9.0, 7.0)
 		for s in [-1.0, 1.0]: b.brazier(c + B * Vector3(s * 6.0, 0, 24.0))
 		b.commit()
-		var lb := Label3D.new(); lb.text = v.n; lb.position = c + Vector3(0, 16.0, 0); lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lb.font_size = 96; lb.pixel_size = 0.03; lb.modulate = Color("f6eddb"); lb.outline_size = 18; lb.outline_modulate = Color(0, 0, 0, 0.8)
-		lb.visibility_range_end = 700.0
-		w.add_child(lb)
+		_name(w, v, c)
+
+static func _name(w: World, v: Dictionary, c: Vector3) -> void:
+	var lb := Label3D.new(); lb.text = v.n; lb.position = c + Vector3(0, 16.0, 0); lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lb.font_size = 96; lb.pixel_size = 0.03; lb.modulate = Color("f6eddb"); lb.outline_size = 18; lb.outline_modulate = Color(0, 0, 0, 0.8)
+	lb.visibility_range_end = 700.0
+	w.add_child(lb)
 
 static func _on_ground(p: Vector3) -> Vector3:
 	return Vector3(p.x, Terrain.h(p.x, p.z), p.z)
@@ -76,9 +80,13 @@ static func _spires(b: Builder, c: Vector3) -> void:
 		var a := float(i) / 22.0 * TAU + rng.randf_range(-0.1, 0.1)
 		var rr := rng.randf_range(25.0, 40.0)
 		var p := _on_ground(c + Vector3(cos(a) * rr, 0, sin(a) * rr))
+		var here: bool = Grounds.taken(p.x, p.z, 4.0)   # a gap where the pole yard stands
 		var h := rng.randf_range(16.0, 46.0); var r0 := rng.randf_range(2.6, 4.8)
-		b.cyl(r0 * rng.randf_range(0.45, 0.7), r0, h, p + Vector3(0, h * 0.5 - 1.0, 0), rock, 7, true)
-		for k in 2: b.cyl(0.0, rng.randf_range(1.0, 1.8), rng.randf_range(2.5, 4.0), p + Vector3(rng.randf_range(-0.8, 0.8), h + 0.6 + k * 0.4, rng.randf_range(-0.8, 0.8)), pine, 6, false)
+		var top := r0 * rng.randf_range(0.45, 0.7)
+		if not here: b.cyl(top, r0, h, p + Vector3(0, h * 0.5 - 1.0, 0), rock, 7, true)
+		for k in 2:
+			var w0 := rng.randf_range(1.0, 1.8); var h0 := rng.randf_range(2.5, 4.0); var o := Vector3(rng.randf_range(-0.8, 0.8), h + 0.6 + k * 0.4, rng.randf_range(-0.8, 0.8))
+			if not here: b.cyl(0.0, w0, h0, p + o, pine, 6, false)
 
 ## Rice terraces stepping up a hill behind the grounds, water shining on every step.
 static func _terraces(b: Builder, c: Vector3, B: Basis) -> void:
@@ -91,7 +99,7 @@ static func _terraces(b: Builder, c: Vector3, B: Basis) -> void:
 		var y := Terrain.h(hc.x, hc.z) + i * hh
 		b.cyl(rr, rr + 0.6, hh, Vector3(hc.x, y + hh * 0.5 - 0.6, hc.z), earth, 30, true)
 		b.cyl(rr - 0.7, rr - 0.7, 0.06, Vector3(hc.x, y + hh - 0.55, hc.z), paddy if i % 2 == 0 else rice, 30, false)
-	b.pavilion(hc + Vector3(0, Terrain.h(hc.x, hc.z) - hc.y + 8 * 1.3 - 0.6, 0), 3.0, 3.0)
+	if not World.valley_remake: b.pavilion(hc + Vector3(0, Terrain.h(hc.x, hc.z) - hc.y + 8 * 1.3 - 0.6, 0), 3.0, 3.0)
 
 ## A lotus lake with a seven-tier pagoda on its shore and a moon bridge across it.
 static func _pagoda(b: Builder, c: Vector3, B: Basis) -> void:

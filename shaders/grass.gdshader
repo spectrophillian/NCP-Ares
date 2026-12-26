@@ -13,8 +13,13 @@ uniform vec3 player = vec3(0.0);
 uniform float fade_start = 30.0;
 uniform float fade_end = 44.0;
 
+uniform vec3 snow_zone = vec3(60.0, 300.0, 0.0);   // as in terrain.gdshader; 0: no frost on the blades
+uniform vec3 blight = vec3(0.0, 0.0, 0.0);   // as in terrain.gdshader: the grass there is dead
+
 varying float hgt;
 varying float dry;
+varying float dead;
+varying float rime;
 
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -27,6 +32,8 @@ void vertex() {
 	float fade = 1.0 - smoothstep(fade_start, fade_end, length(root - CAMERA_POSITION_WORLD));
 	w.y = mix(root.y, w.y, fade);
 	dry = texture(macro, root.xz / 260.0).r;
+	dead = blight.z > 0.0 ? 1.0 - smoothstep(blight.z * 0.7, blight.z, length(root.xz - blight.xy)) : 0.0;
+	rime = snow_zone.z > 0.0 ? 1.0 - smoothstep(snow_zone.z * 0.6, snow_zone.z, length(root.xz - snow_zone.xy)) : 0.0;
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 }
@@ -35,7 +42,9 @@ void fragment() {
 	vec4 t = texture(clump_tex, UV);
 	if (t.a < 0.5) discard;
 	vec3 tip = mix(tip_col, dry_col, smoothstep(0.35, 0.8, dry));
-	ALBEDO = mix(base_col, tip, hgt) * (0.75 + 0.35 * t.r);
+	vec3 col = mix(mix(base_col, tip, hgt), mix(vec3(0.05, 0.035, 0.04), vec3(0.24, 0.18, 0.17), hgt), dead);
+	col = mix(col, mix(vec3(0.3, 0.32, 0.29), vec3(0.78, 0.82, 0.86), hgt), rime * 0.85);   // frozen stiff and white with rime
+	ALBEDO = col * (0.75 + 0.35 * t.r);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

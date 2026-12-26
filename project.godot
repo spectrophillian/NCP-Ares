@@ -25,6 +25,7 @@ common/physics_ticks_per_second=60
 3d/physics_engine="Jolt Physics"
 
 [rendering]
+textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
 anti_aliasing/quality/msaa_3d=0

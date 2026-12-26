@@ -18,7 +18,7 @@ func _init() -> void:
 	await physics_frame
 	check(world.has_node("Sect/CourtTrees"), "Remake not built (was the game started with -- sect_classic?)")
 	check(world.arrays[0].name == "Sect Spirit Array", "Spawn array changed")
-	check(world.train_zones[0].name == "Sect Training Yard" and world.dummies.size() == 3, "Missing training yard")
+	check(world.train_zones[0].name == "Sect Training Yard" and world.dummies.filter(func(d): return d.position.distance_to(world.train_zones[0].pos) < 12.0).size() == 3, "Missing training yard")
 	walker = load("res://scripts/actors/actor.gd").new()
 	walker.collision_layer = 2
 	walker.collision_mask = 1

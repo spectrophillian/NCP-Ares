@@ -173,6 +173,9 @@ static func build(world: World) -> void:
 		b.light(sq + Vector3(0, 2.0, 0), Color("ffb85c"), 1.6, 12.0)
 	b.commit()
 	world.fire_spots.append(world.at(Terrain.settlements()[0].pos.x, Terrain.settlements()[0].pos.y, 0.3))
+	if World.valley_remake:   # each sect built after its own mind (sects.gd)
+		for k: String in Sects.PLAN: Sects.build(world, k)
+		return
 	_rival(world, "blood", Color("6a1018"), Color("1a0a0c"))
 	_rival(world, "fang", Color("5a5a3a"), Color("c08a2a"))
 	for k in Terrain.PATH_HALLS: _path_hall(world, k)
@@ -244,9 +247,10 @@ static func _path_hall(world: World, k: String) -> void:
 		pole.commit(false)
 	# the path's own grounds: rich, but only for its walkers
 	var pname: String = G.PATHS[k].n
-	world._array(cp + B * Vector3(-14.0, 0.0, -2.0), 5.0, 30.0, fire, "%s Meditation Terrace" % pname.replace(" Path", ""), 1)
+	world._array(cp + B * Vector3(-14.0, 0.0, -2.0), 5.0, 30.0, fire, "%s Meditation Terrace" % pname.replace(" Path", ""), 1, Grounds.look(k))
 	world.arrays[-1].path = k
-	world._train_ring(cp + B * Vector3(-13.0, 0.0, 14.0), 5.5, fire, "%s Proving Ring" % pname.replace(" Path", ""), 6.0, 1, 1.0, false)
+	# (the remake sets the ring on the other side of the court, well away from the terrace)
+	world._train_ring(cp + B * (Vector3(15.0, 0.0, 18.0) if World.valley_remake else Vector3(-13.0, 0.0, 14.0)), 5.5, fire, "%s Proving Ring" % pname.replace(" Path", ""), 6.0, 1, 1.0, false, not World.valley_remake)
 	world.train_zones[-1].path = k
 
 const PATH_TALK := {
@@ -274,11 +278,13 @@ static func path_folk(world: World) -> Array:
 		var robe: Color = ph.robe; var trim: Color = ph.trim
 		var mlook := {mh = {righteous = "archivist", demonic = "disciple_f", beast = "bandit"}[k], female = k == "demonic", robe = robe, trim = trim, pants = robe.darkened(0.4),
 			sword = k != "beast", beard = k != "demonic", hair = Color("d8d4cc") if k == "righteous" else Color("17130f"), crown = true, robe_len = 0.9}
-		out.append({id = "%s_master" % k, xf = Transform3D(Basis(Vector3.UP, face + PI), cp + B * Vector3(0, 1.22, -8.5)), look = mlook, name = PATH_MASTERS[k], anim = "Idle_FoldArms"})
+		var seat := cp + B * Vector3(0, 1.22, -8.5); if World.valley_remake: var q: Vector3 = Sects.PLAN[k].master; seat = Sects.spot(k, q.x, q.z, q.y)
+		out.append({id = "%s_master" % k, xf = Transform3D(Basis(Vector3.UP, face + PI), seat), look = mlook, name = PATH_MASTERS[k], anim = "Idle_FoldArms"})
 		var rng := RandomNumberGenerator.new(); rng.seed = hash(k)
 		for j in 5:
 			var p := cp + B * Vector3(rng.randf_range(-10.0, 10.0), 0.05, rng.randf_range(-4.0, 12.0))
-			p.y = Terrain.h(p.x, p.z) + 0.05
+			if World.valley_remake: var q: Vector2 = Sects.PLAN[k].folk[j]; p = Sects.spot(k, q.x, q.y, 0.08)
+			else: p.y = Terrain.h(p.x, p.z) + 0.05
 			var fem := rng.randf() < 0.5
 			var look := {mh = "disciple_f" if fem else ["disciple_m", "disciple_m2"][j % 2], female = fem, robe = robe, trim = trim, pants = robe.darkened(0.35),
 				sword = k == "righteous", saber = k == "demonic", robe_len = 0.75, mask = k == "demonic" and j % 2 == 0, hat = "band" if k == "beast" else ""}
@@ -311,7 +317,7 @@ static func _rival(world: World, k: String, robe: Color, trim: Color) -> void:
 	b.paifang(world.at(gp.x, gp.y), face, 10.0, 7.5)
 	b.hall(cp + Basis(Vector3.UP, face) * Vector3(0, 0, -12.0), face, 9.0, 6.0, 5.5, 2)
 	b.pagoda(cp + Basis(Vector3.UP, face) * Vector3(-18.0, 0, -4.0), 5, 5.0)
-	b.platform(cp + Basis(Vector3.UP, face) * Vector3(0, 0, 8.0), face, 8.0, 8.0, 0.6, Mats.stone())
+	if not World.valley_remake: b.platform(cp + Basis(Vector3.UP, face) * Vector3(0, 0, 8.0), face, 8.0, 8.0, 0.6, Mats.stone())   # (now the sect's own ground: Grounds)
 	b.lantern_post(cp + Basis(Vector3.UP, face) * Vector3(5, 0, 18)); b.lantern_post(cp + Basis(Vector3.UP, face) * Vector3(-5, 0, 18))
 	var fire := Color("ff4030") if k == "blood" else Color("ffa040")
 	b.beacon(cp + Basis(Vector3.UP, face) * Vector3(12.0, 0, -2.0), fire)

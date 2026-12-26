@@ -97,7 +97,8 @@ func _bake() -> Image:
 			var dz := Terrain.h_at_grid(ix, iz + 1) - Terrain.h_at_grid(ix, iz - 1)
 			var shade := clampf(0.8 - (dx + dz) * 0.035, 0.5, 1.12)
 			var c: Color
-			if hh < Terrain.WATER - 0.3: c = Color("2e5468").lerp(Color("5f8fa0"), clampf(1.0 + hh / 4.0, 0.0, 1.0)); shade = 1.0
+			var level := Terrain.water(ix * Terrain.RES - Terrain.HALF, iz * Terrain.RES - Terrain.HALF)
+			if hh < level - 0.3: c = Color("2e5468").lerp(Color("5f8fa0"), clampf(1.0 + (hh - level) / 4.0, 0.0, 1.0)); shade = 1.0
 			elif hh < 20.0: c = low.lerp(mid, hh / 20.0)
 			elif hh < 60.0: c = mid.lerp(high, (hh - 20.0) / 40.0)
 			else: c = high.lerp(Color("6a6258"), clampf((hh - 60.0) / 60.0, 0.0, 1.0)).lerp(snow, clampf((hh - 140.0) / 80.0, 0.0, 0.7))

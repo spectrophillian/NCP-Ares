@@ -1,13 +1,21 @@
 class_name Isles
 extends RefCounted
 ## The Floating Isles: one pair of sky islands for every realm past the valley's own grounds (realm 7 onward,
-## all the way up the endless ladder). Only the isles near your realm exist at a time; they are built as you climb.
+## all the way up the endless ladder). The first two pairs hang over the valley for good; of the rest only those near
+## your realm exist at a time, built as you climb.
 ## Each realm has a cultivation isle (a qi array and a training ring, both needing that realm) and a hunting isle
 ## (foes of that realm's fixed levels), with a sign that reads from far off.
 
 const FIRST := 6          # realm index of the first isle (the valley's richest grounds stop around here)
 const AHEAD := 2          # build this many realms above yours
 const BEHIND := 1         # and keep this many below
+
+const LASTING := [6, 8]   # these two sets never go: landmarks of the valley's sky
+const SPAN := 78.0        # from the middle of a cultivation isle to its hunting isle's: some 32 m of open air under the bridge
+## Where the sets float (the cultivation isle's middle; the hunting isle lies SPAN to the east), each clear of the
+## peaks and of the others. The first two belong to the lasting sets, the rest are taken in turn.
+const BERTHS := [Vector3(140, 210, 186), Vector3(138, 210, -78), Vector3(-196, 222, -98), Vector3(-238, 206, 166),
+	Vector3(-62, 236, 246), Vector3(-66, 216, -296), Vector3(-330, 230, 26)]
 
 static var live := {}     # realm index -> {root, arr, tz, sz}
 
@@ -19,19 +27,16 @@ static func vista_of(r: int) -> Dictionary:
 	return vl[((r - FIRST) / 2) % vl.size()]
 ## Where a realm's hunting ground lies: a bridge away from a floating isle, or inland from a vista.
 static func hunt_spot(r: int) -> Vector3:
-	if not on_ground(r): return spot(r) + Vector3(46.0, -4.0, 0.0)
+	if not on_ground(r): return spot(r) + Vector3(SPAN, -4.0, 0.0)
 	var v := vista_of(r); var inn: Vector2 = -(v.pos as Vector2).normalized()
 	var p := Vistas.ground(v) + Vector3(inn.x, 0, inn.y) * 62.0
 	return Vector3(p.x, Terrain.h(p.x, p.z), p.z)
 
-## Where a realm's grounds are: at its vista, or floating on a golden-angle spiral over the valley at 210-280 m.
+## Where a realm's grounds are: at its vista, or floating at one of the BERTHS over the valley.
 static func spot(r: int) -> Vector3:
 	if on_ground(r): return Vistas.ground(vista_of(r))
-	var t := r - FIRST
-	var a := t * 2.39996 + 0.6
-	var rad := 170.0 + float(t % 12) * 24.0
-	var p := Vector2(cos(a), sin(a)) * rad + Vector2(0, 90)
-	return Vector3(p.x, 210.0 + float((t * 3) % 6) * 14.0, p.y)
+	var i := (r - FIRST) / 2
+	return BERTHS[i] if i < LASTING.size() else BERTHS[LASTING.size() + (i - LASTING.size()) % (BERTHS.size() - LASTING.size())]
 
 static func qi_mult(r: int) -> float:
 	return 80.0 * pow(2.2, mini(r, 12) - 5) * pow(1.1, maxi(0, r - 12))
@@ -50,8 +55,8 @@ static func update(w: World, budget := 1) -> void:
 	var top := maxi(G.realm(), G.brealm())
 	var lo := maxi(FIRST, top - BEHIND); var hi := mini(G.NREALMS - 1, maxi(FIRST + AHEAD, top + AHEAD))
 	for r in live.keys():
-		if r < lo or r > hi: _drop(w, r)
-	var want := range(lo, hi + 1).filter(func(r): return not live.has(r))
+		if (r < lo or r > hi) and not r in LASTING: _drop(w, r)
+	var want := (LASTING.filter(func(r): return r < lo or r > hi) + range(lo, hi + 1)).filter(func(r): return not live.has(r))
 	var at: Vector3 = Main.I.player.global_position if Main.I and Main.I.player else Vector3.ZERO
 	want.sort_custom(func(a, b): return spot(a).distance_to(at) < spot(b).distance_to(at))
 	for r in want.slice(0, budget): _build(w, r)
@@ -124,15 +129,26 @@ static func _build(w: World, r: int) -> void:
 	var rd: Dictionary = G.realm_data(r)
 	var col: Color = rd.aura
 	var root := Node3D.new(); root.name = "Isle%d" % r; w.add_child(root)
-	var b := Builder.new(root, "Rock")
+	var remake := World.valley_remake
+	var b: Builder = SiteKit.new(root, "Rock") if remake else Builder.new(root, "Rock")
+	var fine: SiteKit = null
+	if remake:
+		fine = SiteKit.new(root, "Detail"); fine.far = 170.0; fine.live = true; (b as SiteKit).live = true
+		if not on_ground(r): fine.recolor = SkyIsle.dress(col); (b as SiteKit).recolor = fine.recolor
 	var ground := on_ground(r)
 	var hc := hunt_spot(r)
-	if not ground:
+	if not ground and remake:
+		SkyIsle.rock(b, c, 24.0, SkyIsle.turf(), col, r * 2)
+		SkyIsle.rock(b, hc, 22.0, SiteKit.tone("stony_dirt_path", 3.0, Color(1.15, 1.1, 1.06), "skydirt", 0.6, 0.0), Color("ff7a4a"), r * 2 + 1)
+		SkyIsle.span(b, fine, c + Vector3(21.5, 0.02, 0), hc + Vector3(-19.5, 0.02, 0), col, r)   # flush with both tops: there is no step-up
+		SkyIsle.cult(w, b, fine, c, col)
+		SkyIsle.hunt(b, fine, hc, col, r)
+	elif not ground:
 		var rock := Mats.pbr("cliff_side", 2.0, Color("9a948a")); var top := Mats.pbr("monastery_stone_floor", 3.0, Color("c8c2b6"))
 		_rock(b, c, 24.0, rock, top, r * 2)
 		_rock(b, hc, 22.0, rock, top, r * 2 + 1)   # the hunting isle, a bridge away
 		# an arched stone bridge with railings between the two, landing on each paved top
-		b.bridge(c + Vector3(21.5, 0.02, 0), hc + Vector3(-19.5, 0.02, 0), 4.6, 2.2)   # flush with both tops: there is no step-up
+		b.bridge(c + Vector3(21.5, 0.02, 0), hc + Vector3(-19.5, 0.02, 0), 4.6, 2.6)   # flush with both tops: there is no step-up
 		_dress_cult(w, b, c, col)
 		_dress_hunt(b, hc, r)
 	# training ring posts on the rock (the valley's version plants them in the terrain)
@@ -142,17 +158,22 @@ static func _build(w: World, r: int) -> void:
 		var a := k * TAU / 10.0
 		var pp := tp + Vector3(cos(a) * 6.0, 0, sin(a) * 6.0)
 		if ground: pp.y = Terrain.h(pp.x, pp.z) - 0.3
+		if remake: SkyIsle.ring_post(b, pp + (Vector3(0, 0.3, 0) if ground else Vector3.ZERO), cap, Grounds.post_stone(vista_of(r).kind) if ground else null); continue
 		b.box(Vector3(0.45, 1.7, 0.45), pp + Vector3(0, 0.85, 0), Mats.wall_stone(), a, false)
 		b.box(Vector3(0.3, 0.18, 0.3), pp + Vector3(0, 1.79, 0), cap, a, false)
-	b.light(tp + Vector3(0, 1.6, 0), Color("ffb070"), 1.2, 11.0)
-	b.beacon(c + Vector3(-18.0, 0, -12.0), col)
-	b.beacon(hc + Vector3(14.0, 0, 12.0), Color("ff5a3a"))
+	b.light(tp + Vector3(0, 1.6, 0), Color("ffb070"), 0.98 if remake else 1.2, 11.0)
+	if remake:
+		(b as SiteKit).beacon_tower(c + Vector3(-18.0, 0, -12.0), col); (b as SiteKit).beacon_tower(hc + Vector3(14.0, 0, 12.0), Color("ff5a3a"))
+		fine.commit()
+	else:
+		b.beacon(c + Vector3(-18.0, 0, -12.0), col)
+		b.beacon(hc + Vector3(14.0, 0, 12.0), Color("ff5a3a"))
 	var halo := [[c + Vector3(-18.0, 7.8, -12.0), col], [hc + Vector3(14.0, 7.8, 12.0), Color("ff5a3a")]]
 	b.commit()
 	# the qi array (World._array adds its nodes to the world: move them onto the isle)
 	var n0 := w.get_child_count()
 	var bname := ("%s · %s grounds" % [vista_of(r).n, rd.n]) if ground else "%s Isle" % rd.n
-	w._array(c + Vector3(8.0, 0.0, -4.0), 5.0, qi_mult(r), col, bname, r)
+	w._array(c + Vector3(8.0, 0.0, -4.0), 5.0, qi_mult(r), col, bname, r, Grounds.look("at_" + vista_of(r).kind if ground else "sky"))
 	var arr: Dictionary = w.arrays[-1]
 	for i in range(w.get_child_count() - 1, n0 - 1, -1):
 		var ch := w.get_child(i)
@@ -171,10 +192,11 @@ static func _build(w: World, r: int) -> void:
 		lb.font_size = 96; lb.pixel_size = 0.03; lb.modulate = sgn[2]; lb.outline_size = 18; lb.outline_modulate = Color(0, 0, 0, 0.8)
 		lb.no_depth_test = false; lb.fixed_size = false; lb.visibility_range_end = 900.0
 		root.add_child(lb)
-	Glow.add_live(root, halo)
+	if not remake: Glow.add_live(root, halo)
 	# a waystone on every cultivation isle
 	var ws := Pickup.new(); root.add_child(ws)
-	ws.setup_waystone("isle%d" % r, c + Vector3(-4.0, 0.0, -14.0), bname)
+	# (the original stands inside the closed hall)
+	ws.setup_waystone("isle%d" % r, c + (Vector3(-14.0, 0.0, -6.0) if remake and not ground else Vector3(-4.0, 0.0, -14.0)), bname)
 	w.pickups.append(ws)
 	# an old herb patch on every cultivation isle: the higher the realm, the older the herbs
 	var hp := Pickup.new(); root.add_child(hp)

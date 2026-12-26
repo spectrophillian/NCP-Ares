@@ -9,6 +9,7 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform float tex_scale = 1.0;     // metres per texture repeat (triplanar)
 uniform float grime = 0.55;
 uniform float contact = 1.0;
+uniform float grey = 0.0;          // how far the texture's own colour is washed out (rock that must match the mountains')
 uniform bool triplanar = true;
 
 varying vec3 wpos;
@@ -28,12 +29,14 @@ void fragment() {
 	} else {
 		col = texture(albedo_tex, UV).rgb;
 	}
-	col *= tint.rgb;
+	col = mix(col, vec3(dot(col, vec3(0.33))), grey) * tint.rgb;
 	float blot = texture(ps2_grime, wpos.xz * 0.045 + wpos.y * 0.021).r;
 	float streak = texture(ps2_grime, vec2((wpos.x + wpos.z) * 0.35, wpos.y * 0.04)).g;
 	float dirt = mix(blot, streak, 1.0 - abs(wn.y));
 	col *= mix(1.0, 0.5 + 0.7 * dirt, grime);
-	float th = texture(ps2_terrain_h, (wpos.xz + 512.0) / 1024.0).r;
+	// the map covers 1792 m; in the valley its old, tighter reading stays (its looks were tuned with it), but out in the
+	// outer lands that reading missed the map, took a wall of mountain for the ground and turned every building black
+	float th = texture(ps2_terrain_h, dot(wpos.xz, wpos.xz) > 313600.0 ? (wpos.xz + 896.0) / 1792.0 : (wpos.xz + 512.0) / 1024.0).r;
 	float above = wpos.y - th;
 	float floor_k = smoothstep(0.6, 0.95, wn.y);                      // floors barely darken; walls and posts do
 	col *= mix(1.0, mix(mix(0.45, 0.88, floor_k), 1.0, smoothstep(-0.2, 1.8, above)), contact);

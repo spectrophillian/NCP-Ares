@@ -280,9 +280,12 @@ func bfull() -> bool:
 
 # ── breakthroughs: hard requirements. Cultivating slowly raises Max Qi, training slowly raises Max Health; a
 # breakthrough opens once it reaches the stage's requirement (qi_req / body_req) and never fails. Pills that
-# magnify Max Qi / Max Health count, so they can carry you over several requirements at once (stage leaps).
+# magnify Max Qi / Max Health count (see pills_count), but not at a realm's ninth stage: a new realm is entered on
+# your own strength.
+# A large surplus leaps stages (see leaps), but never past the ninth: no realm is ever skipped.
 # Past the requirement gathering goes on at OVERFLOW speed. cult / bpts: gathered within the current stage.
-const OVERFLOW := 0.35
+const OVERFLOW := 0.2
+const LEAP_MAX := 3   # stages one breakthrough can skip at most
 ## How much of the lasting health bonuses (path, infamy, robe, manuals) counts towards body breakthroughs, as a
 ## power: 0.5 = the square root, so a x3 bonus counts as x1.7. Max Health itself keeps the whole bonus.
 const BODY_BONUS := 0.5
@@ -292,10 +295,23 @@ func body_raw() -> float:
 	return body_floor(blvl) + bpts
 ## What the requirement is checked against: Max Qi / Max Health as shown.
 func qi_power() -> float:
-	return max_qi()
+	return own_power(false) * (pill_help(false) if pills_count(false) else 1.0)
 ## (body: lasting health bonuses count at BODY_BONUS strength only, pills in full; see body_power)
 func body_power() -> float:
-	return body_raw() * pow(hp_bonus(), BODY_BONUS) * buff("hp") * float(perm.hp)
+	return own_power(true) * (pill_help(true) if pills_count(true) else 1.0)
+## The same without pills and blessings: what is lastingly yours.
+func own_power(body: bool) -> float:
+	return body_raw() * pow(hp_bonus(), BODY_BONUS) * float(perm.hp) if body else qi_raw() * float(perm.qi)
+## Pills carry you up once: after that they count again when your own strength has reached the stage you stand on, and
+## never at the gate of a new realm.
+func pills_count(body: bool) -> bool:
+	return not at_gate(body) and own_power(body) >= (body_floor(blvl) if body else qi_floor(lvl)) * 0.999
+## What pills and blessings add to Max Qi / Max Health right now (1 = nothing).
+func pill_help(body: bool) -> float:
+	return buff("hp") if body else buff("maxqi")
+## On the ninth stage, with a new realm ahead.
+func at_gate(body: bool) -> bool:
+	return (blvl if body else lvl) % MINORS == MINORS - 1
 func bt_chance(body: bool) -> float:
 	return 1.0 if (bfull() if body else full()) else 0.0
 ## Progress through the stage towards its requirement, 0..1 (the breakthrough bar).
@@ -304,17 +320,25 @@ func bt_progress(body: bool) -> float:
 	var rq := body_req(blvl) if body else qi_req(lvl)
 	var pw := body_power() if body else qi_power()
 	return clampf((pw - f) / maxf(1e-9, rq - f), 0.0, 1.0)
-## How many stages a breakthrough now would carry you (qi stops before a tribulation).
-func bt_reach(body: bool) -> int:
-	var k := (body_power() / body_raw()) if body else (qi_power() / qi_raw())   # what multiplies the raw total
-	var raw := body_raw() if body else qi_raw()
+## What it takes to skip n stages when breaking out of stage l: every further stage asks for a far larger surplus.
+## (Skipping 1, 2 or 3 stages asks for the strength of a cultivator 2, 6 or 12 stages on.)
+static func leap_need(l: int, n: int, body: bool) -> float:
+	var r0 := body_req(l) if body else qi_req(l)
+	return r0 * pow((body_req(l + n) if body else qi_req(l + n)) / r0, n + 1)
+## How many stages a breakthrough now would skip: LEAP_MAX at most, never past a ninth stage. Entering a realm skips none by
+## surplus; the body's first stages there ask for less than the gate itself did, and those are passed with it.
+func leaps(body: bool) -> int:
 	var l := blvl if body else lvl
+	var pw := body_power() if body else qi_power()
 	var n := 0
-	while n < 60 and l < (BLAST if body else LAST):
-		if raw * k < (body_req(l) if body else qi_req(l)): break
-		l += 1; n += 1
-		if not body and l % MINORS == MINORS - 1: break   # the next one is a tribulation
+	if at_gate(body):
+		while n < LEAP_MAX and l + n + 1 < (BLAST if body else LAST) and (body_req(l + n + 1) <= body_req(l) if body else qi_req(l + n + 1) <= qi_req(l)): n += 1
+		return n
+	while n < LEAP_MAX and (l + n) % MINORS < MINORS - 2 and pw >= leap_need(l, n + 1, body): n += 1
 	return n
+## How many stages a breakthrough now would carry you, the skipped ones included.
+func bt_reach(body: bool) -> int:
+	return 1 + leaps(body) if (bfull() if body else full()) else 0
 ## Gathered qi: full speed up to the requirement, OVERFLOW speed past it.
 func gain_cult(x: float) -> void:
 	if lvl >= LAST or x <= 0.0: return

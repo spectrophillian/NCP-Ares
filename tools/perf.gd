@@ -17,11 +17,16 @@ func wait(s: float) -> void: await get_tree().create_timer(s, true, false, true)
 
 func _spots() -> Dictionary:   # name -> [position, camera yaw, pitch, height above ground]
 	var tw: Vector2 = Terrain.settlements()[1].pos
-	return {
+	var out := {
 		sect = [Vector2(0, -112), 0.0, -0.12, 0.3], sect_out = [Vector2(20, -170), 2.6, -0.1, 0.3],
 		valley = [Vector2(-60, 70), 2.2, -0.12, 0.3], forest = [Vector2(210, -40), 1.0, -0.1, 0.3],
 		camp = [Vector2(-172, 96), 1.2, -0.12, 0.3], town = [tw + Vector2(0, 14), 0.4, -0.12, 0.3],
-		frost = [Vector2(60, 280), 3.0, -0.1, 0.3], wood = [Vector2(232, -20), 2.4, 0.05, 0.3], wood2 = [Vector2(180, -75), 5.2, 0.0, 0.3], sky = [Vector2(0, 40), 0.0, -0.25, 70.0]}
+		frost = [Vector2(60, 280), 3.0, -0.1, 0.3], wood = [Vector2(232, -20), 2.4, 0.05, 0.3], wood2 = [Vector2(180, -75), 5.2, 0.0, 0.3], sky = [Vector2(0, 40), 0.0, -0.25, 70.0],
+		summit = [Vector2(30, 312), PI, -0.12, 0.3], tea = [Vector2(22, 90), -0.49, -0.12, 0.3], shrine = [Vector2(183, 132), -2.26, -0.12, 0.3],
+		isles = [Vector2(136, 189), -1.2, -0.12, Isles.spot(6).y - Terrain.h(136, 189) + 0.4]}
+	for k: String in Grounds.spots:   # each landmark's own ground, seen from 14 m on the valley side: g_<id>
+		var o: Vector2 = Grounds.spots[k]; var q := o - o.normalized() * 14.0; out["g_" + k] = [q, atan2(q.x - o.x, q.y - o.y), -0.12, 0.3]
+	return out
 
 ## Render time of the last frame; the improved build draws 3D in a view of its own, the original in the window.
 func _vt(what: String, vp: RID) -> float:
@@ -113,7 +118,7 @@ func _ready() -> void:
 	for n in names:
 		var sp: Array = spots[n]; var q: Vector2 = sp[0]
 		p.global_position = Vector3(q.x, Terrain.h(q.x, q.y) + sp[3], q.y); p.velocity = Vector3.ZERO
-		p.ride = sp[3] > 5.0; p.ride_y = p.global_position.y; p.qi = p.max_qi()
+		p.ride = sp[3] > 5.0 and n != "isles"; p.ride_y = p.global_position.y; p.qi = p.max_qi()
 		m.cam.yaw = sp[1]; m.cam.pitch = sp[2]; m.cam.dist = 5.2; m.cam.target = p.global_position
 		await wait(3.0 if n == names[0] else 2.2)   # let zones fill, grass stream in and shaders compile
 		m.cam.yaw = sp[1]; p.qi = p.max_qi()

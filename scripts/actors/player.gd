@@ -329,7 +329,7 @@ func _breach() -> void:
 		var cur := G.body_power() if want_body else G.qi_power()
 		var rq := G.body_req(G.blvl) if want_body else G.qi_req(G.lvl)
 		Fx.say(chest(2.2), "%s %s / %s needed" % ["Max health" if want_body else "Max qi", G.fmt(cur), G.fmt(rq)], Color("ff9080") if want_body else Color("9fe9ff"), 20)
-		Main.I.hud.toast(("Train (T) to raise your max health." if want_body else "Meditate (C) to raise your max qi.") + "  Pills that raise it count too.", Color("e8dcc0")); return
+		Main.I.hud.toast(("Train (T) to raise your max health." if want_body else "Meditate (C) to raise your max qi.") + ("  A new realm lies ahead: pills do not count here." if G.at_gate(want_body) else "  Pills that raise it count too."), Color("e8dcc0")); return
 	if G.fatigue > 20.0:
 		Fx.say(chest(2.2), "Too fatigued to break through (%d)" % int(G.fatigue), Color("ffb080"), 20)
 		Main.I.hud.toast("Rest, meditate or take a Calm Spirit Pill (4) to clear fatigue.", Color("ffb080")); return
@@ -570,7 +570,8 @@ func die() -> void:
 	hp = 0.0; state = "dead"; t = 0.0; lock = null; ride = false
 	var in_trib := Main.I.director.trib != null
 	Main.I.director.end_trib(false)
-	G.cult *= 0.6 if in_trib else 0.5; G.ess *= 0.5; G.fatigue = 100.0
+	if G.cult > 0.0: G.cult *= 0.6 if in_trib else 0.5
+	G.ess *= 0.5; G.fatigue = 100.0
 	Main.I.hud.banner("The heavens reject you" if in_trib else "Qi deviation", "You wake in the spirit array with part of your cultivation lost.", 3.5)
 	Sfx.play("gong", -4.0, 1.0, 0.0)
 	rig.play("Death01", 0.1, 1.0, true)
@@ -902,22 +903,23 @@ func _physics_process(dt: float) -> void:
 	rig.lean(angle_difference(_yaw_was, yaw) / maxf(dt, 0.001) if running else 0.0, (velocity.dot(fwd()) - ahead) / maxf(dt, 0.001) if running else 0.0, Vector2(velocity.x, velocity.z).length(), dt)
 	_yaw_was = yaw
 	# water: wade, then swim at chest depth (no attacks or arts while swimming)
-	var water := Terrain.WATER - global_position.y
-	swimming = Terrain.WATER - ground_y() > 1.35 and water > 0.5 and not ride and state != "dead"
+	var level := Terrain.water(global_position.x, global_position.z)
+	var water := level - global_position.y
+	swimming = level - ground_y() > 1.35 and water > 0.5 and not ride and state != "dead"
 	if water > 0.3 and not ride:
 		if not swimming:   # wading slows you (frame-rate independent); swimming has its own pace
 			var drag := clampf(water / 1.2, 0.0, 1.0) * 0.45
 			var f := exp(-drag * 7.0 * dt)
 			velocity.x *= f; velocity.z *= f
 		if randf() < 0.25 and Vector2(velocity.x, velocity.z).length() > 1.0:
-			Fx.motes(Vector3(global_position.x, Terrain.WATER + 0.05, global_position.z), Color("dff1f0"), 1, 0.1, 0.5, -1.0)
+			Fx.motes(Vector3(global_position.x, level + 0.05, global_position.z), Color("dff1f0"), 1, 0.1, 0.5, -1.0)
 	if swimming:
-		velocity.y += ((Terrain.WATER - 0.95 - global_position.y) * 6.0 - velocity.y) * (1.0 - exp(-6.0 * dt))
+		velocity.y += ((level - 0.95 - global_position.y) * 6.0 - velocity.y) * (1.0 - exp(-6.0 * dt))
 		if not was_swimming:
-			Sfx.play("dash", -4.0, 0.6); Fx.ring(Vector3(global_position.x, Terrain.WATER + 0.05, global_position.z), Color("e8f6f4"), 2.0, 0.5, 1.5)
+			Sfx.play("dash", -4.0, 0.6); Fx.ring(Vector3(global_position.x, level + 0.05, global_position.z), Color("e8f6f4"), 2.0, 0.5, 1.5)
 	was_swimming = swimming
 	if ride:
-		var gy := maxf(ground_y(), Terrain.WATER)
+		var gy := maxf(ground_y(), level)
 		var climb := Input.get_action_strength("jump") - Input.get_action_strength("descend")
 		var want_vy := 0.0
 		if absf(climb) > 0.05:

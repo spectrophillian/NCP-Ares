@@ -67,16 +67,21 @@ func populate() -> void:
 func near_cultivation(x: float, z: float) -> bool:
 	var w := world()
 	for a in w.arrays:
-		if Vector2(x - a.pos.x, z - a.pos.z).length() < a.r + 32.0: return true
+		if Vector2(x - a.pos.x, z - a.pos.z).length() < a.r + a.get("near", 32.0): return true   # near: grounds held by foes keep them close by
 	for t in w.train_zones:
-		if Vector2(x - t.pos.x, z - t.pos.z).length() < t.r + 32.0: return true
+		if Vector2(x - t.pos.x, z - t.pos.z).length() < t.r + t.get("near", 32.0): return true
 	return false
+
+## Something solid stands here (a stockade, a rock, a hall): no foe rises inside it.
+static func walled(w: World, x: float, z: float) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new(); var s := CapsuleShape3D.new(); s.radius = 0.6; s.height = 1.8; q.shape = s; q.collision_mask = 1
+	q.transform = Transform3D(Basis.IDENTITY, Vector3(x, Terrain.h(x, z) + 1.7, z)); return not w.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 func _spawn_in(z: Dictionary) -> void:
 	for i in 40:
 		var a := randf() * TAU; var rr := randf_range(0.0, z.r * (1.0 if z.has("y") else 1.0 + i / 20.0))   # widen the search if the middle is off limits
 		var x: float = z.pos.x + sin(a) * rr; var zz: float = z.pos.y + cos(a) * rr
-		if not z.has("y") and (Terrain.h(x, zz) < 1.0 or near_cultivation(x, zz)): continue
+		if not z.has("y") and (Terrain.h(x, zz) < Terrain.water(x, zz) + (1.0 if Terrain.water(x, zz) == Terrain.WATER else 0.1) or near_cultivation(x, zz) or World.is_bare(x, zz) or walled(world(), x, zz)): continue
 		if z.get("shelf", false) and Terrain._ell(Vector2(x, zz), Terrain.FROST, Terrain.FROST_R) > 0.8: continue   # Frost Pass foes stay on the shelf
 		# every zone has its own fixed levels: foes no longer grow with you
 		var lv: int = randi_range(z.lvr[0], z.lvr[1]) if z.has("lvr") else clampi(G.lvl + z.lv + randi_range(-1, 1), z.get("min", 0), G.LAST)
@@ -473,14 +478,10 @@ func end_trib(success: bool) -> void:
 func level_up() -> void:
 	var p := player()
 	var from_lvl := G.lvl
-	# your Max Qi stays yours; if it (magnified by pills) already meets the next requirements too, it carries
-	# you on, stage after stage, up to the next tribulation
-	var raw := G.qi_raw(); var boost := G.qi_power() / raw
-	G.lvl += 1
-	var leapt := 0
-	while G.lvl < G.LAST and not G.major_next() and raw * boost >= G.qi_req(G.lvl):
-		G.lvl += 1; leapt += 1
-	G.cult = maxf(0.0, raw - G.qi_floor(G.lvl))
+	# your Max Qi stays yours; a great surplus carries you over a stage or more, up to the ninth at most (see G.leaps)
+	var raw := G.qi_raw(); var leapt := G.leaps(false)
+	G.lvl += 1 + leapt
+	G.cult = raw - G.qi_floor(G.lvl)   # below zero when a pill carried you: filling it up for free let one pill pay for the whole realm
 	G.full_t = 0.0
 	p.hp = p.max_hp()   # qi stays spent: the breakthrough cost it
 	var r: Dictionary = G.realm_data()
@@ -509,11 +510,8 @@ func body_up() -> void:
 	var p := player()
 	if G.blvl >= G.BLAST: return
 	if not G.bfull(): return   # hard requirement: Max Health must reach the stage's requirement
-	var raw := G.body_raw(); var k := G.body_power() / raw
-	G.blvl += 1   # health stays spent: the breakthrough cost it
-	var bleapt := 0
-	while G.blvl < G.BLAST and raw * k >= G.body_req(G.blvl) and bleapt < 60:
-		G.blvl += 1; bleapt += 1
+	var raw := G.body_raw(); var bleapt := G.leaps(true)
+	G.blvl += 1 + bleapt   # health stays spent: the breakthrough cost it
 	# trained health stays exactly what it was, so bpts may fall below zero when bonuses carried you here. (Lifting
 	# it to the new stage's floor multiplied the bonuses in again: each breakthrough paid for the next.)
 	G.bpts = raw - G.body_floor(G.blvl)

@@ -66,6 +66,7 @@ var fade := false
 var fd := 0.0
 var awake := false
 var dir := 1.0
+var _skirt := Vector3.ZERO; var _skirt_t := 0.0   # the way round something it ran straight into
 var home := Vector3.ZERO
 var goal := Vector3.ZERO
 var mv := ""
@@ -451,10 +452,19 @@ func _physics_process(dt: float) -> void:
 			var l := sep.length()
 			if l < 1.3 and l > 0.01: want += sep / l * (1.3 - l) * 6.0
 	if face_to != Vector3.ZERO: face(face_to, 9.0 if isb else 7.0, dt)
-	# foes will not wade into the deep river
+	# running head-on into a pillar, a foe steps round it instead of pushing against it
+	if s == "chase" and want.length() > 0.5:
+		if is_on_wall():
+			var n := get_wall_normal(); n.y = 0.0
+			if n.length() > 0.5 and want.normalized().dot(n.normalized()) < -0.75:
+				var side := Vector3(n.z, 0, -n.x).normalized()
+				if side.dot(_skirt if _skirt_t > 0.0 else want) < 0.0: side = -side
+				_skirt = side; _skirt_t = 0.45
+		if _skirt_t > 0.0: _skirt_t -= dt; want = (want.normalized() * 0.35 + _skirt).normalized() * want.length()
+	# foes will not wade into the deep river, or a lake
 	if want.length() > 0.1:
 		var ahead := global_position + want.normalized() * 1.5
-		if Terrain.h(ahead.x, ahead.z) < Terrain.WATER - 0.8: want = Vector3.ZERO
+		if Terrain.h(ahead.x, ahead.z) < Terrain.water(ahead.x, ahead.z) - 0.8: want = Vector3.ZERO
 	if slow_t > 0.0: want *= 0.4
 	velocity.x = want.x + kb.x; velocity.z = want.z + kb.z
 	if is_on_floor() and velocity.y <= 0.0: velocity.y = -1.0

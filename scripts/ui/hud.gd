@@ -1590,6 +1590,13 @@ func _paint_status(c: Control, S: Vector2, m: Main) -> void:
 	if G.blood_t > 0.0:
 		_txt(c, sans, Vector2(bx + bw, y + 146), "Blood surge ×%.1f  %ds" % [G.blood_mult(), int(G.blood_t)], 15, Color("ff5a6a"), HORIZONTAL_ALIGNMENT_RIGHT, -1, 4)
 
+## After the breakthrough bar: what gathering on is good for, or why a pill does not help at a realm's ninth stage.
+static func _gate_note(body: bool) -> String:
+	if G.at_gate(body):
+		return "  ·  pills do not count into a new realm" if G.pill_help(body) > 1.001 and G.bt_chance(body) < 1.0 else ""
+	if G.bt_chance(body) < 1.0: return "  ·  pills count again once your own strength has caught up" if G.pill_help(body) > 1.001 and not G.pills_count(body) else ""
+	return "  ·  %s on (much slower) builds toward a leap" % ("training" if body else "gathering")
+
 ## "62%" towards the requirement, or "ready +2 leaps" for the HUD.
 static func odds_text(body: bool) -> String:
 	if G.bt_chance(body) >= 1.0:
@@ -1785,7 +1792,7 @@ func _paint_hints(c: Control, S: Vector2, m: Main) -> void:
 		var s := "Meditating" + ("  ·  qi ×%s" % G.fmt(mult) if mult > 1.0 else "") + ("  ·  refining essence" if G.ess > 0.5 else "")
 		if G.lvl < G.LAST:
 			s += "  ·  breakthrough %s" % odds_text(false)
-			if G.full(): s += "  ·  gathering on (slower) builds toward leaps"
+			s += _gate_note(false)
 		_hint(c, serif, Vector2(cx, y), s, 21, JADE)
 		if p.zone_note != "": _hint(c, sans, Vector2(cx, y + (26 if touch == null else 24 + 28 * (_wrap(p.zone_note, 44).size() - 1))), Touch.words(p.zone_note), 16, DIM)
 	elif p.state == "train":
@@ -1794,7 +1801,7 @@ func _paint_hints(c: Control, S: Vector2, m: Main) -> void:
 		if G.fatigue >= 100.0: s += "  ·  exhausted: half gains"
 		if G.blvl < G.BLAST:
 			s += "  ·  body breakthrough %s%s" % [odds_text(true), "" if not G.full() or not G.bfull() or touch else " (Shift+B)"]
-			if G.bfull(): s += "  ·  training on (slower) builds toward leaps"
+			s += _gate_note(true)
 		_hint(c, serif, Vector2(cx, y), s, 21, Color("ff9070") if z.harm > 0.0 else Color("ffc090"))
 	elif p.ride:
 		_hint(c, serif, Vector2(cx, y), "Riding the sword" + "  ×%.1f speed (max qi)" % p.flight_mult() + ("  ·  pull the stick far out for speed  ·  sink to the ground to step off" if touch else "   Space rise · Ctrl sink · double-tap W for speed · sink to the ground to step off"), 20, Color("9fe9ff"))
