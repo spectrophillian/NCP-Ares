@@ -26,6 +26,13 @@ func _spots() -> Dictionary:   # name -> [position, camera yaw, pitch, height ab
 		isles = [Vector2(136, 189), -1.2, -0.12, Isles.spot(6).y - Terrain.h(136, 189) + 0.4]}
 	for k: String in Grounds.spots:   # each landmark's own ground, seen from 14 m on the valley side: g_<id>
 		var o: Vector2 = Grounds.spots[k]; var q := o - o.normalized() * 14.0; out["g_" + k] = [q, atan2(q.x - o.x, q.y - o.y), -0.12, 0.3]
+	var far := {}   # the landmarks and sects of the outer lands, from the road in and from their middle: far_<kind>, in_<kind>
+	for v in Vistas.list(): far[v.kind] = v.pos
+	for k in Terrain.PATH_HALLS: far[k] = Terrain.PATH_HALLS[k].pos
+	for k in ["blood", "fang"]: far[k] = Terrain.SECT_HOMES[k].pos
+	for k: String in far:
+		var o: Vector2 = far[k]; var inn := -o.normalized(); var yaw := atan2(inn.x, inn.y)
+		out["far_" + k] = [o + inn * 70.0, yaw, -0.1, 0.3]; out["in_" + k] = [o + inn * 24.0, yaw, -0.1, 0.3]
 	return out
 
 ## Render time of the last frame; the improved build draws 3D in a view of its own, the original in the window.

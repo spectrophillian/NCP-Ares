@@ -50,6 +50,7 @@ for d, _, fs in os.walk(mir):
         if u != t: open(p, 'w').write(u); n += 1
 print('phone textures switched:', n)
 p = mir + '/project.godot'; t = open(p).read()
+t = t.replace('textures/vram_compression/import_etc2_astc=true\n', '')   # the project sets it for Macs
 t = t.replace('[rendering]\n', '[rendering]\ntextures/vram_compression/import_etc2_astc=true\ntextures/vram_compression/import_s3tc_bptc=false\n', 1)
 t = t.replace('config/name=', 'config/version="%s"\nconfig/name=' % name, 1)
 open(p, 'w').write(t)

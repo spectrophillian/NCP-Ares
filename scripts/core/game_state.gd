@@ -280,8 +280,7 @@ func bfull() -> bool:
 
 # ── breakthroughs: hard requirements. Cultivating slowly raises Max Qi, training slowly raises Max Health; a
 # breakthrough opens once it reaches the stage's requirement (qi_req / body_req) and never fails. Pills that
-# magnify Max Qi / Max Health count (see pills_count), but not at a realm's ninth stage: a new realm is entered on
-# your own strength.
+# magnify Max Qi / Max Health always count.
 # A large surplus leaps stages (see leaps), but never past the ninth: no realm is ever skipped.
 # Past the requirement gathering goes on at OVERFLOW speed. cult / bpts: gathered within the current stage.
 const OVERFLOW := 0.2
@@ -295,20 +294,10 @@ func body_raw() -> float:
 	return body_floor(blvl) + bpts
 ## What the requirement is checked against: Max Qi / Max Health as shown.
 func qi_power() -> float:
-	return own_power(false) * (pill_help(false) if pills_count(false) else 1.0)
+	return max_qi()
 ## (body: lasting health bonuses count at BODY_BONUS strength only, pills in full; see body_power)
 func body_power() -> float:
-	return own_power(true) * (pill_help(true) if pills_count(true) else 1.0)
-## The same without pills and blessings: what is lastingly yours.
-func own_power(body: bool) -> float:
-	return body_raw() * pow(hp_bonus(), BODY_BONUS) * float(perm.hp) if body else qi_raw() * float(perm.qi)
-## Pills carry you up once: after that they count again when your own strength has reached the stage you stand on, and
-## never at the gate of a new realm.
-func pills_count(body: bool) -> bool:
-	return not at_gate(body) and own_power(body) >= (body_floor(blvl) if body else qi_floor(lvl)) * 0.999
-## What pills and blessings add to Max Qi / Max Health right now (1 = nothing).
-func pill_help(body: bool) -> float:
-	return buff("hp") if body else buff("maxqi")
+	return body_raw() * pow(hp_bonus(), BODY_BONUS) * buff("hp") * float(perm.hp)
 ## On the ninth stage, with a new realm ahead.
 func at_gate(body: bool) -> bool:
 	return (blvl if body else lvl) % MINORS == MINORS - 1

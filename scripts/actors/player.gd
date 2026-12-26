@@ -329,7 +329,7 @@ func _breach() -> void:
 		var cur := G.body_power() if want_body else G.qi_power()
 		var rq := G.body_req(G.blvl) if want_body else G.qi_req(G.lvl)
 		Fx.say(chest(2.2), "%s %s / %s needed" % ["Max health" if want_body else "Max qi", G.fmt(cur), G.fmt(rq)], Color("ff9080") if want_body else Color("9fe9ff"), 20)
-		Main.I.hud.toast(("Train (T) to raise your max health." if want_body else "Meditate (C) to raise your max qi.") + ("  A new realm lies ahead: pills do not count here." if G.at_gate(want_body) else "  Pills that raise it count too."), Color("e8dcc0")); return
+		Main.I.hud.toast(("Train (T) to raise your max health." if want_body else "Meditate (C) to raise your max qi.") + "  Pills that raise it count too.", Color("e8dcc0")); return
 	if G.fatigue > 20.0:
 		Fx.say(chest(2.2), "Too fatigued to break through (%d)" % int(G.fatigue), Color("ffb080"), 20)
 		Main.I.hud.toast("Rest, meditate or take a Calm Spirit Pill (4) to clear fatigue.", Color("ffb080")); return

@@ -133,6 +133,14 @@ func cpu_ms() -> float:
 
 ## Render resolution, upscaler (bilinear, FSR 1.0, FSR 2.2), anti-aliasing, shadows, view distance,
 ## model detail, glow and the retro filter. The default is the PS2 look: 448 lines, coarse LODs.
+## Phones draw less of what fog and mountains hide anyway: buildings end at 560 m, trees and rocks at two thirds of
+## their usual distance. Ground, water, the far mountains and close-up detail keep theirs.
+func _phone_range(g: GeometryInstance3D) -> void:
+	if g is Label3D: return
+	if g.visibility_range_end <= 0.0:
+		if (g.global_transform * g.get_aabb()).get_longest_axis_size() < 160.0: g.visibility_range_end = 560.0
+	elif g.visibility_range_end >= 600.0 and get_parent().flora and get_parent().flora.is_ancestor_of(g): g.visibility_range_end *= 0.65
+
 func apply_gfx() -> void:
 	var win := get_viewport() as Window
 	var h := maxf(win.size.y, 1.0)   # real pixels: the visible rect is in stretched units, 1080 high on every screen, so a 4K window drew 896 lines for "448"
@@ -156,6 +164,7 @@ func apply_gfx() -> void:
 	# meant for a window of 1080 lines. It counts the view's own pixels, so scale it with them: otherwise a 4K screen draws
 	# about twice the triangles for the same 448-line picture
 	vp.mesh_lod_threshold = (28.0 if gfx.detail == "ps2" else (8.0 if gfx.detail == "high" else 1.0)) * (vp.size.y / 1080.0 if _small else maxf(1.0, h / 1080.0))
+	if Touch.on: vp.mesh_lod_threshold *= 1.5   # simpler distant shapes on a small screen
 	vp.texture_mipmap_bias = 0.0 if not fsr2 else log(lines / h) / log(2.0)
 	vp.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED if gfx.retro else Viewport.ANISOTROPY_8X
 	vp.use_taa = gfx.aa == "taa" and not fsr2      # FSR 2 brings its own temporal AA
@@ -188,6 +197,7 @@ func apply_gfx() -> void:
 	if root:
 		for gi in root.find_children("*", "GeometryInstance3D", true, false):
 			var g: GeometryInstance3D = gi
+			if Touch.on and not g.has_meta("vis0"): _phone_range(g)
 			if (g.visibility_range_end <= 0.0 or g.visibility_range_end < 120.0) and not g.has_meta("vis0"): continue   # short ranges are near-detail swaps
 			if not g.has_meta("vis0"): g.set_meta("vis0", g.visibility_range_end)
 			g.visibility_range_end = float(g.get_meta("vis0")) * vk

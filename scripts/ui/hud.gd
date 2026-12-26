@@ -1590,11 +1590,9 @@ func _paint_status(c: Control, S: Vector2, m: Main) -> void:
 	if G.blood_t > 0.0:
 		_txt(c, sans, Vector2(bx + bw, y + 146), "Blood surge ×%.1f  %ds" % [G.blood_mult(), int(G.blood_t)], 15, Color("ff5a6a"), HORIZONTAL_ALIGNMENT_RIGHT, -1, 4)
 
-## After the breakthrough bar: what gathering on is good for, or why a pill does not help at a realm's ninth stage.
+## After the breakthrough bar: what gathering on is good for (not at a realm's ninth stage, where nothing can be leapt).
 static func _gate_note(body: bool) -> String:
-	if G.at_gate(body):
-		return "  ·  pills do not count into a new realm" if G.pill_help(body) > 1.001 and G.bt_chance(body) < 1.0 else ""
-	if G.bt_chance(body) < 1.0: return "  ·  pills count again once your own strength has caught up" if G.pill_help(body) > 1.001 and not G.pills_count(body) else ""
+	if G.bt_chance(body) < 1.0 or G.at_gate(body): return ""
 	return "  ·  %s on (much slower) builds toward a leap" % ("training" if body else "gathering")
 
 ## "62%" towards the requirement, or "ready +2 leaps" for the HUD.

@@ -26,7 +26,9 @@ func _ready() -> void:
 	var r0 := G.body_raw(); G.add_body(100.0); check("training still counts", G.body_raw() > r0)
 	# a health pill may leap stages once, but not twice
 	G.blvl = 37; G.bpts = 0.0; G.buffs = [{k = "vital", stat = "hp", mult = 2.0, t = 99.0}]
-	d.body_up(); at = G.blvl; check("a pill leaps", at > 38, at); d.body_up(); d.body_up(); check("own strength may add one more, then the pill stops counting", G.blvl <= at + 4 and not G.pills_count(true) and not G.bfull(), G.blvl)
+	d.body_up(); at = G.blvl; check("a pill leaps", at > 38, at)
+	for i in 12: d.body_up()
+	check("the pill runs dry", not G.bfull() and G.blvl <= 45, G.blvl)
 	# short of the requirement with more real health than it asks: the attempt must still fail
 	G.buffs = []; G.blvl = 44; G.bpts = 0.6 * (G.body_req(44) / (G.body_power() / G.body_raw()) - G.body_floor(44)); G.fatigue = 0.0
 	G.manuals.body = 0; p.god = false

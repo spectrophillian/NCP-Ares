@@ -35,7 +35,7 @@ const PAGES := [
 	["break", "Breakthroughs and tribulation", [
 		"Meditating slowly raises your Max Qi; training slowly raises your Max Health. Each stage has a hard requirement (Max Qi 61 to leave Mortal I, about ×1.38 a stage and ×49 a realm; Max Health 50, about ×1.12 a stage and ×5.7 a realm). The bars under your health and qi show how far you are.",
 		"Once you meet the requirement, press B to break through (Shift+B for the body). It never fails. Better rings and some pills make the channelling quicker.",
-		"Pills that raise Max Qi (Qi Sea) or Max Health (Vitality) count towards the requirement, except on the ninth stage: you enter a new realm on your own strength alone. If a pill carried you up a stage, pills count again only once your own strength has caught up with it.",
+		"Pills that raise Max Qi (Qi Sea) or Max Health (Vitality) count towards the requirement.",
 		"The last stage of every realm calls a Heavenly Tribulation: lightning falls on glowing circles around you. Keep moving and survive every strike to enter the next realm.",
 		"A Thunder Ward pill, brewed or bought from Alchemist Lu, makes the next tribulation's lightning weaker. Your strongest one is swallowed by itself.",
 		"Breakthroughs cost you: qi for the qi ladder, health for the body. The cost grows with every stage and realm (shown when the bar is full).",

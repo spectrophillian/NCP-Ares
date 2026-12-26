@@ -1,6 +1,6 @@
 extends SceneTree
 ## Realm skipping: godot --headless --path . -s tools/leap_test.gd
-## No breakthrough may skip a realm, a leap needs a steeply growing surplus, and pills do not open a new realm.
+## No breakthrough may skip a realm, a leap needs a steeply growing surplus, and pills always count.
 var bad := 0
 func check(ok: bool, what: String) -> void:
 	if not ok: bad += 1
@@ -36,26 +36,26 @@ func _init() -> void:
 			var line := []
 			for n in [1, 2, 3]: line.append("%d: ×%.2f (was ×%.2f)" % [n, G.leap_need(l, n, body) / (G.body_req(l) if body else G.qi_req(l)), (G.body_req(l + n) / G.body_req(l)) if body else (G.qi_req(l + n) / G.qi_req(l))])
 			print("        surplus needed at %s stage %d to skip  " % [what, l + 1], "   ".join(line))
-	# pills: they help inside a realm, not into a new one
+	# pills always count, at a realm's ninth stage too; one pill never skips a realm in one go
 	for body: bool in [false, true]:
-		G.buffs = [{k = "test", stat = "hp" if body else "maxqi", mult = 2.0, t = 100.0, n = "test"}]
+		G.buffs = [{k = "test", stat = "hp" if body else "maxqi", mult = 400.0, t = 100.0, n = "test"}]
 		for l: int in [40, 44]:
 			if body: G.blvl = l; G.bpts = G.body_need(l) * 0.1
 			else: G.lvl = l; G.cult = G.qi_need(l) * 0.1
-			var ready: bool = G.bfull() if body else G.full()
-			check(ready == (l == 40), "%s: a ×2 pill a tenth into it %s stage %d" % ["body" if body else "qi", "opens" if l == 40 else "does not open the realm after", l % 9 + 1])
+			check(G.bfull() if body else G.full(), "%s: a strong pill opens stage %d" % ["body" if body else "qi", l % 9 + 1])
 		G.buffs = []
 		if body: G.blvl = 44; G.bpts = G.body_need(44)
 		else: G.lvl = 44; G.cult = G.qi_need(44)
 		check(G.bt_reach(body) == (3 if body else 1), "%s: at the full requirement the ninth stage opens as before" % ("body" if body else "qi"))
-		# one pill, no cultivation in between: how far does it carry?
+		# one pill, no cultivation in between: how far does it carry? It must end: what is gathered never grows by itself.
 		for k: float in [2.0, 5.0, 50.0]:
 			G.buffs = [{k = "test", stat = "hp" if body else "maxqi", mult = k, t = 100.0, n = "test"}]; var l := 37; var times := 0; var raw: float = G.body_floor(l) if body else G.qi_floor(l)
-			while times < 20:
+			while times < 60:
 				if body: G.blvl = l; G.bpts = raw - G.body_floor(l)
 				else: G.lvl = l; G.cult = raw - G.qi_floor(l)
 				if G.bt_reach(body) == 0: break
 				l += G.bt_reach(body); times += 1
-			check(times == 1 and l <= 41, "%s: a ×%.0f pill on a fresh stage 2 carries you to stage %d in %d breakthrough" % ["body" if body else "qi", k, l % 9 + 1, times])
+			var pw: float = G.body_power() if body else G.qi_power()
+			check(times < 60 and pw < (G.body_req(l) if body else G.qi_req(l)), "%s: a ×%.0f pill on realm 5 stage 2 carries you to realm %d stage %d in %d breakthroughs" % ["body" if body else "qi", k, l / 9 + 1, l % 9 + 1, times])
 		G.buffs = []
 	print("leap FAIL %d" % bad if bad else "leap PASS"); quit(bad)
