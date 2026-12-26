@@ -29,7 +29,7 @@ def frame(p):
     l = math.hypot(*p); az = (-p[0] / l, -p[1] / l); return az
 def local(p, z, x=0.0):
     az = frame(p); ax = (az[1], -az[0]); return (p[0] + ax[0] * x + az[0] * z, p[1] + ax[1] * x + az[1] * z)
-IN = ["tea", "well", "camp"]; OWN = ["willow", "red", "ashen", "fangroot", "misty", "pine", "tea", "well", "camp", "fang", "plum"]
+IN = ["tea", "well", "camp"]; OWN = ["willow", "red", "ashen", "fangroot", "misty", "pine", "tea", "well", "camp", "fang", "plum", "blood"]
 for k in OWN: shut(P["grounds"][k], 13.5)
 for k, p in P["halls"].items(): shut(p, 42.0)
 stops = {}

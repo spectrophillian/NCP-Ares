@@ -18,7 +18,7 @@ const PAGES := [
 	["qi", "Qi and realms", [
 		"Your Qi realm sets your strike and unlocks arts. There are 12 realms of 9 stages, from Mortal to Golden Immortal.",
 		"Meditate (C) to gather qi. Spirit arrays multiply it: the Sect Spirit Array ×2, the Pine Glade ×4, the Ley Font ×10, the Summit ×25 and the Cloud Sea Terrace ×80. The stronger arrays need a higher realm.",
-		"Every landmark has one ground of its own. To sit at: the tea house ×2, the Listening Well under the sect's cliff, Willow Ford and Fangroot ×4, Misty Hollow and the Dragon-Spine Terraces ×10, the pagoda lake and the Blood River Sect ×25, the palm of the Carved Sage ×80.",
+		"Every landmark has one ground of its own. To sit at: the tea house ×2, the Listening Well under the sect's cliff, Willow Ford and Fangroot ×4, Misty Hollow and the Dragon-Spine Terraces ×10, the pagoda lake and the Blood River Basin ×25 (well before that sect's gate, out of their reach), the palm of the Carved Sage ×80.",
 		"Kills leave essence. Meditating also refines that essence into qi.",
 		"When the bar is full, hold still and break through (B). It takes a few seconds; moving abandons it."]],
 	["body", "Body training", [

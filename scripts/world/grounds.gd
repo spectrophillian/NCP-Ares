@@ -36,7 +36,8 @@ const BODY := {
 const PIT := Vector2(-279, 113)
 const BEASTS := Vector2(657, -150)
 const PLUM := Vector2(575, 330)
-const OUTER := [BEASTS, PLUM]
+const BASIN := Vector2(-629, 86)   # before the Blood River Sect
+const OUTER := [BEASTS, PLUM, BASIN]
 static var spots := {}    # id -> its middle (x, z)
 static var levels := []   # [middle, radius, height]: ground levelled for them (read by Terrain from many threads)
 static var sites := []    # [middle, radius]: no wild trees here
@@ -62,9 +63,9 @@ static func survey(raw: Callable) -> void:
 	spots.tea = Vector2(28, 100); spots.well = Vector2(-132, -109); spots.camp = PIT
 	spots.terraces = _in(vista.terraces, Landmarks.HILL.x, Landmarks.HILL.y); spots.pagoda = _in(vista.pagoda, Landmarks.LAKE_ISLES[1].x, Landmarks.LAKE_ISLES[1].y); spots.colossus = _in(vista.colossus, 0.0, -18.8)
 	spots.hanging = _in(vista.hanging, 19.0, -19.0); spots.wall = _in(vista.wall, 22.0, -21.0); spots.plum = PLUM
-	spots.blood = _in(Terrain.SECT_HOMES.blood.pos, 0.0, 8.0); spots.fang = BEASTS
+	spots.blood = BASIN; spots.fang = BEASTS
 	var flat := []   # worked out from the untouched land, then used all at once
-	for id in ["willow", "red", "ashen", "fangroot", "misty", "pine", "tea", "well", "hanging", "wall", "plum", "camp", "fang"]: flat.append([spots[id], 12.0 if id in ["willow", "fang", "plum"] else 9.5, raw.call(spots[id])])
+	for id in ["willow", "red", "ashen", "fangroot", "misty", "pine", "tea", "well", "hanging", "wall", "plum", "camp", "fang", "blood"]: flat.append([spots[id], 12.0 if id in ["willow", "fang", "plum", "blood"] else 9.5, raw.call(spots[id])])
 	for q: Array in [[Vector2(234.7, -52.3), 8.0], [Vector2(94.0, 102.8), 8.5], [Vector2(-223.5, 279.0), 9.0]]: flat.append([q[0], q[1], raw.call(q[0])])
 	flat.append([_in(vista.spires, Landmarks.MESA.x, Landmarks.MESA.y), 12.0, raw.call(_in(vista.spires, Landmarks.MESA.x, Landmarks.MESA.y))]); flat.append([_in(vista.spires, Landmarks.POOL.x, Landmarks.POOL.y), 10.0, raw.call(_in(vista.spires, Landmarks.POOL.x, Landmarks.POOL.y))])
 	levels = flat
@@ -90,8 +91,9 @@ static func built_on(x: float, z: float) -> bool:
 	return false
 
 static func build(w: World) -> void:
-	for q: Array in [["tea", 9.8], ["well", 8.0], ["willow", 11.0], ["red", 8.6], ["ashen", 11.5], ["fangroot", 7.0], ["misty", 7.4], ["pine", 8.4], ["camp", 10.0], ["hanging", 9.0], ["wall", 9.0], ["plum", 8.0], ["fang", 10.5], ["pagoda", 10.0]]: World.bare.append([spots[q[0]], q[1]])
+	for q: Array in [["tea", 9.8], ["well", 8.0], ["willow", 11.0], ["red", 8.6], ["ashen", 11.5], ["fangroot", 7.0], ["misty", 7.4], ["pine", 8.4], ["camp", 10.0], ["hanging", 9.0], ["wall", 9.0], ["plum", 8.0], ["fang", 10.5], ["blood", 11.0], ["pagoda", 10.0]]: World.bare.append([spots[q[0]], q[1]])
 	for q: Array in [[Vector2(234.7, -52.3), 7.4], [Vector2(94.0, 102.8), 8.4], [Vector2(-223.5, 279.0), 13.0], [Vector2(36.0, 278.0), 7.6], [Vector2(-28.3, 7.5), 7.6], [Vector2(194.0, 125.3), 7.6]]: World.bare.append(q)
+	for k: String in ["blood", "fang"]: World.bare.append([_in(Terrain.SECT_HOMES[k].pos, 0.0, 8.0), 10.0])   # the pool and the arena in the middle of their courts
 	w.atmo.terrain_mat.set_shader_parameter("burns", burns)
 	var dyes := PackedVector4Array(); var cols := PackedVector3Array()
 	for q: Array in Sects.DYES: var o := _in(Landmarks.frames[q[0]].p, q[1], q[2]); dyes.append(Vector4(o.x, o.y, q[3], q[4])); cols.append(Vector3(q[5].r, q[5].g, q[5].b))
@@ -353,11 +355,15 @@ static func _islet(w: World) -> void:
 	_willow_tree(b, c + F * Vector3(-5.6, -0.1, -4.9), 7.0, 41)
 	b.commit()
 
-## Before the Blood River Sect's hall: the pool they are named for, and the dais that drinks from it.
+## The pool the Blood River Sect is named for lies in the middle of its court. The basin anyone may sit at is its twin, out in
+## the open a hundred metres before the gate.
 static func _basin(w: World) -> void:
-	var c := w.at(spots.blood.x, spots.blood.y); var B := _frame(Terrain.SECT_HOMES.blood.pos); var b := SiteKit.new(w, "BloodBasin"); b.far = 380.0; b.recolor = InnerValley.demon_dress()
+	var court := _in(Terrain.SECT_HOMES.blood.pos, 0.0, 8.0); _blood_pool(w, w.at(court.x, court.y), false); _blood_pool(w, w.at(spots.blood.x, spots.blood.y), true)
+static func _blood_pool(w: World, c: Vector3, open_: bool) -> void:
+	var B := _frame(Vector2(c.x, c.z)); var b := SiteKit.new(w, "BloodBasin" if open_ else "BloodPool"); b.far = 380.0; b.recolor = InnerValley.demon_dress()
 	var red := Sects.blood_water(); var glow := Mats.glow(Color("e02a20"), 0.9, 1.0, false); var black := SiteKit.tone("monastery_stone_floor", 2.6, Color(0.36, 0.3, 0.3), "basin", 0.7); var iron := _s("iron"); var bone := Mats.plain(Color("b8ac92"), 0.9, 0.0, "bone")
-	b.turn(c, [[-0.3, 9.6], [0.05, 9.5]], red, 40); _array(w, "blood", c, 5.0)
+	b.turn(c, [[-0.3, 9.6], [0.05, 9.5]], red, 40)
+	if open_: _array(w, "blood", c)
 	b.ring(c + Vector3(0, 0.16, 0), 9.4, 10.3, black, 0.4, 44); b.ring(c + Vector3(0, 0.175, 0), 9.75, 9.9, glow, 0.02, 44)
 	for k in 4:   # crossings, and the four fangs of rock the chains hang from
 		var a := k * PI * 0.5 - B.get_euler().y; b.box(Vector3(3.8, 0.12, 2.2), c + _dir(a) * 8.3 + Vector3(0, 0.12, 0), black, -a, false)

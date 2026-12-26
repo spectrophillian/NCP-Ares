@@ -79,7 +79,7 @@ The game saves by itself every 20 seconds and when you quit.
 | None | Sect Spirit Array and tea house ×2 | Sect Training Yard ×1.5 |
 | 2nd | Pine Glade, Listening Well, Willow Ford, Fangroot ×4 | Cold Torrent Ford, Pine Crossing, Black Ridge pit ×3 |
 | 3rd | Sunken Ley Font, Misty Hollow, Dragon-Spine Terraces ×10 | Ember Spring, Red Lantern Market, Ashen Hamlet ×6 |
-| 4th | Summit, Moonlit Pagoda Lake, Blood River Sect ×25 | Scorched Ridge, Hanging Cloud Monastery, Long Wall, Iron Fang beast pit ×15 |
+| 4th | Summit, Moonlit Pagoda Lake, Blood River Basin ×25 | Scorched Ridge, Hanging Cloud Monastery, Long Wall, Iron Fang beast pit ×15 |
 | 6th | Cloud Sea Terrace, palm of the Carved Sage ×80 | Frost Pass, Plum Blossom Poles ×40 |
 
 From the 7th realm on, floating isles and the great landmarks hold richer grounds still.

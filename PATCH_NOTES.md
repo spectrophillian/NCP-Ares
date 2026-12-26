@@ -2,6 +2,13 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 26 December 2026, seventh update: The Blood River Basin moves out
+
+**Changed**
+- The Blood River Basin (qi ×25) now lies in the open, about 100 m before the Blood River Sect's gate, beside the road. You can cultivate there in peace.
+- The sect keeps a blood pool in its own court, but it no longer gives anything.
+- The new Android build is `APK-BUILD-4`.
+
 ## 26 December 2026, sixth update: Mountains, roads and rice
 
 **New**

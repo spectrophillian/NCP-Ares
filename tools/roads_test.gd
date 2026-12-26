@@ -36,7 +36,7 @@ func _init() -> void:
 		for k in terrain.PATH_HALLS: places.append([k + " hall", terrain.PATH_HALLS[k].pos, 52.0])
 		for k in ["blood", "fang"]: places.append([k + " sect", terrain.SECT_HOMES[k].pos, 52.0])
 		for v in load("res://scripts/world/vistas.gd").list(): places.append([v.n, v.pos, 62.0])
-		for k in Gr.spots: if not k in ["terraces", "pagoda", "colossus", "hanging", "wall", "blood"]: places.append(["ground " + k, Gr.spots[k], 32.0])
+		for k in Gr.spots: if not k in ["terraces", "pagoda", "colossus", "hanging", "wall"]: places.append(["ground " + k, Gr.spots[k], 32.0])
 		places.append_array([["camp", terrain.CAMP, 10.0], ["shrine", terrain.SHRINE, 24.0], ["summit", terrain.SUMMIT, 12.0], ["sect stair", terrain.STAIR_BOT, 6.0]])
 		var far := places.filter(func(q): return near.call(q[1]) > q[2]); check(far.is_empty(), "%d of %d places lie on a road%s" % [places.size() - far.size(), places.size(), ": not " + ", ".join(far.map(func(q): return "%s (%.0f m)" % [q[0], near.call(q[1])]))])
 		for k in Gr.spots: var o: Vector2 = Gr.spots[k]; var on := 0; for i in 60: var q := o + Vector2.from_angle(i * 2.4) * 8.5 * sqrt(i / 60.0); if terrain.road(q.x, q.y) > 0.5: on += 1; if i == 59: check(on == 0, "ground %s: %d of 60 spots on a road" % [k, on])
