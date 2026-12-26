@@ -2,6 +2,24 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 26 December 2026, fifth update: The valley and the outer lands rebuilt
+
+**New**
+- The summit, the tea house, the Sunken Shrine and the Cloud Sea Terrace are rebuilt in the style of the Azure Cloud Sect.
+- The great landmarks are far bigger: a monastery carved into its mountain, a hillside of rice terraces, a Stone Forest of 810 spires and a pagoda lake you can swim in.
+- The five outer sects each have buildings of their own.
+- 17 new places to cultivate or train, one at every landmark and settlement. They give you a choice of place, not a faster climb.
+- Two sets of floating isles always hang over the valley. All isles are further apart, joined by longer bridges.
+
+**Changed**
+- A breakthrough skips three stages at most, needs a much larger surplus to do so, and never skips a realm.
+- Gathering past the requirement runs at 20% speed (was 35%).
+- Pills that raise Max Qi or Max Health still count towards every breakthrough. What you gathered yourself no longer grows when a pill carries you up a stage.
+- Foes no longer appear inside walls or rocks, and walk around pillars. Herbs no longer grow inside walls.
+- Qi Sense picks the nearest of equally good grounds.
+- Buildings in the outer lands are no longer too dark.
+- Phones draw less in the far distance, so the bigger world runs lighter there. The new Android build is `APK-BUILD-2`.
+
 ## 26 December 2026, fourth update: Nine Cloud Peak on your phone
 
 **New**

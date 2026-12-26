@@ -1,0 +1,164 @@
+# Developer notes
+
+For playing, see the [README](../README.md). The project needs Godot 4.8; the first time it is opened it imports every texture.
+
+## Where things are
+
+| | |
+|---|---|
+| Rules, realms, pills, prices | `scripts/core/game_state.gd` |
+| Spawns, missions, tribulations, breakthroughs | `scripts/core/director.gd` |
+| Player, moves, arts | `scripts/actors/player.gd` (sword combos: `blade_forms.gd`; jumping and riding: `travel.gd`) |
+| Foes and animation | `scripts/actors/foe.gd`, `rig.gd` |
+| Terrain and world assembly | `scripts/world/terrain.gd`, `world.gd` |
+| Azure Cloud Sect | `scripts/world/azure_sect.gd` |
+| Summit, tea house, shrine | `scripts/world/inner_valley.gd` |
+| Landmarks and the land under them | `scripts/world/landmarks.gd`, `vistas.gd` |
+| The five outer sects | `scripts/world/sects.gd` |
+| Cultivation and training grounds | `scripts/world/grounds.gd` |
+| Floating isles | `scripts/world/isles.gd`, `sky_isle.gd` |
+| Shared building parts | `scripts/world/site_kit.gd`, `builder.gd` |
+| Cultivation circles | `scripts/fx/seal_art.gd`, `path_seals.gd`, `taiji.gd` |
+| HUD and menus | `scripts/ui/hud.gd`; touch: `touch.gd`; guidebook text: `guide.gd` |
+| Sound, all synthesised | `scripts/core/synth.gd` |
+
+`-- valley_classic` and `-- sect_classic` build the older valley and sect.
+
+## Rules worth knowing
+
+- **Requirements:** Max Qi 61 to leave Mortal I, ×1.378 a stage and ×49 a realm; Max Health 50, ×1.118 a stage and ×5.66 a realm. After the twelve named realms: ×1.075 and ×1.0375 a stage, 1,012 realms in all.
+- **Leaps:** `G.leap_need` sets the surplus, `LEAP_MAX` the most stages. Past a requirement gathering runs at `OVERFLOW` (20%).
+- **What is gathered stays as it was** through a breakthrough, so `cult` and `bpts` can be below zero after a pill carried you.
+- **Body breakthroughs** count lasting health bonuses at their square root (`BODY_BONUS`), pills in full.
+- **Gathering speed** is one rate per realm and rises only at a major breakthrough; the ninth stage takes 1.5 times as long as the eighth (`PEAK_TIME`).
+- **Foes** have fixed levels per hunting ground. Nothing spawns near a cultivation ground, inside a wall or in deep water.
+- **Terrain rows are built on worker threads:** any list they read must exist before `Terrain.generate()` starts them.
+
+## Checks
+
+Add `--headless --audio-driver Dummy --fixed-fps 60 --path .` to the first two kinds. Set `XDG_DATA_HOME` to a scratch folder to stay away from real saves, and to run several side by side.
+
+| Start with | Tests |
+|---|---|
+| `-s tools/<name>.gd` | `leap_test`, `valley_test`, `sights_test` (parts `sights`, `sects`, `ground`), `grounds_test`, `azure_sect_test`, `isles_window`, `gait_test`, `hero_test` |
+| `-- run=<name>` | `body_test`, `quest_test`, `travel_test`, `blade_test`, `lake_test`, `valley_fight` |
+| `-- run=<name>`, needs a display | `moves_test`, `bug_test`; `perf` (frame times per place), `draw_census` (what is drawn, by distance), `place_shot`, `vista_shot`, `map_shot` (pictures) |
+| `-- autotest fast`, needs a display | a scripted play-through, pictures in `shots/play_*.png` |
+
+## Saves
+
+One file per character in `user://saves/` (on Linux `~/.local/share/godot/app_userdata/Nine Cloud Peak/saves/`). Bug reports go to `bugs/` when the game runs from the project.
+
+## Windows build
+`tools/release.sh notes.txt` exports, zips and uploads the tester build and posts the newest patch note. It needs the Godot 4.8 export templates.
+
+## macOS build
+The `macOS` export preset makes a universal app. Apple silicon needs `import_etc2_astc` in `project.godot`.
+
+## Android build
+`tools/build_android.sh APK-BUILD-1 1` (name, version code: raise the code for every new build) writes `build/android/<name>.apk`, signed, arm64 only.
+It exports from a mirror in `~/.cache/ncp-android/project` with phone-sized textures, so this folder's imports stay untouched. The signing key is in
+`~/Android/keystores/`: keep it, updates must be signed with the same key. It is never committed.
+
+- `scripts/ui/touch.gd` holds the touch controls and the key-hint rewording. `-- touch` turns them on on a PC (add `--rendering-method mobile`).
+- `tools/touch_test.gd` drives them with fake fingers: `-- touch run=touch_test part=play|menus|people out=<dir>`.
+- Phones start with interface size 1.5, PS2 lighting, low shadows and a 60 fps cap, and draw buildings to 560 m and trees to two thirds of the usual distance (`Atmosphere._phone_range`); "Enhanced" lighting needs the desktop renderer.
+- Looping sounds need one spare sample after `loop_end` (`synth.gd`): the mixer reads it, and Android crashes without it.
+
+## Characters
+
+The players and disciples wear single-layer practice tunics, rolled or bound sleeves, tied sashes and loose trousers. The crossing lapel and peak emblem are drawn directly on the tunic in `shaders/fabric.gdshaderinc`. The travel outfits take their accents from the realm. The righteous path uses longer white uniforms, the demonic path uses raised collars and uneven hems, and the beast path uses short hunting tunics and shin wraps.
+
+For the eight player outfits and three disciples, `tools/makehuman/portrait.py` sculpts the face around the fitted eyes before Blender reduces the visible body mesh. The head and neck share one continuous surface. Painted vertex colours shade the sockets, lips and hairline over the skin texture. The swept hair and loose temple strands are built in `hair.py`. Run `godot --headless --path . -s tools/hero_test.gd` to check the imported uniforms and player animations.
+
+The heroes without a path are `mc_fighter` (male) and `mc_fighter_f` (female): Meshy AI models of 25k triangles, fitted with the game's skeleton, separate fingers, moving coat panels and a ponytail by `tools/meshy/rig_fighters.py`. Setting `Outfits.MALE_DEFAULT` or `FEMALE_DEFAULT` to `""` goes back to `hero_m` / `hero_f`. The earlier pair (`mc_cultivator`, `mc_cultivator_f`) is kept in `art_source/meshy_v1`.
+
+Heroes on a path are `mc_righteous`, `mc_beast` and `mc_demonic` (`_f` for women), also Meshy models of 25k triangles: `tools/meshy/rig_paths.py` keeps Meshy's joints, body and finger weights and hangs the skirt, coat and ponytail on moving chains. `Outfits.PATH_MODELS := false` goes back to `hero_m_<path>` / `hero_f_<path>`. A path's own dance, flip or roll is a clip named `<move>_<path>_F` or `_M` (`Dance_beast_F`); `Rig.own()` falls back to the shared one. Check with `-- run=moves_test male path=beast` and `tools/gait_test.gd`.
+
+Walking, running, idling, guarding and fighting are motion capture of real people, converted by `tools/mocap` (`clips.py` -> `clips.json` -> `tools/build_mocap.gd` -> `assets/chars/mocap.res`), laid over the UAL library under the same clip names and with the same hit moments. Clips ending in `_F` (women) or `_M` (male heroes) are their own versions, from the Meshy exports in `tools/mocap/meshy` and `meshy_m`; `Rig.own()` picks them. `Rig.gait()` matches the stride to the body's speed. `tools/motion_shot.gd` draws film strips.
+Motion credits: Open Motion Project by ACCAD / The Ohio State University (CC BY 3.0, adapted). Other data used in this project was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. The CMU recordings may be used in a game but not resold as data.
+
+The cast lives in `assets/chars/mh/` (one `.gltf` per character, shared textures in `tex/`). To change or add one:
+1. Edit the `CAST` table in `tools/makehuman/build_chars.py` (body macros, skin, brows, eye colour), the
+   `HAIR` table (style and beard) and `OUTFIT` (clothes).
+2. `blender -b -P tools/makehuman/build_chars.py -- <id> [<id>...]` (no ids rebuilds everyone).
+3. `godot --headless --path . --import`, then `python3 tools/makehuman/patch_imports.py` (adds the retarget
+   settings to new imports) and `python3 tools/ps2_textures.py`, then delete the changed characters' old imports
+   (`.godot/imported/<id>.gltf-*.scn` and `*.md5`) and import again. For players and disciples the builder embeds a buffer digest in the `.gltf`, so a normal reimport picks up geometry changes.
+4. Check the clothes in motion: `xvfb-run -a godot --audio-driver Dummy --path . -s tools/outfit_shot.gd -- <id>...`
+   writes contact sheets (ten moves, front and back) to `shots/outfit_<id>.png`.
+5. Use it with `mh = "<id>"` in a look dictionary (`Rig.setup`).
+
+Outfits by path: the player wears `hero_<m|f>` until choosing a path, then `hero_<m|f>_<righteous|demonic|beast>`
+(cuts in `OUTFIT`, colours per path and leaning in `scripts/actors/outfits.gd`). Below the sash every robe and skirt is
+cut into panels (`LAYOUTS` in `hanfu.py`) on their own cloth chains; the game swings each front and back panel with
+its own thigh, so legs move panels aside instead of pushing through them.
+
+Needs Blender 4.2+ with the MPFB extension and the MakeHuman CC0 system asset pack (installed into MPFB's
+user data folder: `~/.config/blender/<ver>/extensions/.user/user_default/mpfb/data`). Hats, topknots,
+headbands and the demon mask are generated in `rig.gd` and fitted to each head at load.
+
+## The PS2 look
+The whole game is built to look like a gritty early-2000s PS2 action game:
+- **Rendering** (`Atmosphere._present`): the 3D image is drawn at about 448 lines, then upscaled with hard
+  edges. `shaders/ps2.gdshader` grades it muted and contrasty, with a green-grey shadow tint and crushed
+  blacks. It adds film grain, a vignette, colour bleed, 15-bit colour with an ordered dither and faint
+  scanlines. It also drains the colour toward red-grey when the player is badly hurt.
+- **Lighting and air:** vertex lighting throughout (`force_vertex_shading`), filmic tonemap, an overcast sky
+  with two scrolling cloud layers (`shaders/sky.gdshader`), close grey-green fog, hard 2048 px shadows.
+  "Enhanced" lighting (the PC default) adds SSAO, SSIL and volumetric light; phones use the flat PS2 lighting.
+- **World surfaces** (`Mats.pbr` → `shaders/ps2_surface.gdshaderinc`): albedo only, without normal or
+  roughness maps. Two stand-ins for the baked lighting of the era:
+  - grime blotches and vertical rain streaks from a global noise texture
+  - contact shadows that darken walls and posts where they meet the ground (a global terrain height map;
+    both globals are set in `Mats.setup_globals`)
+- **Terrain** (`shaders/terrain.gdshader`): albedo-only layers with noisy, hard-ish splat edges, desaturated
+  cliff rock with moss, damp dark banks and two scales of grime.
+- **Vegetation:** grass is sparse crossed alpha cards with a generated blade texture, drawn within about 45 m.
+  Tree leaves are muted, with no normal maps or translucency.
+- **Water:** a murky translucent plane with scrolling ridged ripples, a flat sky sheen, grey bank foam and
+  depth-darkening.
+- **Characters:** heroes use about 20–22k triangles, disciples about 13k, and most other characters about 6–8k.
+  - the visible body including the head uses about 4,900 triangles for players and 3,200 for disciples. Other NPCs use MakeHuman's low-poly proxy mesh (`male1591` / `female1605`, ~2.8k triangles). The
+    clothes are still tailored on the full base mesh, and the skin they always cover is dropped from the
+    proxy. Under long robes and skirts that includes the legs; those characters wear knee boots instead.
+  - solid sculpted hair (`tools/makehuman/hair.py`) instead of alpha cards: a helmet cap over the skull with
+    an angled hairline, plus a ponytail, braid or long loose hair on a `cl_hair` chain that swings in the
+    cloth sim. Beards are solid too: a drooping moustache and a chin beard on a `cl_beard` chain.
+    `shaders/hair_ps2.gdshader` paints strands and a shine band along the UVs.
+  - the eyes use low-poly meshes. Players and disciples have a small catchlight and muted iris colours.
+  - Cycles bakes ambient occlusion into vertex colours for fabric, hair and unpainted skin
+  - fabric uses stepped shadows. Practice uniforms have minimal wear, while other robes pick up grime and dust from the ground.
+- **Textures:** `python3 tools/ps2_textures.py` caps every 3D texture's import size: 256 px, 128 for eyes,
+  brows and fabric. Run it after adding textures, then reimport. FX use small posterised textures with
+  nearest sampling.
+- **UI** (`Hud`):
+  - **Canvas:** everything is laid out on a 1080-line canvas and rendered at 540 lines in a SubViewport,
+    then scaled up with nearest filtering. Mouse and key input is pushed into it, scaled to match.
+  - **Text:** body text uses Fusion Pixel 12 at exact multiples, with drop shadows. Titles keep the brush
+    and serif fonts.
+  - **Panels:** generated pixel-art nine-patches: a gold-bevelled frame with corner studs, small slot
+    frames, and a highlighted row with a ▶ cursor for menus.
+  - **Screens:** title (letterboxed logo, PRESS ANY KEY, then the menu), NOW LOADING with a segmented bar,
+    a centred pause box, framed area banners and dialogue boxes.
+
+## Hanfu and cloth
+`tools/makehuman/hanfu.py` tailors the clothes to each body during the build. The `OUTFIT` table in
+`build_chars.py` picks the outfit:
+- `robe`: a long wrap robe, left lapel over right, with a white inner collar, hem and closure trims, a sash
+  with knot and ribbons, wide/mid/narrow sleeves, an optional jade pendant, boots and trousers.
+- `ruqun`: a short wrap top under a chest-high pleated skirt, with an optional gauze shawl (`pibo`).
+
+The body skin the clothes always cover is masked off. Skirts, sleeves, ribbons, shawls and pendants get
+`cl_*` bone chains, which `scripts/actors/cloth_sim.gd` simulates in game (Verlet):
+- pulled softly toward the animated pose
+- pushed out of leg and torso capsules
+- skirt chains tied in a ring, hung from the waist (they turn with the hips but don't tilt with them)
+  and partly carried by both thighs, so panels in front of a striding leg move with it
+- hair and beard chains hang from the head
+- paused off-screen and beyond 16 m
+
+`--preview` on the build renders Cycles turnarounds to `shots/blend_<id>_*.png`.
+`godot --path . -s tools/cloth_shot.gd -- <ids>` runs characters around to check the cloth (`nocloth` turns
+the sim off). Fabric materials are `shaders/fabric*.gdshader` (damask, fret trim, twill weave, sheen); their
+textures come from `python3 tools/gen_fabric.py`.
