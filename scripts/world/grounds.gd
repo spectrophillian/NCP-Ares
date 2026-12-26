@@ -28,9 +28,15 @@ const BODY := {
 	hanging = ["Iron Bell Court", 6.5, 15.0, 3, Color("ffc890"), 1.5],
 	wall = ["Garrison Drill Yard", 7.0, 15.0, 3, Color("ffa050"), 1.5],
 	fang = ["Iron Fang Beast Pit", 7.0, 15.0, 3, Color("ffb040"), 1.5],
-	spires = ["Plum Blossom Poles", 6.5, 40.0, 5, Color("ffd0b0"), 1.8],
+	plum = ["Plum Blossom Poles", 6.5, 40.0, 5, Color("ffd0b0"), 1.8],
 }
 
+## Grounds that lie in the open country: a way off from the bandits' camp and from the Iron Fang's gate (nobody trains in
+## peace among people who attack on sight), and the plum grove, which is a place of its own.
+const PIT := Vector2(-279, 113)
+const BEASTS := Vector2(657, -150)
+const PLUM := Vector2(575, 330)
+const OUTER := [BEASTS, PLUM]
 static var spots := {}    # id -> its middle (x, z)
 static var levels := []   # [middle, radius, height]: ground levelled for them (read by Terrain from many threads)
 static var sites := []    # [middle, radius]: no wild trees here
@@ -48,17 +54,17 @@ static func _frame(p: Vector2) -> Basis: return Basis(Vector3.UP, atan2(-p.x, -p
 static func _in(p: Vector2, x: float, z: float) -> Vector2: var v := _frame(p) * Vector3(x, 0, z); return p + Vector2(v.x, v.z)
 
 static func survey(raw: Callable) -> void:
-	spots = {}; levels = []; sites = []; burns = PackedVector3Array()
+	spots = {}; levels = []; sites = []; _circles = {}; _circles_n = 0; burns = PackedVector3Array()
 	if not World.valley_remake: return
 	var town := {}; for t in Terrain.settlements(): town[(t.n as String).get_slice(" ", 0).to_lower()] = t.pos
 	for q: Array in [["willow", 1.57], ["red", 3.14], ["ashen", 2.36], ["fangroot", 3.14], ["misty", 3.53], ["pine", 0.79]]: spots[q[0]] = town[q[0]] + Vector2.from_angle(q[1]) * 42.0
 	var vista := {}; for v in Vistas.list(): vista[v.kind] = v.pos
-	spots.tea = Vector2(28, 100); spots.well = Vector2(-138, -66); spots.camp = Terrain.CAMP
+	spots.tea = Vector2(28, 100); spots.well = Vector2(-132, -109); spots.camp = PIT
 	spots.terraces = _in(vista.terraces, Landmarks.HILL.x, Landmarks.HILL.y); spots.pagoda = _in(vista.pagoda, Landmarks.LAKE_ISLES[1].x, Landmarks.LAKE_ISLES[1].y); spots.colossus = _in(vista.colossus, 0.0, -18.8)
-	spots.hanging = _in(vista.hanging, 19.0, -19.0); spots.wall = _in(vista.wall, 22.0, -21.0); spots.spires = _in(vista.spires, 30.0, 0.0)
-	for k in ["blood", "fang"]: spots[k] = _in(Terrain.SECT_HOMES[k].pos, 0.0, 8.0)
+	spots.hanging = _in(vista.hanging, 19.0, -19.0); spots.wall = _in(vista.wall, 22.0, -21.0); spots.plum = PLUM
+	spots.blood = _in(Terrain.SECT_HOMES.blood.pos, 0.0, 8.0); spots.fang = BEASTS
 	var flat := []   # worked out from the untouched land, then used all at once
-	for id in ["willow", "red", "ashen", "fangroot", "misty", "pine", "tea", "well", "hanging", "wall", "spires"]: flat.append([spots[id], 12.0 if id == "willow" else 9.5, raw.call(spots[id])])
+	for id in ["willow", "red", "ashen", "fangroot", "misty", "pine", "tea", "well", "hanging", "wall", "plum", "camp", "fang"]: flat.append([spots[id], 12.0 if id in ["willow", "fang", "plum"] else 9.5, raw.call(spots[id])])
 	for q: Array in [[Vector2(234.7, -52.3), 8.0], [Vector2(94.0, 102.8), 8.5], [Vector2(-223.5, 279.0), 9.0]]: flat.append([q[0], q[1], raw.call(q[0])])
 	flat.append([_in(vista.spires, Landmarks.MESA.x, Landmarks.MESA.y), 12.0, raw.call(_in(vista.spires, Landmarks.MESA.x, Landmarks.MESA.y))]); flat.append([_in(vista.spires, Landmarks.POOL.x, Landmarks.POOL.y), 10.0, raw.call(_in(vista.spires, Landmarks.POOL.x, Landmarks.POOL.y))])
 	levels = flat
@@ -66,10 +72,25 @@ static func survey(raw: Callable) -> void:
 	for q: Array in levels: sites.append([q[0], q[1] + 3.0])
 	for q: Vector2 in [Vector2(36.0, 278.0), Vector2(-28.3, 7.5)]: sites.append([q, 10.0])
 	for k: String in Terrain.PATH_HALLS: sites.append([Terrain.PATH_HALLS[k].pos, 47.0])
+	for q: Array in Roads.BRIDGES: for i in 5: sites.append([Vector2(q[0], q[1]).lerp(Vector2(q[2], q[3]), i * 0.5 - 0.5), 11.0])
 	for q: Array in [[spots.ashen, 15.0], [Vector2(-223.5, 279.0), 18.0], [Vector2(94.0, 102.8), 11.0], [spots.camp, 12.0]]: burns.append(Vector3(q[0].x, q[0].y, q[1]))
 
+static var _circles := {}   # the same circles sorted into squares of 32 m, for the many thousand plants that ask
+static var _circles_n := 0
+static func built_on(x: float, z: float) -> bool:
+	if _circles_n != sites.size():
+		_circles = {}; _circles_n = sites.size()
+		for q: Array in sites:
+			var o: Vector2 = q[0]; var r: float = q[1]
+			for ix in range(floori((o.x - r) / 32.0), floori((o.x + r) / 32.0) + 1): for iz in range(floori((o.y - r) / 32.0), floori((o.y + r) / 32.0) + 1):
+				var k := Vector2i(ix, iz); if not _circles.has(k): _circles[k] = []
+				_circles[k].append(q)
+	var here: Array = _circles.get(Vector2i(floori(x / 32.0), floori(z / 32.0)), []); var p := Vector2(x, z)
+	for q: Array in here: if p.distance_squared_to(q[0]) < q[1] * q[1]: return true
+	return false
+
 static func build(w: World) -> void:
-	for q: Array in [["tea", 9.8], ["well", 8.0], ["willow", 11.0], ["red", 8.6], ["ashen", 11.5], ["fangroot", 7.0], ["misty", 7.4], ["pine", 8.4], ["camp", 10.0], ["hanging", 9.0], ["wall", 9.0], ["spires", 8.0], ["pagoda", 10.0]]: World.bare.append([spots[q[0]], q[1]])
+	for q: Array in [["tea", 9.8], ["well", 8.0], ["willow", 11.0], ["red", 8.6], ["ashen", 11.5], ["fangroot", 7.0], ["misty", 7.4], ["pine", 8.4], ["camp", 10.0], ["hanging", 9.0], ["wall", 9.0], ["plum", 8.0], ["fang", 10.5], ["pagoda", 10.0]]: World.bare.append([spots[q[0]], q[1]])
 	for q: Array in [[Vector2(234.7, -52.3), 7.4], [Vector2(94.0, 102.8), 8.4], [Vector2(-223.5, 279.0), 13.0], [Vector2(36.0, 278.0), 7.6], [Vector2(-28.3, 7.5), 7.6], [Vector2(194.0, 125.3), 7.6]]: World.bare.append(q)
 	w.atmo.terrain_mat.set_shader_parameter("burns", burns)
 	var dyes := PackedVector4Array(); var cols := PackedVector3Array()
@@ -199,16 +220,16 @@ static func _text(b: SiteKit, p: Vector3, B: Basis, text: String, col: Color, si
 ## Behind the tea house: clipped tea round a mossy dais, an oil-paper parasol, a pot kept warm.
 static func _tea(w: World) -> void:
 	var c := w.at(spots.tea.x, spots.tea.y); var b := SiteKit.new(w, "TeaGarden"); b.far = 260.0; var way := -1.45
-	var leaf := SiteKit.tone("leafy_grass", 1.3, Color(0.42, 0.55, 0.3), "teadeep", 0.5, 0.0); var tip := SiteKit.tone("leafy_grass", 1.1, Color(0.82, 0.98, 0.5), "teatip", 0.4, 0.0)
-	_array(w, "tea", c)
+	_array(w, "tea", c); var hedge := []
 	for r: float in [7.4, 9.3]:
 		var n := int(r * 3.7)
 		for i in n:
 			var a := i * TAU / n
 			if absf(angle_difference(a, way)) < 2.4 / r or (r > 8.0 and sin(a * 2.0 + 0.8) < -0.2): continue
-			b.lump(_gd(c, a, r, 0.3), Vector3(1.9, 1.15 if r < 8.0 else 0.85, 1.5), 40 + i + int(r) * 60, leaf, tip, 8)
+			hedge.append([_gd(c, a, r), Vector3(2.0, 1.15 if r < 8.0 else 0.85, 1.8) * (1.0 + 0.12 * sin(i * 5.3)), i * 2.4])
+	Landmarks.bushes(b.root, hedge)
 	b.stepping_stones([Vector2(30.4, 85.0), Vector2(29.6, 89.5), Vector2(28.6, 94.2)], 1.5, 21)
-	for s: float in [-1.0, 1.0]: b.path_light(_gd(c, way + s * 0.36, 7.2), 1.0, Color("ffcf8a"))
+	for s: float in [-1.0, 1.0]: b.path_light(_gd(c, way + s * 0.3, 5.7), 1.0, Color("ffcf8a"))
 	# the parasol, and tea for whoever comes
 	var o := _g(c, 5.0, 3.2); var red := Mats.cloth(Color("a8482c"), "parasol"); var T := Basis.from_euler(Vector3(0.14, 0, -0.2)); var top := o + T * Vector3(0, 3.5, 0)
 	b.beam(o - Vector3(0, 0.2, 0), top, 0.1, Mats.dark_wood()); b.turn(top, [[-0.72, 2.3], [-0.66, 2.36], [-0.3, 1.2], [0.0, 0.1], [0.16, 0.03]], red, 16, T); b.turn(top, [[-0.74, 2.3], [-0.7, 2.4]], _s("gold"), 16, T)
@@ -314,7 +335,7 @@ static func _terraces(w: World) -> void:
 	for s: float in [-1.0, 1.0]: d.path_light(c + B * Vector3(s * 3.0, 0, 8.3), 1.1, Color("ffd09a")); b.box(Vector3(1.7, 0.42, 0.6), c + B * Vector3(s * 7.7, 0.21, -1.0), Mats.wall_stone(), B.get_euler().y + PI * 0.5)
 	b.commit(); d.commit()
 
-## At the end of the nine turns: a white islet in the open lake, and a gate like the moon to enter it by.
+## At the end of the plank walk: a white islet in the open lake, and a gate like the moon to enter it by.
 static func _islet(w: World) -> void:
 	var fr: Dictionary = Landmarks.frames.pagoda; var c := Vector3(spots.pagoda.x, fr.y + 0.04, spots.pagoda.y); var F := _frame(fr.p); var B := F * Basis(Vector3.UP, atan2(6.6, 7.4))   # its gate looks down the bridge
 	var b := SiteKit.new(w, "MoonIslet"); b.far = 420.0; var white := _pale(); var moon := Mats.glow(Color("e8ecff"), 1.0, 1.0, false)
@@ -372,7 +393,7 @@ static func _palm(w: World) -> void:
 ## The middle of the bandits' camp, where they settle their quarrels round the fire. They will not leave you to it.
 static func _pit(w: World) -> void:
 	var c := w.at(spots.camp.x, spots.camp.y); var b := SiteKit.new(w, "FightingPit"); b.far = 240.0; var log := Mats.pbr("wood_floor_worn", 1.5, Color("5a4434")); var iron := _s("iron"); var bone := Mats.plain(Color("c4b898"), 0.9, 0.0, "bone")
-	_ring(w, "camp", c, 5.0)
+	_ring(w, "camp", c)
 	for i in 44:   # a low ring of stakes, open to the four winds
 		var a := i * TAU / 44.0
 		if absf(fposmod(a + PI * 0.25, PI * 0.5) - PI * 0.25) < 0.2: continue
@@ -513,9 +534,13 @@ static func _drill(w: World) -> void:
 
 ## Before the Iron Fang Hall: a ring of tusks from things that lost there.
 static func _beasts(w: World) -> void:
-	var c := w.at(spots.fang.x, spots.fang.y); var B := _frame(Terrain.SECT_HOMES.fang.pos); var yaw := B.get_euler().y; var b := SiteKit.new(w, "BeastPit"); b.far = 380.0
+	_beast_ring(w, w.at(spots.fang.x, spots.fang.y), true); _beast_ring(w, w.at(_in(Terrain.SECT_HOMES.fang.pos, 0.0, 8.0).x, _in(Terrain.SECT_HOMES.fang.pos, 0.0, 8.0).y), false)
+## `open_`: the pit outside the gate that anyone may train in. The other is the sect's own arena, in the middle of its court.
+static func _beast_ring(w: World, c: Vector3, open_: bool) -> void:
+	var B := _frame(Vector2(c.x, c.z)); var yaw := B.get_euler().y; var b := SiteKit.new(w, "BeastPit" if open_ else "FangArena"); b.far = 380.0
 	var ivory := Sects.bone(); var iron := _s("iron"); var hide := Mats.cloth(Color("7a5430"), "hide"); var dirt := SiteKit.tone("stony_dirt_path", 2.8, Color(1.25, 1.06, 0.84), "beastpit", 0.75); var wood := Mats.dark_wood(); var dark := Mats.plain(Color("1a0c0c"), 1.0)
-	_round(b, c, 9.2, dirt, Mats.wall_stone(), 0.7); _ring(w, "fang", c, 5.0)
+	_round(b, c, 9.2, dirt, Mats.wall_stone(), 0.7)
+	if open_: _ring(w, "fang", c)
 	for k in 12:   # tusks curving over the ring, bound with iron; two are left out at the front, where you come in
 		var a := (k + 0.5) * TAU / 12.0 + PI * 0.5 - yaw
 		if absf(angle_difference(a, PI * 0.5 - yaw)) < 0.3 : continue
@@ -524,18 +549,18 @@ static func _beasts(w: World) -> void:
 	var g := c + B * Vector3(0, 0, 9.4)   # the way in: a jaw
 	for x: float in [-1.0, 1.0]: _limb(b, [g + B * Vector3(x * 2.6, -0.3, 0), g + B * Vector3(x * 3.3, 2.4, 0), g + B * Vector3(x * 2.4, 4.8, 0), g + B * Vector3(x * 0.3, 6.0, 0.2)], [0.55, 0.5, 0.36, 0.08], ivory, 10); b.skull(g + B * Vector3(x * 4.6, 0, 0.3), 1.5, yaw - x * 0.3, ivory, dark)
 	b.skull(g + Vector3(0, 5.2, 0), 1.7, yaw, ivory, Mats.glow(Color("ffa030"), 1.6, 1.0, false)); for x: float in [-1.0, 1.0]: b.tube([g + B * Vector3(x * 0.5, 6.4, 0), g + B * Vector3(x * 1.5, 6.9, 0.1), g + B * Vector3(x * 1.9, 8.0, 0.4)], [0.24, 0.17, 0.02], ivory, 7)
-	for q: Array in [[0.5, 5.7], [2.2, 5.5], [3.9, 5.8], [5.6, 5.4]]:   # clawing posts, wound with hide and scored to the core
+	for q: Array in [[0.5, 5.7], [2.2, 5.5], [3.9, 5.8], [5.6, 5.4]] if open_ else []:   # clawing posts, wound with hide and scored to the core
 		var p: Vector3 = c + _dir(q[0]) * q[1]; b.turn(p, [[-0.2, 0.34], [2.5, 0.27], [2.6, 0.1]], wood, 9); for y: float in [0.5, 1.5]: b.turn(p, [[y, 0.37], [y + 0.55, 0.36]], hide, 9)
 		for i in 4: b.beam(p + _dir(q[0] + PI + i * 0.2 - 0.3) * 0.33 + Vector3(0, 2.3, 0), p + _dir(q[0] + PI + i * 0.2 - 0.2) * 0.38 + Vector3(0, 1.1, 0), 0.06, ivory, 0.03, 0.4)
 		var s := CylinderShape3D.new(); s.radius = 0.36; s.height = 2.5; b.shapes.append([s, Transform3D(Basis.IDENTITY, p + Vector3(0, 1.25, 0))])
-	for q: Array in [[1.3, 6.0], [4.7, 6.1]]: var p: Vector3 = c + _dir(q[0]) * q[1]; b.lump(p + Vector3(0, 0.45, 0), Vector3(1.6, 1.3, 1.4), int(q[0] * 10), Mats.court_floor(), null, 8, true); b.chain(p + Vector3(0, 0.9, 0), p + _dir(q[0] + 0.5) * -2.6 + Vector3(0, 0.08, 0), 0.25, iron, 0.4, 0.11)
+	for q: Array in [[1.3, 6.0], [4.7, 6.1]] if open_ else []: var p: Vector3 = c + _dir(q[0]) * q[1]; b.lump(p + Vector3(0, 0.45, 0), Vector3(1.6, 1.3, 1.4), int(q[0] * 10), Mats.court_floor(), null, 8, true); b.chain(p + Vector3(0, 0.9, 0), p + _dir(q[0] + 0.5) * -2.6 + Vector3(0, 0.08, 0), 0.25, iron, 0.4, 0.11)
 	for x: float in [-1.0, 1.0]: b.fire_bowl(c + B * Vector3(x * 5.6, 0, 9.8), Color("ffa030"), 1.3); _drum(b, c + B * Vector3(x * 6.4, 0, -9.6), yaw + x * -0.3, 1.25)
 	b.commit()
 
 ## Among the spires: stumps of the same stone, ground flat by centuries of feet. Miss one and the mountain teaches you.
 static func _poles(w: World) -> void:
-	var c := w.at(spots.spires.x, spots.spires.y); var b := SiteKit.new(w, "BlossomPoles"); b.far = 320.0; var rock := SiteKit.tone("cliff_side", 3.0, Color(1.16, 1.1, 0.98), "pole", 0.5); var worn := SiteKit.tone("monastery_stone_floor", 2.2, Color(1.1, 1.06, 0.96), "poletop", 0.55); var pink := Mats.plain(Color("e8a0b4"), 0.8, 0.0, "petal")
-	_round(b, c, 7.6, SiteKit.tone("stony_dirt_path", 2.6, Color(1.55, 1.5, 1.4), "poleyard", 0.6)); _ring(w, "spires", c)
+	var c := w.at(spots.plum.x, spots.plum.y); var b := SiteKit.new(w, "BlossomPoles"); b.far = 320.0; var rock := SiteKit.tone("cliff_side", 3.0, Color(1.16, 1.1, 0.98), "pole", 0.5); var worn := SiteKit.tone("monastery_stone_floor", 2.2, Color(1.1, 1.06, 0.96), "poletop", 0.55); var pink := Mats.plain(Color("e8a0b4"), 0.8, 0.0, "petal")
+	_round(b, c, 7.6, SiteKit.tone("stony_dirt_path", 2.6, Color(1.55, 1.5, 1.4), "poleyard", 0.6)); _ring(w, "plum", c)
 	var pole := func(p: Vector3, r: float, h: float, seed: int) -> void:
 		var rng := RandomNumberGenerator.new(); rng.seed = seed; var m := rng.randf_range(0.76, 0.9)
 		b.turn(p, [[-0.3, r * 1.25], [h * 0.3, r * m], [h * 0.75, r * m * 0.94], [h - 0.12, r * 1.02], [h, r]], rock, 8, Basis.IDENTITY, 1.0, rng.randf()); b.turn(p, [[h - 0.02, r * 0.9], [h + 0.03, r * 0.88]], worn, 10)
@@ -547,7 +572,18 @@ static func _poles(w: World) -> void:
 	for k in 9: var a := k * TAU / 9.0 + 0.2; b.crag(_gd(c, a, 7.9, -0.4), 0.7, [2.2, 3.4, 1.7][k % 3], 80 + k, rock, null, true, 7)
 	for i in 40: var a := i * 2.4; b.box(Vector3(0.12, 0.012, 0.09), c + _dir(a) * 7.0 * sqrt((i + 0.5) / 40.0) + Vector3(0, 0.05, 0), pink, a, false)
 	for s: float in [0.6, 3.6]: b.path_light(_gd(c, s, 6.8), 1.05, Color("ffd8b0"))
-	b.commit(); w.flora.tree("blossom", _gd(c, 2.0, 9.6), 0.62, Color(1.6, 0.9, 1.1), 0.9)
+	# the grove: old plums in two loose rings, a low wall fallen in places, a stone to say whose it was
+	for i in 13:
+		var a := i * TAU / 13.0 + 0.25; var r := [12.6, 16.8, 14.2][i % 3] as float; var p := _gd(c, a, r, -0.2)
+		if Terrain.path_at(p.x, p.z) < 0.05: w.flora.tree("blossom", p, [0.62, 0.8, 0.7, 0.55][i % 4], Color(1.6, 0.9, 1.1), 0.9)
+	var st := Mats.wall_stone()
+	for q: Array in [[0.5, 0.86, true], [0.98, 1.34, false], [2.3, 2.66, false], [2.78, 3.1, true], [4.0, 4.36, false]]:
+		var p0 := _gd(c, q[0], 20.5); var p1 := _gd(c, q[1], 20.5); var y := atan2(-(p1 - p0).z, (p1 - p0).x)
+		if Terrain.path_at(p0.x, p0.z) < 0.05 and Terrain.path_at(p1.x, p1.z) < 0.05: b.pier(p0, 2.0, y); b._panel(p0, p1, y, 1.7, q[2], int(q[0] * 10)); b.pier(p1, 2.0 if not q[2] else 1.2, y)
+	var e := _gd(c, 5.3, 10.6); var T := Basis.from_euler(Vector3(-0.04, atan2(c.x - e.x, c.z - e.z), 0.05)); b.lump(e + Vector3(0, 0.1, 0), Vector3(1.8, 0.7, 1.3), 5, st)
+	b.mesh(_box(Vector3(1.0, 2.4, 0.32)), Mats.court_floor(), Transform3D(T, e + Vector3(0, 1.35, 0))); _text(b, e + T * Vector3(0, 1.85, 0.17), T, "梅", Color("8a2838"), 0.72); _text(b, e + T * Vector3(0, 1.05, 0.17), T, "桩", Color("8a2838"), 0.72)
+	var es := BoxShape3D.new(); es.size = Vector3(1.0, 2.5, 0.4); b.shapes.append([es, Transform3D(T, e + Vector3(0, 1.25, 0))])
+	b.commit()
 
 # ───────────── the old grounds, fitted to where they lie ─────────────
 static func _glade(w: World) -> void:

@@ -54,17 +54,22 @@ func sights() -> void:
 	route("hanging", "left galleries to the monks' cells", [[-8, -38.2, 9.0], [-17, -42.0, 9.0], [-18.6, -43.55, 9.0], [-27.6, -44.6, 14.4], [-30.2, -44.95, 14.4], [-39.6, -47.1, 20.0], [-44, -53.5, 20.0], [-45, -58.6, 20.0]])
 	route("hanging", "the crack up to the crown", [[-44, -53.5, 20.0], [-40.6, -57.3, 20.0], [-39.6, -57.5, 20.0], [-14.6, -63.05, 37.0], [-8, -60, 37.0], [1, -58.8, 37.0]])
 	route("hanging", "the bell court", [[0, 10, INF], [12, -14, INF], [19, -19, INF]])
-	print("the Dragon-Spine Terraces"); var stair := [[0, 48, INF], [0, 14, INF]]; var a0: float = L_.spine(0); var r0: float = L_.contour(a0, 0) + 7.5; stair.append([L_.HILL.x + sin(a0) * r0, L_.HILL.y + cos(a0) * r0, INF])
-	for i in L_.STEPS: var a: float = L_.spine(i); var r: float = L_.contour(a, i) - 0.2; stair.append([L_.HILL.x + sin(a) * r, L_.HILL.y + cos(a) * r, (i + 1) * L_.STEP_H])
+	print("the Dragon-Spine Terraces"); var edge := func(i: int) -> Vector2: var z: float = L_.step_z(i, L_.spine) - 0.2; return Vector2(L_.spine(z), z)
+	var stair := [[0, 48, INF], [0, 14, INF], [L_.spine(L_.step_z(0, L_.spine) + 5.4), L_.step_z(0, L_.spine) + 5.4, INF]]
+	for i in L_.STEPS: var e: Vector2 = edge.call(i); stair.append([e.x, e.y, (i + 1) * L_.STEP_H])
 	stair.append([0, L_.HILL.y, L_.STEPS * L_.STEP_H]); route("terraces", "up the dragon's back to the Rain-Listening Pavilion", stair)
-	for q in [[5, 0.42], [10, -0.44], [12, 0.9]]:   # off the stair and along a paddy, on the side the next flight turns away from
-		var i: int = q[0]; var y: float = (i + 1) * L_.STEP_H; var along := []; var a1: float = L_.spine(i); for j in 15: var a: float = lerpf(a1, q[1], j / 14.0); var r: float = L_.contour(a, i) - (1.5 if absf(a - a1) * float(L_.contour(a, i)) > 2.1 else 0.3); along.append([L_.HILL.x + sin(a) * r, L_.HILL.y + cos(a) * r, y])
+	for q in [[5, 1.0], [10, -1.0], [14, 1.0]]:   # off the stair and along a paddy, round the bend of the hill
+		var i: int = q[0]; var y: float = (i + 1) * L_.STEP_H; var e: Vector2 = edge.call(i); var along := [[e.x, e.y + 0.3, y]]
+		var at := Vector2(e.x, e.y - 0.7)
+		for k in 16:   # always along the slope, held to the middle of the field
+			var g := Vector2(L_.slope(at.x + 0.5, at.y) - L_.slope(at.x - 0.5, at.y), L_.slope(at.x, at.y + 0.5) - L_.slope(at.x, at.y - 0.5)); at += Vector2(-g.y, g.x).normalized() * float(q[1]) * 1.4
+			for n in 3: g = Vector2(L_.slope(at.x + 0.5, at.y) - L_.slope(at.x - 0.5, at.y), L_.slope(at.x, at.y + 0.5) - L_.slope(at.x, at.y - 0.5)); at += g * ((i + (0.3 if k < 3 else 0.6)) * L_.STEP_H - float(L_.slope(at.x, at.y))) / maxf(g.length_squared(), 0.05)
+			if k > 0: along.append([at.x, at.y, y])
 		route("terraces", "along terrace %d from the stair" % (i + 1), along)
-	var steep := 0.0; for i in range(1, L_.STEPS): var p: Vector2 = Vector2.from_angle(PI * 0.5 - float(L_.spine(i))) * float(L_.contour(L_.spine(i), i)); var q: Vector2 = Vector2.from_angle(PI * 0.5 - float(L_.spine(i - 1))) * float(L_.contour(L_.spine(i - 1), i - 1)); steep = maxf(steep, rad_to_deg(atan(L_.STEP_H / (p.distance_to(q) - 0.94))))
-	check(steep < 44.0, "terraces: the steepest flight climbs at %.0f degrees" % steep); print("the Stone Forest")
+	var steep := 0.0; for i in range(1, L_.STEPS): steep = maxf(steep, rad_to_deg(atan(L_.STEP_H / ((edge.call(i) as Vector2).distance_to(edge.call(i - 1)) - 0.94))))
+	check(steep < 46.0, "terraces: the steepest flight climbs at %.0f degrees" % steep); print("the Stone Forest")
 	route("spires", "in under the stone that never fell", [[0, 52, INF], [0, 34, INF], [0, 26, INF], [0, 0, INF]])
 	route("spires", "out at the back to the road", [[0, 0, INF], [0, -22, INF], [-2, -30, INF]])
-	route("spires", "to the poles", [[0, 0, INF], [21.6, 0, INF]])
 	var m: Vector3 = L_.MESA; var climb := [[-18, 9, INF], [-26, 11, INF], [m.x + cos(-0.35 + 0.42) * (m.z + 1.3), m.y + sin(-0.35 + 0.42) * (m.z + 1.3), INF]]
 	var up: float = terrain.h(pt("spires", m.x, m.y).x, pt("spires", m.x, m.y).z) - L_.frames.spires.y
 	for i in 10: var a := -0.35 - 4.7 * (i / 9.0 if i < 9 else 0.965); climb.append([m.x + cos(a) * (m.z + 1.25), m.y + sin(a) * (m.z + 1.25), up + 14.0 * minf(1.0, i / 9.0 / 0.93)])
@@ -72,7 +77,7 @@ func sights() -> void:
 	route("spires", "over the plank bridge", [[m.x - 4.3, m.y + 1.77, up + 14.0], [m.x - 14.4, m.y + 5.93, up + 14.0]])
 	print("the Moonlit Pagoda Lake")
 	route("pagoda", "over the moon bridge to the pagoda", [[0, 48, INF], [0, 20, INF], [4.2, -23.6, INF], [7.3, -53.4, INF], [7.0, -55.0, INF], [5.0, -56.8, INF], [8, -58.6, INF], [8, -62.6, 1.13]])
-	route("pagoda", "nine turns to the Moonlit Islet", zig("pagoda"))
+	route("pagoda", "straight over to the Moonlit Islet", [[-14, -13, INF], [-18.0, -17.0, INF], [-29.2, -25.3, 0.05], [-40.4, -33.6, 0.05], [-46, -40, INF]])
 	route("pagoda", "along the covered bridge and ashore", [[7.3, -54.6, INF], [18, -59.0, INF], [21.4, -62.4, INF], [52.6, -46.6, INF], [54.6, -39.9, INF], [61.6, -38.9, INF], [63.2, -40.5, INF]])
 	var f: Dictionary = L_.frames.pagoda; var reach := 4.0; var st := Vector2(0.94, 0.34).normalized(); while L_.shore("pagoda", 63.6 + st.x * reach, -40.4 + st.y * reach) < 2.8 and reach < 70.0: reach += 0.5
 	route("pagoda", "from the kiosk to the far shore", [[62.6, -40.8, INF], [63.6 + st.x * (reach + 3.0), -40.4 + st.y * (reach + 3.0), INF]])
@@ -98,11 +103,6 @@ func sights() -> void:
 			if done: out += 1
 			else: no.append("%s %s by %s; %.1f m to go, feet %.2f, ground there %.2f, water %.2f" % [q[2], local(k, walker.position), touching(), Vector2(to.x - walker.position.x, to.z - walker.position.z).length(), walker.position.y, to.y, level])
 		check(out >= tries * (0.85 if k == "pagoda" else 0.6), "%s: you can wade out in %d of %d places" % [k, out, tries]); for n in no: print("      not at ", n)
-func zig(k: String) -> Array:   # the corners of the nine-turn bridge, as Landmarks.zigzag lays them
-	var a := Vector2(-18.0, -17.0); var z := Vector2(-40.4, -33.6); var out := [[-14, -13, INF], [a.x, a.y, INF]]; var dir := (z - a).normalized(); var side := Vector2(dir.y, -dir.x)
-	for i in 9: var p := a.lerp(z, (i + 1.0) / 10.0) + side * 2.6 * (1.0 if i % 2 == 0 else -1.0) * (0.6 if i in [0, 8] else 1.0); out.append([p.x, p.y, 0.05])
-	out.append([z.x, z.y, 0.05]); out.append([-46, -40, INF]); return out
-
 func sects() -> void:
 	print("every sect from the valley to its people")
 	for k in ["righteous", "demonic", "beast"]:

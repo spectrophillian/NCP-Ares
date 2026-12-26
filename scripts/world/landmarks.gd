@@ -9,10 +9,10 @@ static var frames := {}   # kind -> {p, ax, az, y, r}: where a place lies, its a
 static var lakes := []    # [{kind, p, y, r}]: still water above the river's level (see Terrain.water)
 
 static func survey(raw: Callable) -> void:
-	frames = {}; lakes = []
+	frames = {}; lakes = []; _fold = FastNoiseLite.new(); _fold.seed = 1406; _fold.frequency = 0.021; _fold.fractal_octaves = 2
 	if not World.valley_remake: return
 	var out := {}
-	for v in Vistas.list(): if v.kind in ["hanging", "terraces", "pagoda", "spires"]: out[v.kind] = [v.pos, {hanging = 150.0, terraces = 185.0, pagoda = 130.0, spires = 0.0}[v.kind]]
+	for v in Vistas.list(): if v.kind in ["hanging", "terraces", "pagoda", "spires"]: out[v.kind] = [v.pos, {hanging = 175.0, terraces = 185.0, pagoda = 130.0, spires = 0.0}[v.kind]]
 	for k in Sects.PLAN: out[k] = [Sects.home(k), 72.0]
 	for k: String in out:
 		var B := Grounds._frame(out[k][0]); var p: Vector2 = out[k][0]
@@ -38,7 +38,7 @@ static func shape(p: Vector2, h: float, n2: FastNoiseLite, n3: FastNoiseLite) ->
 		var q := local(f, p)
 		match k:
 			"hanging": h = _mountain(q, h, f.y, p, n2, n3)
-			"terraces": h = _hill(q, h, f.y)
+			"terraces": h = _hill(q, h, f.y, p)
 			"pagoda": h = _bed(k, q, h, f.y - 0.6, f.y)
 			"demonic": h = _bed(k, q, Sects.shape(k, q, h, f.y), f.y - 0.6, f.y)
 			"blood", "fang", "righteous", "beast": h = Sects.shape(k, q, h, f.y)
@@ -80,14 +80,15 @@ const FALL_X := 26.0
 
 static func _mountain(q: Vector2, h: float, y0: float, p: Vector2, n2: FastNoiseLite, n3: FastNoiseLite) -> float:
 	var x := q.x; var z := q.y; var side := absf(x)
-	if z > -18.0 or side > 118.0: return h
+	if z > -18.0 or side > 134.0: return h
 	var chute := 1.0 - _ss(2.5, 6.0, absf(x - FALL_X))
 	var face := -46.0 - 5.0 * _ss(20.0, 45.0, side) - 34.0 * _ss(54.0, 104.0, side) + n2.get_noise_2d(p.x * 1.3, p.y * 1.3) * 7.0 * (1.0 - chute) - 1.5 * chute
 	var d := face - z
 	if d > 0.0:
 		var ridged := 1.0 - absf(n3.get_noise_2d(p.x * 1.7, p.y * 1.7))
 		var up := 34.0 * _ss(-1.0, 8.0, d) + 4.0 * _ss(8.0, 24.0, d) + (34.0 + 26.0 * ridged * ridged) * _ss(23.0, 46.0, d) + 14.0 * _ss(46.0, 70.0, d)
-		up *= (1.0 - 0.45 * _ss(36.0, 70.0, side)) * (1.0 - _ss(76.0, 116.0, side)) * (1.0 - 0.7 * _ss(72.0, 100.0, d))
+		up = lerpf(up, Massif.beds(up, p, 1.0), _ss(20.0, 34.0, d))          # above the ledges it is laid down in the range's own beds
+		up *= (1.0 - 0.3 * _ss(40.0, 84.0, side)) * (1.0 - _ss(88.0, 132.0, side)) * (1.0 - 0.5 * _ss(76.0, 112.0, d))
 		h = maxf(h, y0 + up)
 	for k: String in LEDGES:
 		var l: Array = LEDGES[k]
@@ -99,23 +100,44 @@ static func _mountain(q: Vector2, h: float, y0: float, p: Vector2, n2: FastNoise
 	return h
 
 # ───────────── the hillside of the Dragon-Spine Terraces ─────────────
-const HILL := Vector2(0.0, -100.0)
-const STEPS := 20
+const HILL := Vector2(0.0, -100.0)   # the knoll with the pavilion on it
+const STEPS := 20                    # terraces from the meadow to the knoll; above and beside it they go on
 const STEP_H := 1.7
 const CROWN_R := 10.5
-## How far out the edge of terrace i lies in direction a (0: towards the valley, growing to the right).
-static func contour(a: float, i: float) -> float:
-	# ridges and gullies run up the hill and wander as they climb, so no two terraces have the same line
-	var t := i / float(STEPS - 1); var k := 1.0 - t; var g := a + 0.16 * sin(t * 4.0 + 0.6)
-	return CROWN_R + (59.0 + 17.0 * sin(a) * sin(a)) * (1.0 - t) + k * (7.0 * sin(3.0 * g + 0.9) + 5.2 * sin(5.0 * g - 1.3) + 2.6 * sin(9.0 * g + 2.0)) + 0.5 * sin(6.0 * a + i * 1.1) * k
-static func _hill(q: Vector2, h: float, y0: float) -> float:
-	var o := q - HILL; var r := o.length(); var a := atan2(o.x, o.y); var foot := contour(a, 0.0); var over := r - foot
-	if over > 16.0: return h
-	# just under the paddies all the way up; behind, the hill grows out of the mountain
-	var up := y0 + (STEP_H * (STEPS - 1.0) * (1.0 - (r - CROWN_R) / (foot - CROWN_R)) - 1.0 if r > CROWN_R else STEP_H * STEPS - 0.6)
-	var front := _ss(-0.55, -0.2, cos(a))
-	if over < 0.0: return lerpf(maxf(h, up), up, front)
-	return lerpf(y0 - 0.15, h, _ss(1.0, 16.0, over)) if front > 0.5 else lerpf(maxf(h, y0 - 0.15), h, _ss(0.0, 16.0, over))
+const PITCH := 0.62                  # how steep the hillside is
+static var _fold: FastNoiseLite
+
+## The hillside the terraces are cut from (metres above the meadow): three spurs with deep bowls between them, running up
+## into the mountain. A terrace is nothing but a contour line of it, so every one of them bends with the land.
+static func slope(x: float, z: float) -> float:
+	var u := x + 6.0 * sin(z * 0.045 + 0.5) + 3.0 * sin(z * 0.1)
+	var bowl := 0.5 - 0.5 * cos(u * TAU / 62.0)                                   # 0 on a spur, 1 in the middle of a bowl
+	var f := PITCH * (-z - 33.0 - 27.0 * bowl * lerpf(1.0, 0.45, _ss(60.0, 135.0, -z)) - 9.0 * _ss(44.0, 84.0, absf(x)))
+	f += 3.4 * _fold.get_noise_2d(x, z) * _ss(0.0, 9.0, absf(x) + maxf(0.0, -z - 112.0))   # (even ground under the stair)
+	f -= 11.0 * exp(-pow(x / 24.0, 2.0) - pow((z + 119.0) / 13.0, 2.0))           # the saddle behind the knoll
+	f = lerpf((STEPS - 0.5) * STEP_H, f, _ss(CROWN_R, CROWN_R + 6.0, Vector2(x, z).distance_to(HILL)))
+	var even := (STEPS - 0.5) * STEP_H * minf(1.0, (-z - 33.0) / (-HILL.y - CROWN_R - 33.0))   # under the stair the spur climbs evenly
+	return lerpf(even, f, maxf(_ss(3.0, 11.0, absf(x - spine(z))), _ss(-HILL.y - 4.0, -HILL.y + 6.0, -z)))
+## Metres inside the farmed part of it (below 0: woods and rock).
+static func farmed(x: float, z: float, f: float) -> float:
+	return minf(84.0 + 9.0 * _fold.get_noise_2d(z * 1.4, 300.0) - absf(x), (46.0 + 14.0 * _fold.get_noise_2d(x * 1.3, 700.0) - 7.0 * exp(-pow(x / 20.0, 2.0)) - f) / PITCH)
+
+static func _hill(q: Vector2, h: float, y0: float, p: Vector2) -> float:
+	var x := q.x; var z := q.y
+	if absf(x) > 128.0 or z > -8.0 or z < -178.0: return h
+	var f := slope(x, z); var away := maxf(_ss(90.0, 126.0, absf(x)), _ss(140.0, 172.0, -z))
+	if f <= 0.0: return lerpf(y0 - 0.15, h, maxf(away, _ss(0.0, 12.0, -f)))
+	var up := f if f < 52.0 else lerpf(f, Massif.beds(f, p, 1.0), _ss(52.0, 64.0, f))
+	return lerpf(y0 + up + lerpf(1.9, -2.3, _ss(0.0, 5.0, farmed(x, z, f))) * _ss(0.0, 2.0, f), h, away)
+## Where terrace i begins on the line x = lane.call(z), coming up from the valley.
+static func step_z(i: int, lane: Callable) -> float:
+	var z := -24.0
+	while z > -170.0 and slope(lane.call(z), z) < i * STEP_H: z -= 0.06
+	return z
+static func spine(z: float) -> float: return 2.4 * sin(z * 0.11 + 1.2)
+static func brook(z: float) -> float: return -30.0 + 2.0 * sin(z * 0.09)
+## The way the hillside falls at x, z.
+static func downhill(x: float, z: float) -> Vector2: return Vector2(slope(x - 1.0, z) - slope(x + 1.0, z), slope(x, z - 1.0) - slope(x, z + 1.0)).normalized()
 
 # ───────────── shared parts ─────────────
 static func _dir(a: float) -> Vector3: return Vector3(cos(a), 0, sin(a))
@@ -135,6 +157,13 @@ static func outcrop(b: SiteKit, p: Vector3, r: float, h: float, seed: int, mat: 
 
 static func lit(col := Color("ffb45e"), energy := 0.8) -> Material: return Mats.glow(col, energy, 1.0, false)
 static func rock(col := Color(0.92, 0.94, 0.92), key := "land", grey := 0.7) -> ShaderMaterial: var m := SiteKit.tone("cliff_side", 7.0, col, key, 0.5, 0.0); m.set_shader_parameter("grey", grey); return m
+static var _bones: ShaderMaterial
+## The mountain's own rock, the very shader the terrain wears: for whatever has to look as if it grew there.
+static func bones(w: World) -> ShaderMaterial:
+	if not _bones or _bones.get_shader_parameter("macro") != w.macro_tex:
+		_bones = ShaderMaterial.new(); _bones.shader = load("res://shaders/mountain_rock.gdshader"); _bones.set_shader_parameter("macro", w.macro_tex)
+		for q: Array in [["rock_d", "cliff_side"], ["grass_d", "leafy_grass"]]: _bones.set_shader_parameter(q[0], load("res://assets/textures/%s/%s_diff.jpg" % [q[1], q[1]]))
+	return _bones
 static func moss() -> Material: return SiteKit.tone("leafy_grass", 2.4, Color(0.62, 0.72, 0.48), "landmoss", 0.5, 0.0)
 
 static func solid(b: Builder, size: Vector3, xf: Transform3D) -> void:
@@ -202,6 +231,24 @@ static func fall(b: SiteKit, top: Vector3, yaw: float, w: float, drop: float, le
 		var mi := MeshInstance3D.new(); mi.mesh = q; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var T := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -lean)
 		mi.transform = Transform3D(T, top + T * Vector3(0, -q.size.y * 0.5, 0.12 + s * 0.3)); b.root.add_child(mi)
 
+## Water that follows the rock: `line` runs from its lip to its foot (points on the face), `side` along the face. It is
+## thrown a little clear of every edge and never sinks into the stone.
+static func cascade(b: SiteKit, line: Array, side: Vector3, w0: float, w1: float, lo := Color(0.42, 0.56, 0.62), hi := Color(0.88, 0.95, 0.98)) -> void:
+	if line.size() < 3: return
+	var out := side.cross(Vector3.UP).normalized()
+	if out.dot((line[-1] as Vector3) - line[0]) < 0.0: out = -out
+	var reach := []   # how far out each point stands, never drawing back on the way down
+	for p: Vector3 in line: var d := p.dot(out); reach.append(d if reach.is_empty() else maxf(d, reach[-1]))
+	for s: float in [0.0, 1.0]:
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := line.size() - 1
+		for i in n:
+			var c := []
+			for q: Array in [[i, -1.0], [i, 1.0], [i + 1, 1.0], [i + 1, -1.0]]:
+				var k: int = q[0]; var t := float(k) / n; var p: Vector3 = line[k]; p += out * (float(reach[k]) - p.dot(out) + 0.7 + s * 0.35)
+				c.append([p + side * q[1] * lerpf(w0, w1, t) * 0.5 * (1.0 + s * 0.3), Vector2(q[1] * 0.5 + 0.5, t)])
+			for k: int in [0, 1, 2, 0, 2, 3]: st.set_normal(out); st.set_uv(c[k][1]); st.add_vertex(c[k][0])
+		var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = falling(lo, hi); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.root.add_child(mi)
+
 static var _still := {}
 ## The surface of a lake, in the river's own water.
 static func sheet(w: World, b: SiteKit, kind: String, deep: Color, shallow: Color, sky: Color) -> void:
@@ -256,7 +303,7 @@ static func pagoda(b: SiteKit, p: Vector3, yaw: float, tiers: int, r: float, h0:
 static func build(w: World, kind: String, c: Vector3, B: Basis) -> void:
 	var b := SiteKit.new(w, "Sight_" + kind); var d := SiteKit.new(w, "Sight_%s_detail" % kind); d.far = 300.0; var yaw := B.get_euler().y
 	match kind:
-		"hanging": _monastery(b, d, c, B)
+		"hanging": _monastery(w, b, d, c, B)
 		"terraces": _paddies(w, b, d, c, B)
 		"spires": _forest(b, d, c, B)
 		"pagoda": _lake(w, b, d, c, B)
@@ -272,8 +319,15 @@ static func _keep(kind: String, circles: Array, foes := true) -> void:
 ## What needs the trees to exist first (called by Grounds.open).
 static func open(w: World) -> void:
 	var at := func(k: String, x: float, z: float) -> Vector3: var f: Dictionary = frames[k]; var g: Vector2 = f.p + f.ax * x + f.az * z; return Vector3(g.x, Terrain.h(g.x, g.y) - 0.2, g.y)
-	for q: Array in [["terraces", -34.0, -30.0, "broad", 1.1, 0.0], ["terraces", 33.0, -27.0, "broad", 1.0, 0.7], ["terraces", -58.0, -44.0, "broad", 1.2, 0.0], ["terraces", 66.0, -46.0, "pine", 1.1, 0.0], ["pagoda", 27.0, 16.0, "blossom", 1.0, 0.8], ["pagoda", -29.0, 14.0, "blossom", 0.9, 0.8], ["pagoda", 18.0, -62.0, "pine", 0.9, 0.0], ["pagoda", -3.5, -78.0, "broad", 0.9, 0.7]]:
+	for q: Array in [["terraces", -34.0, -30.0, "broad", 1.1, 0.0], ["terraces", 33.0, -27.0, "broad", 1.0, 0.7], ["pagoda", 27.0, 16.0, "blossom", 1.0, 0.8], ["pagoda", -29.0, 14.0, "blossom", 0.9, 0.8], ["pagoda", 18.0, -62.0, "pine", 0.9, 0.0], ["pagoda", -3.5, -78.0, "broad", 0.9, 0.7]]:
 		w.flora.tree(q[3], at.call(q[0], q[1], q[2]), q[4], Color(1.5, 1.05, 1.25) if q[3] == "blossom" else Color("c4452a"), q[5])
+	var n := 0   # the woods that keep the water for the terraces, above and beside them
+	for i in 260:
+		if n >= 34: break
+		var x := -112.0 + fposmod(i * 0.618034, 1.0) * 224.0; var z := -30.0 - fposmod(i * 0.754878, 1.0) * 126.0; var f := slope(x, z); var m := farmed(x, z, f)
+		if m > -3.0 or m < -34.0 or f < 1.0: continue
+		var g: Vector3 = at.call("terraces", x, z); if 1.0 - Terrain.normal(g.x, g.z).y > 0.5: continue
+		n += 1; w.flora.tree(["pine", "fir", "broad"][i % 3], g, 0.8 + 0.35 * fposmod(i * 0.37, 1.0), Color("c4452a"), 0.6 if i % 9 == 2 else 0.0)
 
 static func _tri(V: PackedVector3Array, N: PackedVector3Array, p: Vector3, q: Vector3, r: Vector3, out: Vector3) -> void:
 	var n := (q - p).cross(r - p).normalized()
@@ -303,71 +357,130 @@ static func strew(root: Node3D, m: Mesh, mat: Material, where: Array, far: float
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = far; root.add_child(mi)
 
 # ───────────── the terraces ─────────────
-## Where the stair up the spine crosses the edge of terrace i.
-static func spine(i: float) -> float: return 0.085 * sin(i * 0.62 + 0.4)
+## The part of a polygon (points [x, z, height on the hillside]) where the hillside lies above `v` (or below it).
+static func _cut(poly: Array, axis: int, v: float, above: bool) -> Array:
+	var out := []; var n := poly.size()
+	for i in n:
+		var a: Vector3 = poly[i]; var c: Vector3 = poly[(i + 1) % n]; var da := (a[axis] - v) if above else (v - a[axis]); var dc := (c[axis] - v) if above else (v - c[axis])
+		if da >= 0.0: out.append(a)
+		if (da > 0.0 and dc < 0.0) or (da < 0.0 and dc > 0.0): out.append(a.lerp(c, da / (da - dc)))
+	return out if out.size() > 2 else []
 
-## A whole hillside of paddies: sixteen steps bent round every fold of the hill, some flooded, some green, some ripe, with a
-## stair winding up its back like a dragon's, stilt houses among the rice and a wheel turning at its foot.
+## A whole hillside of paddies after the Longji terraces of Guangxi: bands a few paces wide, each a contour of the land, their
+## edges raised in a grassy lip, some flooded, some green, some ripe. A stair climbs the middle spur like a dragon's back, a
+## brook runs down the bowl beside it from field to field, a village of stilt houses clings to the eastern spur.
 static func _paddies(w: World, b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> void:
-	var f: Dictionary = frames.terraces; var yaw := B.get_euler().y; var o := c + B * Vector3(HILL.x, 0, HILL.y); var rng := RandomNumberGenerator.new(); rng.seed = 1406
-	var wall := SiteKit.tone("mossy_stone_wall", 2.6, Color(0.74, 0.72, 0.58), "paddywall", 0.7, 0.0); var bank := SiteKit.tone("leafy_grass", 2.2, Color(0.62, 0.62, 0.36), "paddybank", 0.75, 0.0); var bund := SiteKit.tone("leafy_grass", 1.6, Color(0.8, 0.9, 0.5), "bund", 0.5, 0.0); var soil := SiteKit.tone("stony_dirt_path", 2.4, Color(1.0, 0.86, 0.62), "paddysoil", 0.6, 0.0)
-	var wet := Mats.plain(Color("5f7c7e"), 0.05, 0.42, "paddy"); var beds := [wet, wet, SiteKit.tone("leafy_grass", 1.0, Color(0.6, 0.82, 0.32), "paddygreen", 0.4, 0.0), SiteKit.tone("leafy_grass", 1.0, Color(1.35, 1.1, 0.42), "paddygold", 0.4, 0.0)]
-	var P := func(i: float, a: float, y: float, inset := 0.0) -> Vector3: var r := contour(a, i) - inset; return o + B * Vector3(sin(a) * r, y, cos(a) * r)
-	var M := 104; var A := 2.06; var solid_ := PackedVector3Array(); var rice := [[], [], [], []]; var houses := [[0.60, 4], [0.76, 4], [0.68, 6], [0.90, 6], [0.50, 6], [-0.66, 8], [-0.50, 9], [-0.98, 4], [-0.82, 4], [1.25, 9]]
-	for i in STEPS:
-		var y := (i + 1) * STEP_H; var last := i == STEPS - 1; var k := 0
-		while k < M:   # one field after another along the terrace
-			var n := mini(rng.randi_range(6, 13), M - k); if M - k - n < 4: n = M - k
-			var roll := sin(i * 1.7 + k * 0.11) * 0.5 + 0.5 + rng.randf_range(-0.22, 0.22); var crop := 0 if roll < 0.3 else (1 if roll < 0.5 else (2 if roll < 0.84 else 3)); var V := PackedVector3Array(); var N := PackedVector3Array(); var R := PackedVector3Array(); var RN := PackedVector3Array(); var E := PackedVector3Array(); var EN := PackedVector3Array()
-			for j in range(k, k + n):
-				var a0 := lerpf(-A, A, float(j) / M); var a1 := lerpf(-A, A, float(j + 1) / M); var out := B * Vector3(sin(a0), 0, cos(a0))
-				var foot0: Vector3 = P.call(i, a0, y - STEP_H - (0.8 if i == 0 else 0.1)); var foot1: Vector3 = P.call(i, a1, y - STEP_H - (0.8 if i == 0 else 0.1)); var lip0: Vector3 = P.call(i, a0, y, 0.34); var lip1: Vector3 = P.call(i, a1, y, 0.34); var up := Vector3(0, 0.17, 0)
-				var back0: Vector3 = o + Vector3(0, y, 0) if last else P.call(i + 1, a0, y, 0.0); var back1: Vector3 = back0 if last else P.call(i + 1, a1, y, 0.0)
-				_quad(R, RN, foot0, foot1, lip1 + up, lip0 + up, out); solid_.append_array([foot0, foot1, lip1, foot0, lip1, lip0])
-				if last: _tri(E, EN, lip0, lip1, back0, Vector3.UP); solid_.append_array([lip0, lip1, back0]); continue
-				var in0: Vector3 = P.call(i, a0, y, 0.84); var in1: Vector3 = P.call(i, a1, y, 0.84)
-				_quad(E, EN, lip0 + up, lip1 + up, in1 + up, in0 + up, Vector3.UP); _quad(E, EN, in0 + up, in1 + up, in1 - up, in0 - up, -out); _quad(V, N, in0 + Vector3(0, 0.02, 0), in1 + Vector3(0, 0.02, 0), back1 + Vector3(0, 0.02, 0), back0 + Vector3(0, 0.02, 0), Vector3.UP); solid_.append_array([lip0, lip1, back1, lip0, back1, back0])
-				if crop == 0: continue
-				var wide := in0.distance_to(back0); var span := in0.distance_to(in1); var gap: float = [0.0, 1.15, 0.86, 0.86][crop]
-				for r in int(wide / gap):
-					for t in maxi(1, int(span / gap)):
-						var u := (t + rng.randf_range(0.2, 0.8)) / maxi(1, int(span / gap)); var g: Vector3 = (in0.lerp(in1, u)).lerp(back0.lerp(back1, u), (r + rng.randf_range(0.3, 0.7)) * gap / wide)
-						var am := lerpf(a0, a1, u); if absf(am - spine(i + 0.5)) * contour(am, i) < 4.2: continue
-						if houses.any(func(q): return absi(q[1] - i) < 1 and absf(q[0] - am) * contour(am, i) < 4.4): continue
-						rice[crop].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.25)), g))
-			b._push(wall if rng.randf() < 0.22 else bank, R, RN); b._push(bund if not last else soil, E, EN); if not last: b._push(beds[crop], V, N)
-			if not last and k > 0: var a := lerpf(-A, A, float(k) / M); b.beam(P.call(i, a, y + 0.06, 0.6), P.call(i + 1, a, y + 0.06, 0.0), 0.5, bund, 0.24)
-			k += n
-	var sh := ConcavePolygonShape3D.new(); sh.set_faces(solid_); sh.backface_collision = true; b.shapes.append([sh, Transform3D.IDENTITY])
-	for q: Array in [[1, 0.42, 0.34, Color(0.66, 0.95, 0.36)], [2, 0.8, 0.5, Color(0.62, 0.9, 0.34)], [3, 0.86, 0.6, Color(1.5, 1.2, 0.5)]]: strew(b.root, tuft(q[1], q[2]), Mats.pbr("leafy_grass", 0.8, q[3], -1.0, "tuft%d" % q[0], true, 0.3), rice[q[0]], 125.0)
+	var yaw := B.get_euler().y; var rng := RandomNumberGenerator.new(); rng.seed = 1406
+	var bank := SiteKit.tone("leafy_grass", 2.2, Color(0.62, 0.62, 0.36), "paddybank", 0.75, 0.0); var bund := SiteKit.tone("leafy_grass", 1.6, Color(0.78, 0.84, 0.46), "bund", 0.5, 0.0); var soil := SiteKit.tone("stony_dirt_path", 2.4, Color(1.0, 0.86, 0.62), "paddysoil", 0.6, 0.0)
+	var beds := [Mats.plain(Color("5f7c7e"), 0.05, 0.42, "paddy"), SiteKit.tone("forest_leaves_02", 1.3, Color(1.25, 1.02, 0.62), "stubble", 0.5, 0.0), SiteKit.tone("leafy_grass", 1.0, Color(0.6, 0.82, 0.32), "paddygreen", 0.4, 0.0), SiteKit.tone("leafy_grass", 1.0, Color(1.06, 0.92, 0.42), "paddygold", 0.4, 0.0)]
+	var L := func(x: float, y: float, z: float) -> Vector3: return c + B * Vector3(x, y, z)
+	var houses := [[55.0, 6], [63.0, 7], [49.5, 9], [57.0, 10], [66.0, 11], [52.0, 13], [61.0, 14], [57.0, 17], [-61.0, 8], [-55.0, 12], [-66.0, 13], [26.0, 3]]
+	var sites_ := []; for q: Array in houses: var hx: float = q[0]; sites_.append(Vector2(hx, step_z(q[1], func(_z): return hx) - 1.4))
+	var put := {}      # material -> [vertices, normals]
+	var add := func(m: Material, V: Array, n: Vector3) -> void:
+		if not put.has(m): put[m] = [PackedVector3Array(), PackedVector3Array()]
+		for i in range(1, V.size() - 1): put[m][0].append_array([V[0], V[i], V[i + 1]]); put[m][1].append_array([n, n, n])
+	var ground_ := PackedVector3Array(); var rice := [[], [], [], []]
+	var flat := func(poly: Array, y: float) -> Array: return poly.map(func(q: Vector3) -> Vector3: return L.call(q.x, y, q.y))
+	var crop_of := func(i: int, x: float) -> int:
+		var k := floori((x + 9.0 * sin(i * 1.9)) / 15.0); var r := 0.5 + 0.5 * sin(i * 0.33 + k * 0.9 + 1.0) + 0.36 * sin(i * 7.7 + k * 12.9); return 0 if r < 0.16 else (1 if r < 0.34 else (2 if r < 0.62 else 3))
+	const CELL := 2.0; const LIP := 0.2 * STEP_H
+	var grid := {}; for ix in range(-48, 49): for iz in range(-84, -14): var gx := ix * CELL; var gz := iz * CELL; grid[Vector2i(ix, iz)] = Vector3(gx, gz, slope(gx, gz))
+	for ix in range(-48, 48):
+		for iz in range(-84, -15):
+			var q := [grid[Vector2i(ix, iz)], grid[Vector2i(ix + 1, iz)], grid[Vector2i(ix + 1, iz + 1)], grid[Vector2i(ix, iz + 1)]]
+			var mid: Vector3 = (q[0] + q[1] + q[2] + q[3]) * 0.25
+			if maxf(maxf(q[0].z, q[1].z), maxf(q[2].z, q[3].z)) <= 0.0: continue
+			var inside := farmed(mid.x, mid.y, mid.z); if inside < -2.5: continue
+			for tri: Array in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] if (ix + iz) % 2 == 0 else [[q[0], q[1], q[3]], [q[1], q[2], q[3]]]:
+				var lo := minf(minf(tri[0].z, tri[1].z), tri[2].z); var hi := maxf(maxf(tri[0].z, tri[1].z), tri[2].z)
+				for i in range(maxi(0, floori(lo / STEP_H)), floori(hi / STEP_H) + 1):
+					var y := (i + 1) * STEP_H; var foot := i * STEP_H; var top := _cut(_cut(tri, 2, foot, true), 2, foot + STEP_H, false)
+					if top.is_empty(): continue
+					# the fields end in a clean line where the woods begin, the crown in a clean round
+					var rim := inside < 5.0
+					if rim:
+						top = _cut(top.map(func(q: Vector3) -> Vector3: return Vector3(q.x, q.y, farmed(q.x, q.y, q.z))), 2, 0.0, true)
+						if top.is_empty(): continue
+					var by_hill := i == STEPS - 1 and Vector2(mid.x, mid.y).distance_to(HILL) < CROWN_R + 9.0; var crown := by_hill and Vector2(mid.x, mid.y).distance_to(HILL) < CROWN_R + 5.0
+					for e: Array in [[foot, y - STEP_H - (0.9 if i == 0 else 0.12), y + 0.17, bank], [foot + LIP, y - 0.02, y + 0.17, bund]]:   # the bank below its edge, the inside of its lip
+						if e[0] <= lo or e[0] >= hi or (crown and e[3] == bund): continue
+						var cross := []
+						for k in 3:
+							var a: Vector3 = tri[k]; var z: Vector3 = tri[(k + 1) % 3]
+							if (a.z - e[0]) * (z.z - e[0]) < 0.0: cross.append(a.lerp(z, (e[0] - a.z) / (z.z - a.z)))
+						if cross.size() < 2: continue
+						var p0: Vector3 = cross[0]; var p1: Vector3 = cross[1]; var fall_ := downhill((p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5); var n := B * Vector3(fall_.x, 0.0, fall_.y) * (1.0 if e[3] == bank else -1.0)
+						var V := [L.call(p0.x, e[1], p0.y), L.call(p1.x, e[1], p1.y), L.call(p1.x, e[2], p1.y), L.call(p0.x, e[2], p0.y)]
+						if (V[1] - V[0]).cross(V[2] - V[0]).dot(n) > 0.0: V.reverse()
+						add.call(e[3], V, (n + Vector3.UP * 0.35).normalized())
+						if e[3] == bank: ground_.append_array([V[0], V[1], V[2], V[0], V[2], V[3]])
+					var parts := []; var high_ := func(P: Array) -> Array: return P.map(func(q: Vector3) -> Vector3: return Vector3(q.x, q.y, slope(q.x, q.y)))
+					if crown: parts = [[top, soil, y + 0.17]]
+					else:
+						if by_hill:
+							var far_ := top.map(func(q: Vector3) -> Vector3: return Vector3(q.x, q.y, Vector2(q.x, q.y).distance_to(HILL)))
+							parts.append([_cut(far_, 2, CROWN_R + 5.0, false), soil, y + 0.17])
+						var hs: Array = high_.call(top) if rim else top; parts.append_array([[_cut(hs, 2, foot + LIP, false), bund, y + 0.17], [_cut(hs, 2, foot + LIP, true), null, y + 0.02]])
+					for part: Array in parts:
+						var poly: Array = part[0]; if poly.is_empty(): continue
+						if part[1]: add.call(part[1], _up(flat.call(poly, part[2])), Vector3.UP); continue
+						# fields lie side by side along a terrace, a narrow ridge of earth between them
+						var kx := floori((mid.x + 9.0 * sin(i * 1.9)) / 15.0 + 0.5); var edge := kx * 15.0 - 9.0 * sin(i * 1.9)
+						for side: Array in [[_cut(poly, 0, edge - 0.25, false), edge - 1.0, false], [_cut(_cut(poly, 0, edge - 0.25, true), 0, edge + 0.25, false), edge, true], [_cut(poly, 0, edge + 0.25, true), edge + 1.0, false]]:
+							if (side[0] as Array).is_empty(): continue
+							var crop: int = crop_of.call(i, side[1]); add.call(bund if side[2] else beds[crop], _up(flat.call(side[0], y + (0.12 if side[2] else 0.02))), Vector3.UP)
+							if crop < 2 or side[2]: continue
+							var P: Array = side[0]
+							for k in range(1, P.size() - 1):
+								var e0: Vector3 = P[k] - P[0]; var e1: Vector3 = P[k + 1] - P[0]; var want := absf(e0.x * e1.y - e0.y * e1.x) * 0.5 * 1.25
+								for s in int(want) + int(rng.randf() < fposmod(want, 1.0)):
+									var u := rng.randf(); var v := rng.randf(); if u + v > 1.0: u = 1.0 - u; v = 1.0 - v
+									var g: Vector3 = P[0] + e0 * u + e1 * v
+									if absf(g.x - spine(g.y)) < 2.3 or absf(g.x - brook(g.y)) < 1.5 or sites_.any(func(o): return o.distance_squared_to(Vector2(g.x, g.y)) < 18.0): continue
+									rice[crop].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.25)), L.call(g.x, y, g.y)))
+					for k in range(1, top.size() - 1): var lvl := y + (0.17 if crown else 0.0); ground_.append_array([L.call(top[0].x, lvl, top[0].y), L.call(top[k].x, lvl, top[k].y), L.call(top[k + 1].x, lvl, top[k + 1].y)])
+	for m in put:   # in blocks, so that what is out of sight is not drawn
+		var bins := {}; var V: PackedVector3Array = put[m][0]; var N: PackedVector3Array = put[m][1]
+		for i in range(0, V.size(), 3):
+			var k := Vector2i(floori(V[i].x / Builder.BLOCK), floori(V[i].z / Builder.BLOCK)); if not bins.has(k): bins[k] = [PackedVector3Array(), PackedVector3Array()]
+			for j in 3: bins[k][0].append(V[i + j]); bins[k][1].append(N[i + j])
+		for k in bins: b._push(m, bins[k][0], bins[k][1])
+	var sh := ConcavePolygonShape3D.new(); sh.set_faces(ground_); sh.backface_collision = true; b.shapes.append([sh, Transform3D.IDENTITY])
+	for q: Array in [[2, 0.7, 0.46, Color(0.62, 0.9, 0.34)], [3, 0.78, 0.55, Color(1.12, 0.96, 0.5)]]: strew(b.root, tuft(q[1], q[2]), Mats.pbr("leafy_grass", 0.8, q[3], -1.0, "tuft%d" % q[0], true, 0.3), rice[q[0]], 125.0)
 	# the stair: ramp, landing on the terrace's edge, ramp
-	var from: Vector3 = P.call(0, spine(0), 0.0, -5.2); from.y = Terrain.h(from.x, from.z) + 0.03
+	var z0 := step_z(0, spine) + 4.6; var from: Vector3 = L.call(spine(z0), 0.0, z0); from.y = Terrain.h(from.x, from.z) + 0.03
 	for i in STEPS:
-		var edge: Vector3 = P.call(i, spine(i), (i + 1) * STEP_H + 0.03, 0.2); var flat := Vector3(edge.x - from.x, 0, edge.z - from.z).normalized(); var near := edge - flat * 0.6
-		stair(b, from, near, 2.7, Mats.stone(), 2.4); b.box(Vector3(2.9, 2.2, 0.95), edge - flat * 0.095 - Vector3(0, 1.1, 0), Mats.stone(), atan2(flat.x, flat.z)); var side := Vector3.UP.cross(flat)
+		var z := step_z(i, spine) - 0.2; var edge: Vector3 = L.call(spine(z), (i + 1) * STEP_H + 0.03, z); var way := Vector3(edge.x - from.x, 0, edge.z - from.z).normalized(); var near := edge - way * 0.6
+		stair(b, from, near, 2.7, Mats.stone(), 2.4); b.box(Vector3(2.9, 2.2, 0.95), edge - way * 0.095 - Vector3(0, 1.1, 0), Mats.stone(), atan2(way.x, way.z)); var side := Vector3.UP.cross(way)
 		for s: float in [-1.0, 1.0]:
-			b.box(Vector3(0.42, 1.5, 0.42), near + side * s * 1.62 - Vector3(0, 0.45, 0), Mats.wall_stone(), atan2(flat.x, flat.z), false)
-			if i % 3 == 1: d.path_light(P.call(i, spine(i) + s * 3.4 / contour(spine(i), i), (i + 1) * STEP_H + 0.1, 0.6), 0.95, Color("ffd09a"), 0.8)
-		from = edge + flat * 0.34
-	# a stream from level to level, down to the wheel
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var run := PackedVector3Array(); var runn := PackedVector3Array(); var sa := -0.36
-	for i in STEPS - 1:
-		var y := (i + 1) * STEP_H; var hw := 1.0; var dr := contour(sa, i); var e := hw / dr
-		var q := [P.call(i, sa - e, y + 0.22, -0.12), P.call(i, sa + e, y + 0.22, -0.12), P.call(i, sa + e, y - STEP_H, -0.45), P.call(i, sa - e, y - STEP_H, -0.45)]; var uv := [Vector2(0, 0.0), Vector2(1, 0.0), Vector2(1, 0.8), Vector2(0, 0.8)]
+			b.box(Vector3(0.42, 1.5, 0.42), near + side * s * 1.62 - Vector3(0, 0.45, 0), Mats.wall_stone(), atan2(way.x, way.z), false)
+			if i % 3 == 1: d.path_light(edge + way * 1.7 + side * s * 1.95, 0.95, Color("ffd09a"), 0.8)
+		from = edge + way * 0.34
+	# the brook, from field to field down its bowl to the wheel
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var run := PackedVector3Array(); var runn := PackedVector3Array(); var high := 25
+	for i in high:
+		var y := (i + 1) * STEP_H; var z := step_z(i, brook); var z1 := step_z(i + 1, brook); var x := brook(z); var x1 := brook(z1); var hw := 0.95
+		var q := [L.call(x - hw, y + 0.24, z + 0.1), L.call(x + hw, y + 0.24, z + 0.1), L.call(x + hw, y - STEP_H, z + 0.45), L.call(x - hw, y - STEP_H, z + 0.45)]; var uv := [Vector2(0, 0.0), Vector2(1, 0.0), Vector2(1, 0.8), Vector2(0, 0.8)]
 		for k: int in [0, 1, 2, 0, 2, 3]: st.set_normal(Vector3.UP); st.set_uv(uv[k]); st.add_vertex(q[k])
-		_quad(run, runn, P.call(i, sa - e, y + 0.2, 0.0), P.call(i, sa + e, y + 0.2, 0.0), P.call(i + 1, sa + e, y + 0.2, 0.0), P.call(i + 1, sa - e, y + 0.2, 0.0), Vector3.UP)
-		for s: float in [-1.0, 1.0]: b.lump(P.call(i, sa + s * e * 1.35, y + 0.1, 0.3), Vector3(0.9, 0.8, 1.1), i * 3 + int(s), Mats.wall_stone(), bund, 6)
+		_quad(run, runn, L.call(x - hw, y + 0.21, z), L.call(x + hw, y + 0.21, z), L.call(x1 + hw, y + 0.21, z1), L.call(x1 - hw, y + 0.21, z1), Vector3.UP)
+		for s: float in [-1.0, 1.0]: b.lump(L.call(x + s * hw * 1.4, y + 0.1, z - 0.3), Vector3(0.9, 0.8, 1.1), i * 3 + int(s), Mats.wall_stone(), bund, 6)
 	b._push(Grounds._water(Color("4a7476")), run, runn); var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = falling(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.root.add_child(mi)
-	_wheel(b, P.call(0, sa, 0.0, -2.7), yaw + sa)
-	for q: Array in houses: var i: int = q[1]; _stilts(b, d, P.call(i, q[0], (i + 1) * STEP_H, 2.6), yaw + q[0], int(q[0] * 10.0) + i)
-	_buffalo(b, P.call(1, 0.33, 2 * STEP_H, 2.6), yaw + 1.9); _buffalo(b, P.call(0, -0.22, STEP_H, 2.4), yaw - 1.2)
-	for q: Array in [[2, -0.18], [5, 0.34], [8, -0.26], [11, 0.3]]: _scarecrow(b, P.call(q[0], q[1], (q[0] + 1) * STEP_H, 1.7), yaw + q[1])
-	for q: Array in [[2, 0.36], [7, 0.42], [4, -0.52]]:   # sheaves drying on a rack
-		var p: Vector3 = P.call(q[0], q[1], (q[0] + 1) * STEP_H, 2.2); var S := Basis(Vector3.UP, yaw + q[1]); var straw := SiteKit.tone("forest_leaves_02", 0.9, Color(1.5, 1.25, 0.72), "sheaf", 0.4, 0.0)
+	var wz := step_z(0, brook) + 2.7; _wheel(b, L.call(brook(wz), 0.0, wz), yaw)
+	var stand := func(x: float, i: int, back: float) -> Array: var z := step_z(i, func(_z): return x) - back; var fd := downhill(x, z); return [L.call(x, (i + 1) * STEP_H, z), yaw + atan2(fd.x, fd.y)]   # a place on terrace i, looking downhill
+	for q: Array in houses: var s: Array = stand.call(q[0], q[1], 1.9); _stilts(b, d, s[0], s[1], int(absf(q[0])) + int(q[1]))
+	for q: Array in [[14.0, 1, 1.9], [-14.0, 2, -1.2], [36.0, 3, 0.8]]: var s: Array = stand.call(q[0], q[1], 1.5); _buffalo(b, s[0], s[1] + q[2])
+	for q: Array in [[12.0, 6], [-15.0, 9], [41.0, 5], [-45.0, 7], [24.0, 14]]: var s: Array = stand.call(q[0], q[1], 1.4); _scarecrow(b, s[0], s[1])
+	for q: Array in [[19.0, 8], [45.0, 12], [-50.0, 5]]:   # sheaves drying on a rack
+		var at_: Array = stand.call(q[0], q[1], 1.4); var p: Vector3 = at_[0]; var S := Basis(Vector3.UP, at_[1]); var straw := SiteKit.tone("forest_leaves_02", 0.9, Color(1.5, 1.25, 0.72), "sheaf", 0.4, 0.0)
 		for x: float in [-1.8, 1.8]: b.beam(p + S * Vector3(x, 0, 0.4), p + S * Vector3(x, 1.7, 0), 0.1, Mats.dark_wood()); b.beam(p + S * Vector3(x, 0, -0.4), p + S * Vector3(x, 1.7, 0), 0.1, Mats.dark_wood())
 		b.beam(p + S * Vector3(-2.1, 1.65, 0), p + S * Vector3(2.1, 1.65, 0), 0.1, Mats.dark_wood()); for j in 7: b.turn(p + S * Vector3(-1.6 + j * 0.53, 0.55, 0), [[0, 0.26], [0.5, 0.2], [0.95, 0.09], [1.15, 0.12]], straw, 7)
-	_keep("terraces", [[0, -92, 62], [-46, -92, 44], [46, -92, 44], [0, -50, 26], [-72, -84, 24], [72, -84, 24]])
-	SkyIsle.cards(b, [[c + B * Vector3(-50, 26, -76), 34.0], [c + B * Vector3(46, 21, -70), 30.0], [c + B * Vector3(10, 37, -104), 40.0], [c + B * Vector3(-14, 16, -50), 22.0], [c + B * Vector3(76, 12, -60), 28.0]])
+	_keep("terraces", [[0, -62, 36], [-45, -76, 40], [45, -76, 40], [0, -104, 46], [-66, -106, 36], [66, -106, 36]])
+	SkyIsle.cards(b, [[L.call(-50, 26, -92), 34.0], [L.call(46, 30, -96), 30.0], [L.call(10, 50, -132), 40.0], [L.call(-24, 18, -66), 22.0], [L.call(76, 20, -80), 28.0], [L.call(-70, 48, -128), 36.0]])
+## A polygon turned to face the sky.
+static func _up(V: Array) -> Array:
+	if V.size() > 2 and (V[1] - V[0]).cross(V[2] - V[0]).y > 0.0: V.reverse()
+	return V
 
 ## A farmhouse on stilts, its back to the hill.
 static func _stilts(b: SiteKit, d: SiteKit, p: Vector3, yaw: float, seed: int) -> void:
@@ -430,7 +543,7 @@ static func _forest(b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> void:
 	var road := func(x: float, z: float) -> bool: var g: Vector2 = f.p + f.ax * x + f.az * z; return Terrain.path_at(g.x, g.y) > 0.02
 	var free := func(x: float, z: float, r: float) -> bool:   # how close stone may stand to the lanes and grounds
 		var q := Vector2(x, z)
-		if q.length() < 16.0 + r * 1.4 or q.distance_to(Vector2(30, 0)) < 11.6 + r or q.distance_to(Vector2(0, 62)) < 24.0 + r or q.distance_to(Vector2(MESA.x, MESA.y)) < MESA.z + 5.4 + r or q.distance_to(Vector2(POOL.x, POOL.y)) < POOL.z + 1.6 + r: return false
+		if q.length() < 16.0 + r * 1.4 or q.distance_to(Vector2(0, 62)) < 24.0 + r or q.distance_to(Vector2(MESA.x, MESA.y)) < MESA.z + 5.4 + r or q.distance_to(Vector2(POOL.x, POOL.y)) < POOL.z + 1.6 + r: return false
 		if absf(x) < 4.6 + r and z > 0.0 and z < 64.0: return false                                   # in from the valley
 		if absf(x - 0.35 * (z + 20.0) * sin(z * 0.06)) < 3.0 + r * 0.8 and z < -20.0: return false      # out at the back, past the road
 		if absf(z - (0.13 * (x + 24.0) + 9.0)) < 2.4 + r * 0.6 and x < -20.0 and x > -46.0: return false   # to the pavilion's rock and the pool
@@ -459,6 +572,29 @@ static func _forest(b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> void:
 	for i in 560:   # and shards along every lane
 		var a := rng.randf() * TAU; var R := rng.randf_range(17.0, 96.0); var h := rng.randf_range(1.6, 6.5)
 		if stand.call(cos(a) * R, sin(a) * R, h * 0.15 + 0.15, h, 5000 + i, 1.0): made += 1
+	# from the mountains on one side of the valley to those on the other: whoever wants past goes through, by the road
+	var rise_ := func(x: float, z: float) -> float: var g: Vector2 = f.p + f.ax * x + f.az * z; return Terrain.h(g.x, g.y) - f.y
+	var ends := func(x: float) -> Array:   # how far the open ground reaches at x, both ways
+		var o := []
+		for s: float in [-1.0, 1.0]:
+			var z := s * 40.0
+			while absf(z) < 210.0 and rise_.call(x, z) < 34.0: z += s * 3.0
+			o.append(z)
+		return o
+	for s: float in [-1.0, 1.0]:   # two ranks shoulder to shoulder at either end
+		for row in 2:
+			var e: Array = ends.call(s * (80.0 + row * 5.6)); var z: float = e[0]; var i := 0
+			while z < e[1]:
+				var r := rng.randf_range(2.7, 3.9); var h := r * rng.randf_range(6.6, 10.0) * (0.8 if row else 1.0); var x := s * (80.0 + row * 5.6 + 1.4 * sin(z * 0.07 + row)); z += r * 0.8
+				var g: Vector2 = f.p + f.ax * x + f.az * z; var open_ := false
+				for k in 8: open_ = open_ or Terrain.path_at(g.x + cos(k * TAU / 8.0) * (r + 0.6), g.y + sin(k * TAU / 8.0) * (r + 0.6)) > 0.02
+				if not open_: put.append([x, z, r]); made += 1; i += 1; needle(b, at.call(x, z, -3.0), r, h + 3.0, yaw + PI * 0.5 + rng.randf_range(-0.2, 0.2), int(z * 7.0) + row * 9, stones[[0, 0, 1, 2][i % 4]], green if i % 3 else null, 10, 0.72)
+				z += r * 0.8
+			for k in range(ceili(e[0] / 12.0), floori(e[1] / 12.0) + 1): _keep("spires", [[s * (80.0 + row * 5.6), k * 12.0, 9.0]])
+	for i in 420:   # and thinner woods of stone in between, up to the foot of the slopes
+		var x := rng.randf_range(-76.0, 76.0); var e: Array = [-170.0, 130.0]; var z := rng.randf_range(e[0], e[1])
+		if (z > -100.0 and z < 78.0) or rise_.call(x, z) > 30.0: continue
+		var h := rng.randf_range(5.0, 30.0); if stand.call(x, z, clampf(h * 0.11, 0.7, 3.2), h, 12000 + i, 0.85): made += 1; if h > 14.0: _keep("spires", [[x, z, 5.0]])
 	print("Stone Forest: %d spires" % made)
 	# the way in: two blades leaning together, and the stone that never fell
 	for s: float in [-1.0, 1.0]:
@@ -511,7 +647,7 @@ static func plank_bridge(b: SiteKit, a: Vector3, z: Vector3, w: float, sag: floa
 
 # ───────────── the lake ─────────────
 ## Water enough to swim and row in. A seven-storeyed pagoda on its own isle, reached over a bridge like a rising moon; the
-## Moonlit Islet at the end of nine turns; a tea kiosk halfway to the far shore, and three stone lamps standing in the deep.
+## Moonlit Islet at the end of a plank walk; a tea kiosk halfway to the far shore, and three stone lamps standing in the deep.
 static func _lake(w: World, b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> void:
 	var L := func(x: float, y: float, z: float) -> Vector3: return c + B * Vector3(x, y, z)
 	var yaw := B.get_euler().y; var rng := RandomNumberGenerator.new(); rng.seed = 77; var level := -0.6; var white := Grounds._pale(); var stone := Mats.wall_stone(); var red := Mats.lacquer(); var green := moss(); var cliff := rock()
@@ -527,8 +663,8 @@ static func _lake(w: World, b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> voi
 	var stair_a := L.call(8.0, 0.02, -58.9) as Vector3; stair(b, stair_a, L.call(8.0, 1.12, -61.86), 4.4, white, 0.0)
 	for s: float in [-1.0, 1.0]: b.path_light(L.call(8.0 + s * 4.2, 0.0, -57.0), 1.2, moon); b.path_light(L.call(4.2 + s * 3.4, 0.0, -23.0), 1.2, moon)
 	arch_bridge(b, L.call(4.2, 0.03, -25.0), L.call(7.2, 0.03, -52.4), 4.4, 5.4, white, level)
-	# nine turns to the islet; a demon walks only in straight lines
-	zigzag(b, d, L.call(-18.0, 0.05, -17.0), L.call(-40.4, 0.05, -33.6), 9, 2.3, 2.6, moon)
+	# straight out to the islet
+	boardwalk(b, d, L.call(-18.0, 0.05, -17.0), L.call(-40.4, 0.05, -33.6), 2.6, moon)
 	# the long covered bridge to the kiosk, and the low one ashore
 	var ka := L.call(21.6, 0.05, -62.3) as Vector3; var kz := L.call(52.0, 0.05, -46.9) as Vector3; var kd := (kz - ka).normalized(); var side := Vector3.UP.cross(kd); var span := ka.distance_to(kz); var ky := atan2(kd.x, kd.z); var bays := 9
 	b.box(Vector3(3.6, 0.36, span), (ka + kz) * 0.5 - Vector3(0, 0.18, 0), Mats.dark_wood(), ky)
@@ -586,18 +722,47 @@ static func arch_bridge(b: SiteKit, a: Vector3, z: Vector3, w: float, rise: floa
 	for i in range(0, n, 2):
 		for s: float in [-0.94, 0.94]: b.balustrade(pts[i] + side * s, pts[i + 2] + side * s, 9.0, true, mat, mat)
 
-## A plank walk over water that never goes straight.
-static func zigzag(b: SiteKit, d: SiteKit, a: Vector3, z: Vector3, turns: int, w: float, swing: float, lamp_col: Color) -> void:
-	var dir := (z - a).normalized(); var side := Vector3.UP.cross(dir); var pts := [a]; var wood := SiteKit.tone("wood_floor_worn", 1.8, Color(1.0, 0.84, 0.66), "walk", 0.6, 0.0)
-	for i in turns: pts.append(a.lerp(z, (i + 1.0) / (turns + 1.0)) + side * swing * (1.0 if i % 2 == 0 else -1.0) * (0.6 if i in [0, turns - 1] else 1.0))
-	pts.append(z); var off := func(i: int, s: float) -> Vector3:   # the corner of a rail
-		var p: Vector3 = pts[i]; var u: Vector3 = (p - pts[i - 1]).normalized() if i > 0 else (pts[1] - p).normalized(); var v: Vector3 = (pts[i + 1] - p).normalized() if i < pts.size() - 1 else u; var nu := Vector3.UP.cross(u); var nv := Vector3.UP.cross(v); var m := (nu + nv).normalized(); return p + m * s * (w * 0.5) / maxf(0.35, m.dot(nu))
-	for i in pts.size() - 1:
-		var p: Vector3 = pts[i]; var q: Vector3 = pts[i + 1]; var ya := atan2(q.x - p.x, q.z - p.z); b.box(Vector3(w, 0.3, p.distance_to(q) + 0.5), (p + q) * 0.5 - Vector3(0, 0.15 + 0.004 * (i % 2), 0), wood, ya)
-		for s: float in [-1.0, 1.0]: b.rail(off.call(i, s), off.call(i + 1, s), 0.86)
-		b.cyl(w * 0.62, w * 0.62, 0.28, q - Vector3(0, 0.165, 0), wood, 14)
-		for s: float in [-0.8, 0.8]: b.cyl(0.14, 0.16, 3.6, off.call(i + 1, s) - Vector3(0, 1.9, 0), Mats.dark_wood(), 7, false)
-		if i % 3 == 1: d.path_light(off.call(i, 1.32) - Vector3(0, 0.1, 0), 0.9, lamp_col, 0.7); b.cyl(0.3, 0.3, 3.4, off.call(i, 1.32) - Vector3(0, 1.8, 0), Mats.wall_stone(), 8, false)
+## A straight walk of planks over water, on posts, with a rail on both sides and lanterns along it.
+static func boardwalk(b: SiteKit, d: SiteKit, a: Vector3, z: Vector3, w: float, lamp_col: Color) -> void:
+	var dir := (z - a).normalized(); var side := Vector3.UP.cross(dir); var yaw := atan2(dir.x, dir.z); var len := a.distance_to(z); var bays := ceili(len / 3.0); var wood := SiteKit.tone("wood_floor_worn", 1.8, Color(1.0, 0.84, 0.66), "walk", 0.6, 0.0)
+	b.box(Vector3(w, 0.3, len + 0.5), (a + z) * 0.5 - Vector3(0, 0.15, 0), wood, yaw)
+	for s: float in [-1.0, 1.0]:
+		var e := side * s * (w * 0.5 - 0.1); b.rail(a + e, z + e, 0.86); b.box(Vector3(0.14, 0.12, len + 0.5), (a + z) * 0.5 + side * s * w * 0.5 + Vector3(0, 0.02, 0), Mats.dark_wood(), yaw, false)
+		for i in bays + 1: b.cyl(0.14, 0.16, 3.6, a.lerp(z, float(i) / bays) + e - Vector3(0, 1.9, 0), Mats.dark_wood(), 7, false)
+	for i in range(1, bays, 2):
+		var s := -1.0 if i % 4 == 1 else 1.0; var p := a.lerp(z, float(i) / bays) + side * s * (w * 0.5 + 0.35); d.path_light(p - Vector3(0, 0.1, 0), 0.9, lamp_col, 0.7); b.cyl(0.3, 0.3, 3.4, p - Vector3(0, 1.8, 0), Mats.wall_stone(), 8, false)
+
+static var _bush: ArrayMesh
+static var _bush_mat: Material
+## A clipped bush the PS2 way: a dark round heart with cards of small leaves all over it. One metre wide and one high.
+static func _bush_mesh() -> ArrayMesh:
+	if _bush: return _bush
+	var img := Image.create(64, 64, true, Image.FORMAT_RGBA8); img.fill(Color(0.2, 0.26, 0.12, 0.0)); var r := RandomNumberGenerator.new(); r.seed = 77
+	for i in 46:   # leaves: pointed ovals, the later ones lighter and on top
+		var c := Vector2(32, 32) + Vector2.from_angle(r.randf() * TAU) * 24.0 * sqrt(r.randf()); var d := Vector2.from_angle(r.randf() * TAU); var L := r.randf_range(6.0, 9.5); var W := L * 0.42; var shade := lerpf(0.55, 1.12, i / 45.0) * r.randf_range(0.85, 1.1)
+		for y in range(maxi(0, int(c.y - L)), mini(63, int(c.y + L)) + 1):
+			for x in range(maxi(0, int(c.x - L)), mini(63, int(c.x + L)) + 1):
+				var q := Vector2(x, y) - c; var u := q.dot(d) / L; var v := absf(q.cross(d)) / W
+				if v < 1.0 - u * u: img.set_pixel(x, y, Color(0.29, 0.33, 0.17) * shade * (0.8 if v < 0.16 else 1.0) + Color(0, 0, 0, 1))
+	img.generate_mipmaps()
+	var m := ShaderMaterial.new(); m.shader = preload("res://shaders/bush.gdshader"); m.set_shader_parameter("leaves", ImageTexture.create_from_image(img)); _bush_mat = m
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tri := func(P: Array, uv: Array, n: Array) -> void: for k in 3: st.set_normal(n[k]); st.set_uv(uv[k]); st.add_vertex(P[k])
+	var dome := func(a: float, e: float, s: float) -> Vector3: return Vector3(cos(a) * cos(e) * 0.5 * s, 0.42 + sin(e) * 0.52 * s, sin(a) * cos(e) * 0.5 * s)
+	for ring in 3: for k in 8:   # the heart (uv below 0: no leaves, only shade)
+		var a0 := k * TAU / 8.0; var a1 := a0 + TAU / 8.0; var e0 := -0.75 + ring * 0.75; var e1 := e0 + 0.75; var P := [dome.call(a0, e0, 0.8), dome.call(a1, e0, 0.8), dome.call(a1, minf(e1, PI * 0.5), 0.8), dome.call(a0, minf(e1, PI * 0.5), 0.8)]; var z := Vector2(-1, -1)
+		for t: Array in [[0, 2, 1], [0, 3, 2]]: tri.call([P[t[0]], P[t[1]], P[t[2]]], [z, z, z], [Vector3.UP, Vector3.UP, Vector3.UP])
+	for i in 44:
+		var e := asin(clampf(1.0 - (i + 0.5) / 44.0 * 1.45, -1.0, 1.0)); var a := i * 2.39996; var c: Vector3 = dome.call(a, e, 0.9); var n := Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e)); n = (n + Vector3(r.randf_range(-0.5, 0.5), r.randf_range(-0.2, 0.6), r.randf_range(-0.5, 0.5))).normalized()
+		var x := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized().rotated(n, r.randf() * TAU); var y := n.cross(x); var h := r.randf_range(0.17, 0.25); var up := ((c - Vector3(0, 0.2, 0)).normalized() + Vector3.UP * 0.5).normalized()
+		var P := [c - x * h - y * h, c + x * h - y * h, c + x * h + y * h, c - x * h + y * h]; var U := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+		for t: Array in [[0, 1, 2], [0, 2, 3]]: tri.call([P[t[0]], P[t[1]], P[t[2]]], [U[t[0]], U[t[1]], U[t[2]]], [up, up, up])
+	_bush = st.commit(); return _bush
+## `where`: [foot, size of the bush in metres, turn].
+static func bushes(root: Node3D, where: Array, far := 130.0) -> void:
+	var m := _bush_mesh(); var xf := []
+	for q: Array in where: xf.append(Transform3D(Basis(Vector3.UP, q[2]) * Basis.from_scale(q[1]), (q[0] as Vector3) - Vector3(0, 0.05, 0)))
+	strew(root, m, _bush_mat, xf, far)
 
 ## A flat-bottomed boat, with or without a roof amidships.
 static func _boat(b: SiteKit, d: SiteKit, p: Vector3, yaw: float, s: float, covered: bool) -> void:
@@ -615,9 +780,9 @@ static func _boat(b: SiteKit, d: SiteKit, p: Vector3, yaw: float, s: float, cove
 
 ## A monastery that went into the mountain instead of up it: a five-storey front with nothing but rock behind it, halls let into
 ## caves, monks' cells behind painted doors, and galleries hung over the drop between them.
-static func _monastery(b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> void:
+static func _monastery(w: World, b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> void:
 	var f: Dictionary = frames.hanging; var yaw := B.get_euler().y; var L := func(x: float, y: float, z: float) -> Vector3: return c + B * Vector3(x, y, z)
-	var stone := Mats.wall_stone(); var red := Mats.lacquer(); var wood := Mats.dark_wood(); var gold := _s("gold"); var cliff := rock(); var green := moss(); var glass := lit(); var rng := RandomNumberGenerator.new(); rng.seed = 61
+	var stone := Mats.wall_stone(); var red := Mats.lacquer(); var wood := Mats.dark_wood(); var gold := _s("gold"); var cliff := bones(w); var green: Material = null; var glass := lit(); var rng := RandomNumberGenerator.new(); rng.seed = 61
 	for k: String in LEDGES:   # the ledges' floors, a dressed edge towards the drop
 		var l: Array = LEDGES[k]; var m := Vector3((l[0] + l[1]) * 0.5, l[4], (l[2] + l[3]) * 0.5)
 		b.box(Vector3(l[1] - l[0], 1.6, l[3] - l[2]), L.call(m.x, m.y - 0.8, m.z), Mats.court_floor(), yaw); b.box(Vector3(l[1] - l[0] + 0.3, 0.5, 0.5), L.call(m.x, m.y - 0.27, l[3] + 0.02), stone, yaw, false)
@@ -644,7 +809,11 @@ static func _monastery(b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> void:
 	# the hall of sutras, set back into its own cave, and the gallery that hangs in front of the fall
 	b.great_hall(L.call(42.0, 17.0, -55.2), yaw, Vector3(1.2, 1.1, 1.15), 6.0, 0.9)
 	_ledge_rail(b, L, LEDGES.sutra, [-1.0]); _hang(b, d, f, L.call(18.9, 9.0, -43.6), L.call(32.98, 17.02, -45.35), B)
-	fall(b, L.call(FALL_X, 33.5, -53.6), yaw, 4.6, 34.0, 0.235); fall(b, L.call(FALL_X, 63.0, -76.0), yaw, 3.2, 27.0, 0.6)
+	var line := []   # the fall: down the chute, wherever the rock puts it
+	for i in 24: var y := lerpf(74.0, 0.0, i / 23.0); var z := face(f, FALL_X, y); if z > -98.0: line.append(L.call(FALL_X, y, z))
+	cascade(b, line, B.x, 2.6, 4.8)
+	for k: String in LEDGES: var l: Array = LEDGES[k]; for x: float in [0.2, 0.5, 0.8]: Grounds.sites.append([f.p + f.ax * lerpf(l[0], l[1], x) + f.az * (l[2] + l[3]) * 0.5, 11.0])
+	for i in 6: var q := (SLOT[0] as Vector3).lerp(SLOT[1], i / 5.0); Grounds.sites.append([f.p + f.ax * q.x + f.az * q.z, 6.0])
 	var pool := L.call(FALL_X, 0.0, -41.6) as Vector3; b.turn(pool, [[-0.3, 5.0], [0.05, 4.9]], Grounds._water(Color("3a6468")), 18)
 	for i in 13: b.lump(pool + _dir(i * TAU / 13.0) * 5.0 + Vector3(0, 0.1, 0), Vector3(1.9, 1.2 + 0.5 * (i % 3), 1.6), 40 + i, cliff, green, 7)
 	# the monks' cells: doors in the rock under one long roof, a drum pavilion leaning out over the edge
@@ -663,9 +832,7 @@ static func _monastery(b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> void:
 	b.great_hall(L.call(1.0, 37.0, -69.0), yaw, Vector3(1.05, 1.0, 1.0), 6.0, 1.0); b.stamp("censer", L.call(1.0, 37.02, -60.4), yaw, Vector3.ONE * 1.2)
 	b.balustrade(L.call(-14.8, 37.0, -57.3), L.call(14.8, 37.0, -57.3)); b.balustrade(L.call(14.8, 37.0, -57.3), L.call(14.8, 37.0, -72.0))
 	for q: Array in [[-10.5, 37.0, -70.5, 1.9, 3], [12.0, 37.0, -61.0, 1.15, 5], [-17.6, 9.0, -49.6, 0.95, 7], [48.6, 17.0, -46.0, 0.9, 9], [-41.4, 20.0, -49.5, 0.85, 11]]: cliff_pine(b, L.call(q[0], q[1], q[2]), q[3], q[4]); post(b, L.call(q[0], q[1], q[2]), 0.4 * q[3], 3.0)
-	# the mountain's own bones, broken out of the slope, and buttresses under the ledges
-	for q: Array in [[-25.0, -52.0, 5.0, 24.0], [31.5, -66.0, 7.0, 30.0], [60.0, -64.0, 9.0, 34.0], [-68.0, -66.0, 9.0, 36.0], [-31.0, -74.0, 8.0, 26.0], [-14.0, -88.0, 12.0, 34.0], [9.0, -94.0, 15.0, 44.0], [34.0, -92.0, 11.0, 30.0], [-42.0, -96.0, 13.0, 34.0], [58.0, -96.0, 12.0, 32.0]]:
-		var g: Vector2 = f.p + f.ax * q[0] + f.az * q[1]; outcrop(b, Vector3(g.x, Terrain.h(g.x, g.y) - 8.0, g.y), q[2], q[3], int(q[0] * 7.0) + 900, cliff, green)
+	# buttresses under the ledges
 	for q: Array in [[LEDGES.sutra, 33.0, 52.0], [LEDGES.cells, -58.0, -38.0]]:
 		for i in 6:
 			var x := lerpf(q[1], q[2], (i + 0.5) / 6.0); var top: float = q[0][4] * [0.9, 0.55, 0.8, 0.42, 0.95, 0.6][i]

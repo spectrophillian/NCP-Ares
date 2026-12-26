@@ -11,6 +11,9 @@ For playing, see the [README](../README.md). The project needs Godot 4.8; the fi
 | Player, moves, arts | `scripts/actors/player.gd` (sword combos: `blade_forms.gd`; jumping and riding: `travel.gd`) |
 | Foes and animation | `scripts/actors/foe.gd`, `rig.gd` |
 | Terrain and world assembly | `scripts/world/terrain.gd`, `world.gd` |
+| Mountain ranges | `scripts/world/massif.gd` (shape), `shaders/mountain_rock.gdshaderinc` (rock, shared with the cliffs of the landmarks) |
+| Roads | `scripts/world/roads.gd`, written by `tools/plan_roads.py` (see below) |
+| Where the river rises and ends | `scripts/world/river_ends.gd` |
 | Azure Cloud Sect | `scripts/world/azure_sect.gd` |
 | Summit, tea house, shrine | `scripts/world/inner_valley.gd` |
 | Landmarks and the land under them | `scripts/world/landmarks.gd`, `vistas.gd` |
@@ -34,13 +37,25 @@ For playing, see the [README](../README.md). The project needs Godot 4.8; the fi
 - **Foes** have fixed levels per hunting ground. Nothing spawns near a cultivation ground, inside a wall or in deep water.
 - **Terrain rows are built on worker threads:** any list they read must exist before `Terrain.generate()` starts them.
 
+- **The splat map** is drawn by `terrain.gdshader` at the scale `World._terrain_mat` hands over. Change the size of the
+  land there too, or every road and courtyard is painted in the wrong place.
+- **Training and cultivation grounds** (`Grounds.spots`) belong where no foe zone comes near. Keep 45 m or more.
+
+### Roads
+
+`tools/plan_roads.py` lays them; never edit `roads.gd` by hand. After moving a town, sect, landmark or ground:
+
+    godot --headless -s tools/road_survey.gd -- DIR
+    python3 tools/plan_roads.py DIR [picture.png]
+    godot --headless --fixed-fps 60 -s tools/roads_test.gd
+
 ## Checks
 
 Add `--headless --audio-driver Dummy --fixed-fps 60 --path .` to the first two kinds. Set `XDG_DATA_HOME` to a scratch folder to stay away from real saves, and to run several side by side.
 
 | Start with | Tests |
 |---|---|
-| `-s tools/<name>.gd` | `leap_test`, `valley_test`, `sights_test` (parts `sights`, `sects`, `ground`), `grounds_test`, `azure_sect_test`, `isles_window`, `gait_test`, `hero_test` |
+| `-s tools/<name>.gd` | `leap_test`, `valley_test`, `sights_test` (parts `sights`, `sects`, `ground`), `roads_test` (parts `walk`, `rest`), `grounds_test`, `azure_sect_test`, `isles_window`, `gait_test`, `hero_test` |
 | `-- run=<name>` | `body_test`, `quest_test`, `travel_test`, `blade_test`, `lake_test`, `valley_fight` |
 | `-- run=<name>`, needs a display | `moves_test`, `bug_test`; `perf` (frame times per place), `draw_census` (what is drawn, by distance), `place_shot`, `vista_shot`, `map_shot` (pictures) |
 | `-- autotest fast`, needs a display | a scripted play-through, pictures in `shots/play_*.png` |

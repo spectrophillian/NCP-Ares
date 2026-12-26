@@ -2,6 +2,25 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 26 December 2026, sixth update: Mountains, roads and rice
+
+**New**
+- Both mountain ranges are remade, with ledged cliffs and tall peaks. The Hanging Cloud Monastery now sits right in the rock.
+- Roads reach every town, sect, landmark and training ground: a ring road, a road through each pass and three new bridges.
+- The rice terraces are rebuilt after real ones: narrow fields that follow every fold of the mountainside.
+- The Stone Forest fills the valley from mountain to mountain. The only way past is through.
+- The river now rises from a great waterfall in the west and ends in a cave in the east.
+
+**Changed**
+- Roads, courtyards and town squares are painted where they belong. They had been drawn in the wrong place since the world grew, which is why grass seemed to grow on them.
+- The training ground in the bandit camp has moved well west of it, and the Iron Fang's beast pit outside their gate. You can train at both in peace.
+- The Plum Blossom Poles have left the Stone Forest for a plum grove of their own in the far east.
+- The Hall of Radiant Virtue stands further back, with open ground before its gate.
+- The Listening Well lies clear of the road, and the bridge to the Moonlit Islet is straight.
+- Tea bushes are leafy hedges, and no lantern stands in one.
+- You can no longer fall out of the world or leave the map.
+- The new Android build is `APK-BUILD-3`.
+
 ## 26 December 2026, fifth update: The valley and the outer lands rebuilt
 
 **New**

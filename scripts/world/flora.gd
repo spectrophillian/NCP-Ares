@@ -120,7 +120,7 @@ static func wild(x: float, z: float, max_slope := 0.45) -> bool:
 	if Vector2(x, z).distance_to(Terrain.CAMP) < 32.0: return false
 	if Vector2(x, z).distance_to(Terrain.SHRINE) < 30.0: return false
 	if Vector2(x, z).distance_to(Terrain.SUMMIT) < 34.0: return false
-	for q: Array in Grounds.sites: if Vector2(x, z).distance_squared_to(q[0]) < q[1] * q[1]: return false
+	if Grounds.built_on(x, z): return false
 	if absf(x) < 12.0 and z > Terrain.STAIR_TOP.y - 4 and z < Terrain.STAIR_BOT.y + 8: return false
 	if Vector2(x, z).distance_to(Vector2(30, 75)) < 16.0: return false
 	if Vector2(x, z).length() > 540.0:
@@ -310,6 +310,14 @@ class GrassField extends Node3D:
 		return ImageTexture.create_from_image(img)
 
 	func _build(c: Vector2i, mmi: MultiMeshInstance3D) -> void:
+		var buf := grow(c); var mm := mmi.multimesh
+		mm.instance_count = 0
+		mm.instance_count = buf.size() / 12
+		if buf.size() > 0: mm.buffer = buf
+		mmi.custom_aabb = AABB(Vector3(c.x * CELL, -50, c.y * CELL), Vector3(CELL, 400, CELL))
+
+	## Where the clumps of a cell stand: twelve numbers each, as a MultiMesh wants them.
+	func grow(c: Vector2i) -> PackedFloat32Array:
 		var r := RandomNumberGenerator.new(); r.seed = hash(c)
 		var buf := PackedFloat32Array(); buf.resize(int(PER_CELL * density) * 12)
 		var n := 0
@@ -319,6 +327,7 @@ class GrassField extends Node3D:
 			var x := ox + r.randf() * CELL; var z := oz + r.randf() * CELL
 			var hh := Terrain.h(x, z)
 			if hh < 0.9 or hh < Terrain.water(x, z) + 0.1: continue
+			if Terrain.road(x, z) > 0.16: continue   # nothing grows where people walk
 			var sp := Terrain.splat.get_pixel(clampi(int((x + Terrain.HALF) / Terrain.RES), 0, Terrain.N - 1), clampi(int((z + Terrain.HALF) / Terrain.RES), 0, Terrain.N - 1))
 			var keep := 1.0 - sp.r * 1.4 - sp.b * 2.0 - sp.a * 2.0 - sp.g * 0.75
 			if Terrain.in_sect(x, z, 1.02): continue   # paved compound: no grass at all
@@ -334,11 +343,7 @@ class GrassField extends Node3D:
 			buf[k + 4] = b.x.y; buf[k + 5] = b.y.y; buf[k + 6] = b.z.y; buf[k + 7] = hh - 0.03
 			buf[k + 8] = b.x.z; buf[k + 9] = b.y.z; buf[k + 10] = b.z.z; buf[k + 11] = z
 			n += 1
-		var mm := mmi.multimesh
-		mm.instance_count = 0
-		mm.instance_count = n
-		if n > 0: mm.buffer = buf.slice(0, n * 12)
-		mmi.custom_aabb = AABB(Vector3(ox, -50, oz), Vector3(CELL, 400, CELL))
+		return buf.slice(0, n * 12)
 
 	func _process(_dt: float) -> void:
 		var cam := get_viewport().get_camera_3d()

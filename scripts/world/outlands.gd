@@ -354,11 +354,13 @@ static func chests() -> Array:
 		["bloodgate", _in_compound("blood", Vector3(18.0, 0, -4.0)), "treasure"],
 		["fanghall", _in_compound("fang", Vector3(18.0, 0, -4.0)), "treasure"],
 		["riverbank", Vector2(150, Terrain.river_z(150) + 14.0), "common"],
-		["oldwell", Vector2(-150, -60), "common"],
+		["oldwell", Vector2(-147, -103) if World.valley_remake else Vector2(-150, -60), "common"],
 		["wallnook", Vector2(-330, -40), "rare"],
 	]
 	for i in 4:
-		out.append(["pass%d" % i, Terrain.PASSES[i] * 470.0 + Terrain.PASSES[i].orthogonal() * 12.0, "rare"])
+		var side := 12.0
+		for d: float in [-12.0, 18.0, -18.0]: var q: Vector2 = Terrain.PASSES[i] * 470.0 + Terrain.PASSES[i].orthogonal() * side; if Terrain.road(q.x, q.y) > 0.1: side = d   # beside the road, not in it
+		out.append(["pass%d" % i, Terrain.PASSES[i] * 470.0 + Terrain.PASSES[i].orthogonal() * side, "rare"])
 	return out
 
 ## Foes of the outer lands: bandits in the passes, beasts between towns, the rival sects at home.
@@ -372,12 +374,28 @@ static func zones() -> Array:
 	for i in tw.size():   # the wilds between neighbouring settlements
 		var a: Vector2 = tw[i].pos; var bb: Vector2 = tw[(i + 1) % tw.size()].pos
 		var mid := ((a + bb) * 0.5).normalized() * 700.0
+		if World.valley_remake: mid = _wilds(mid)
 		var near: String = sect_weights(mid)[0][0]
 		var kinds := ["fox", "bandit"]
 		if near == "blood": kinds = ["fox", "riverblade", "demon"]
 		elif near == "fang": kinds = ["fox", "fang", "bandit"]
 		z.append({id = "wild%d" % i, lvr = [14, 22], pos = mid, r = 40.0, kinds = kinds, max = 7, lv = 2, min = 9, elite = ["foxqueen"] if near == "" else (["riverpatriarch"] if near == "blood" else ["banditking"]), boss = true})
 	return z
+
+## The nearest open country to p: no foes rise among the towns, before a sect's gate, or where people sit and train.
+static func _wilds(p: Vector2) -> Vector2:
+	var keep := []
+	for k: String in Grounds.spots: keep.append([Grounds.spots[k], 78.0])
+	for t in Terrain.settlements(): keep.append([t.pos, 84.0])
+	for k: String in Terrain.PATH_HALLS: keep.append([Terrain.PATH_HALLS[k].pos, 112.0])
+	for k: String in ["blood", "fang"]: keep.append([Terrain.SECT_HOMES[k].pos, 100.0])
+	for v in Vistas.list(): keep.append([v.pos, 78.0])
+	for i in 60:
+		var a := p.angle() + 0.02 * ceilf(i / 2.0) * (1.0 if i % 2 else -1.0)
+		for r: float in [668.0, 650.0, 632.0, 685.0]:
+			var q := Vector2.from_angle(a) * r
+			if absf(q.y - Terrain.river_z(q.x)) > 58.0 and keep.all(func(k: Array) -> bool: return q.distance_to(k[0]) > k[1]): return q
+	return p
 
 ## Herb patches out there: [centre, radius, herbs, count, age floor].
 static func herbs() -> Array:

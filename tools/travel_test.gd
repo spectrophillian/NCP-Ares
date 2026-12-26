@@ -59,6 +59,14 @@ func _ready() -> void:
 		else:
 			check(not p.ride and r.cur == "Cloud_Step", "Mounted without qi")
 			await ticks(75)
+	# the edge of the world holds, on foot and in full flight, and whoever ends up under the land comes back
+	p.qi = p.max_qi()
+	for q: Vector3 in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0.7, 0, -0.7)]:
+		p.global_position = q * (p.EDGE - 12.0) / maxf(absf(q.x), absf(q.z)) + Vector3(0, 290, 0); p.ride = true; p.ride_y = 290.0; p.state = "move"
+		for i in 60: p.velocity = q * 60.0 + Vector3(0, p.velocity.y, 0); await ticks(1)
+		check(maxf(absf(p.global_position.x), absf(p.global_position.z)) <= p.EDGE + 0.01, "Flew over the edge of the world to %s" % p.global_position)
+	p.ride = false; p.global_position = Vector3(791, -12.0, 5); p.velocity = Vector3(0, -5, 0); await ticks(60)
+	check(p.global_position.y > -1.6, "Lost under the land at %s" % p.global_position)
 	for sound in Sfx.get_children():
 		if sound is AudioStreamPlayer: sound.stop()
 	await ticks(12)

@@ -52,14 +52,19 @@ func _places() -> Dictionary:
 		var f: Dictionary = Landmarks.frames[k]; var B := Grounds._frame(f.p); var views := {}
 		for s: String in sight[k]: views[s] = [B * sight[k][s][0], B * sight[k][s][1]]
 		out["s_" + k] = [Vector3(f.p.x, f.y, f.p.y), views]
+	for e: String in _eyes.split(";", false):   # own views: eyes=name:x:lift:z:x:lift:z;... (lifts above the ground)
+		var q := e.split(":"); var f := range(1, 7).map(func(i): return float(q[i]))
+		out["e_" + q[0]] = [Vector3.ZERO, {v = [Vector3(f[0], Terrain.h(f[0], f[2]) + f[1], f[2]), Vector3(f[3], Terrain.h(f[3], f[5]) + f[4], f[5])]}]
 	return out
 
+var _eyes := ""
 func wait(s: float) -> void: await get_tree().create_timer(s, true, false, true).timeout
 
 func _ready() -> void:
 	AudioServer.set_bus_mute(0, true)
 	var args := {}
 	for a in OS.get_cmdline_user_args(): args[a.get_slice("=", 0)] = a.get_slice("=", 1) if "=" in a else "1"
+	_eyes = args.get("eyes", "")
 	var out: String = args.get("out", "res://shots"); DirAccess.make_dir_recursive_absolute(out)
 	var m := Main.I
 	await wait(0.5)

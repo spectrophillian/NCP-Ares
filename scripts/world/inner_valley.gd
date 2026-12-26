@@ -294,11 +294,12 @@ static func tea_house(w: World) -> void:
 	# the garden: a paved round under a red maple, rows of tea on the slope, drying racks, a lotus jar
 	b.cyl(3.2, 3.9, 1.4, Vector3(patio.x, py + 0.04 - 0.7, patio.y), Mats.court_floor(), 24, true); b.ring(Vector3(patio.x, py + 0.06, patio.y), 2.75, 3.15, Mats.wall_stone(), 0.08, 24)
 	props.tree("broad", w.at(18.8, 91.0, -0.2), 1.5, Color("c4452a"), 0.72); props.tree("pine", w.at(17.0, 81.5, -0.2), 0.8)
-	var leaf := SiteKit.tone("leafy_grass", 1.3, Color(0.62, 0.74, 0.42), "tea", 0.5, 0.0); var dark_leaf := SiteKit.tone("leafy_grass", 1.3, Color(0.4, 0.52, 0.28), "teadeep", 0.5, 0.0)
+	var tea := []; var leaf := SiteKit.tone("leafy_grass", 1.3, Color(0.62, 0.74, 0.42), "tea", 0.5, 0.0); var dark_leaf := SiteKit.tone("leafy_grass", 1.3, Color(0.4, 0.52, 0.28), "teadeep", 0.5, 0.0)
 	for r in 5:
 		for i in 15:
 			var x := 35.5 + i * 1.02 + r * 0.6; var z := 91.0 + r * 2.1 + sin(i * 0.35) * 0.9
-			d.lump(w.at(x, z, 0.36), Vector3(1.32, 1.0 + 0.16 * ((i * 7 + r) % 3), 1.4), r * 31 + i, dark_leaf, leaf, 7)
+			tea.append([w.at(x, z), Vector3(1.5, 0.95 + 0.12 * ((i * 7 + r) % 3), 1.5), i * 2.4 + r])
+	Landmarks.bushes(d.root, tea)
 	for k in 2:
 		var rp := w.at(37.2 + k * 2.6, 86.2)
 		for sx: float in [-0.9, 0.9]:

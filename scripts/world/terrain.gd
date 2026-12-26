@@ -30,6 +30,7 @@ const FROST_H := 60.0
 const FROST_RAMPS := [[Vector2(112, 210), Vector2(80, 238), 12.0, 37.0, 4.6], [Vector2(80, 238), Vector2(52, 266), 37.0, 60.0, 4.6],
 	[Vector2(92, 292), Vector2(66, 333), 60.0, 78.0, 4.6]]
 const BRIDGE := Vector2(0, -6)
+const RIVER_END := 812.0   # how far out (x, both ways) the river can be seen; there it leaves and enters the mountains
 
 # The outer lands: a ring beyond the valley's mountain wall (r ~580-790), reached through four passes,
 # closed by an outer wall. Settlements and two rival sects live out there.
@@ -42,10 +43,13 @@ const SECT_HOMES := {
 const RIVAL_R := 46.0    # flattened ground of a rival sect's compound
 # halls of the three paths in the outer lands: friendly to those who walk that path
 const PATH_HALLS := {
-	righteous = {n = "Hall of Radiant Virtue", pos = Vector2(0, 665), robe = Color("e8e4d8"), trim = Color("3a6a9a"), fire = Color("fff0b0")},
+	righteous = {n = "Hall of Radiant Virtue", pos = Vector2(0, 722), robe = Color("e8e4d8"), trim = Color("3a6a9a"), fire = Color("fff0b0")},
 	demonic = {n = "Abyssal Lotus Pavilion", pos = Vector2(-115, -655), robe = Color("2a0c1a"), trim = Color("9a1a3a"), fire = Color("c040ff")},
 	beast = {n = "Wildroar Den", pos = Vector2(645, 210), robe = Color("6a4a22"), trim = Color("c07a2a"), fire = Color("ff9a30")},
 }
+## Where the halls lay when the settlements and landmarks were laid out by chance. Those draws keep using these, or moving
+## a hall would shuffle everything else in the outer lands.
+const DRAWN_HALLS := [Vector2(0, 665), Vector2(-115, -655), Vector2(645, 210)]
 const TOWN_R := 30.0     # flattened ground of a settlement
 ## Settlements: four at the passes' mouths, two more scattered by a fixed seed. Filled by settlements().
 static var towns: Array = []
@@ -67,7 +71,7 @@ static func settlements() -> Array:
 		var ok := true
 		for t in towns: if p.distance_to(t.pos) < 260.0: ok = false
 		for k in SECT_HOMES: if p.distance_to(SECT_HOMES[k].pos) < 200.0: ok = false
-		for k in PATH_HALLS: if p.distance_to(PATH_HALLS[k].pos) < 220.0: ok = false
+		for c: Vector2 in DRAWN_HALLS: if p.distance_to(c) < 220.0: ok = false
 		if absf(p.y - river_z(p.x)) < 50.0: ok = false
 		if not ok: continue
 		towns.append({id = "town%d" % (4 + placed), n = extra[placed][0], kind = extra[placed][1], pos = p})
@@ -116,13 +120,20 @@ static func _raw(x: float, z: float, n1: FastNoiseLite, n2: FastNoiseLite, n3: F
 			pk = maxf(pk, 1.0 - _ss(0.05, 0.13, absf(dir.angle_to(pd.normalized()))))
 		wall *= 1.0 - 0.9 * pk * _ss(260.0, 330.0, r)
 	var ridged := 1.0 - absf(n3.get_noise_2d(x, z))
-	h += wall * (70.0 + ridged * ridged * 110.0)
+	var outer := _ss(770.0, 880.0, rn)
 	h += _ss(500.0, 600.0, r) * 6.0                       # the outer lands sit a little higher
-	h += _ss(770.0, 880.0, rn) * (90.0 + ridged * ridged * 150.0)   # the outer wall
+	if not World.valley_remake: h += wall * (70.0 + ridged * ridged * 110.0) + outer * (90.0 + ridged * ridged * 150.0)
+	elif wall > 0.0: h += Massif.rise(p, wall, 52.0, 176.0)
+	if World.valley_remake and r > 640.0:
+		outer = maxf(_ss(752.0, 884.0, rn + Massif.spur(p)), _ss(842.0, 878.0, maxf(absf(x), absf(z))))   # closed all the way round, whatever the noise says
+		if outer > 0.0: h += Massif.rise(p, outer, 84.0, 214.0)
 	# river channel
 	var dz := absf(z - river_z(x))
 	var bank := _ss(7.0, 30.0, dz)
-	h = lerpf(-2.6, h * (0.35 + 0.65 * _ss(20.0, 90.0, dz)), bank)
+	if not World.valley_remake: h = lerpf(-2.6, h * (0.35 + 0.65 * _ss(20.0, 90.0, dz)), bank)
+	else:   # the river comes out of the western mountains and goes into the eastern ones: beyond RIVER_END there is only rock
+		var shut := _ss(RIVER_END, RIVER_END + 9.0, absf(x))
+		var gorge := maxf(shut, _ss(20.0, 90.0, dz)); h = lerpf(-2.6, h * (0.35 + 0.65 * gorge), maxf(bank, shut))
 	# sect plateau: level ground for the walled compound, with rough cliffs
 	var e := _ell(p, SECT, SECT_R)
 	var cliff := _ss(1.0, 1.32 + n2.get_noise_2d(x * 2.0, z * 2.0) * 0.12, e)
@@ -171,6 +182,12 @@ static func build_paths() -> void:
 		var a := PackedVector2Array()
 		for q in pts: a.append(q)
 		return a
+	if World.valley_remake:   # laid out by tools/plan_roads.py: one ring, a road through every pass, a way to every place
+		paths = []
+		for l: Array in Roads.LINES:
+			var a := PackedVector2Array(); for i in range(0, l.size(), 2): a.append(Vector2(l[i], l[i + 1]))
+			paths.append(a)
+		return
 	paths = [
 		road.call([STAIR_BOT, Vector2(0, BRIDGE.y - 12), Vector2(0, BRIDGE.y + 12), Vector2(4, 40), Vector2(0, 70)]),
 		road.call([Vector2(0, 70), Vector2(-60, 82), Vector2(-120, 98), Vector2(-165, 104), CAMP]),
@@ -188,9 +205,7 @@ static func build_paths() -> void:
 	var stops := []
 	for t in tw: stops.append(t.pos)
 	for c: Vector2 in [SECT_HOMES.blood.pos, SECT_HOMES.fang.pos] + PATH_HALLS.values().map(func(q): return q.pos):
-		var gate := c - c.normalized() * 44.0 if World.valley_remake else c   # past the sects' gates, not through their halls
-		stops.append(gate)
-		if gate != c: paths.append(road.call([gate, c - c.normalized() * 34.0]))
+		stops.append(c)
 	stops.sort_custom(func(a, b): return a.angle() < b.angle())
 	for i in stops.size():
 		var a: Vector2 = stops[i]; var b: Vector2 = stops[(i + 1) % stops.size()]
@@ -227,6 +242,7 @@ static func generate() -> void:
 	var n2 := FastNoiseLite.new(); n2.seed = 8; n2.frequency = 0.03; n2.fractal_octaves = 3
 	var n3 := FastNoiseLite.new(); n3.seed = 21; n3.frequency = 0.006; n3.fractal_octaves = 5; n3.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	build_paths(); _stamp_paths()
+	if World.valley_remake: Massif.setup()
 	Vistas.list()   # built here, once: the height rows below read it from many threads at once
 	var raw := func(p: Vector2) -> float: return _raw(p.x, p.y, n1, n2, n3)
 	Landmarks.frames = {}; Grounds.levels = []
@@ -294,6 +310,11 @@ static func path_at(x: float, z: float) -> float:
 	var ix := clampi(int(round((x + HALF) / RES)), 0, N - 1); var iz := clampi(int(round((z + HALF) / RES)), 0, N - 1)
 	return _path_mask[iz * N + ix]
 
+## The same without the steps of its grid: what must keep off a road exactly.
+static func road(x: float, z: float) -> float:
+	var fx := clampf((x + HALF) / RES, 0.0, N - 1.001); var fz := clampf((z + HALF) / RES, 0.0, N - 1.001); var ix := int(fx); var iz := int(fz); var u := fx - ix; var k := iz * N + ix
+	return lerpf(lerpf(_path_mask[k], _path_mask[k + 1], u), lerpf(_path_mask[k + N], _path_mask[k + N + 1], u), fz - iz)
+
 ## Point on the compound wall's ellipse at angle a (a = PI/2 is the front, at the stairs).
 static func sect_wall_point(a: float) -> Vector2:
 	var r := SECT_R - SECT_WALL_IN
@@ -331,7 +352,7 @@ static func _splat_row(iz: int, n2: FastNoiseLite) -> void:
 				for t in settlements(): road = maxf(road, 0.8 * (1.0 - _ss(TOWN_R * 0.55, TOWN_R * 0.95, p.distance_to(t.pos))))
 				for k in ["blood", "fang"]: paved = maxf(paved, 1.0 - _ss(RIVAL_R * 0.7, RIVAL_R * 0.82, p.distance_to(SECT_HOMES[k].pos)))
 				for k in PATH_HALLS: paved = maxf(paved, 1.0 - _ss(RIVAL_R * 0.7, RIVAL_R * 0.82, p.distance_to(PATH_HALLS[k].pos)))
-				for v in Vistas.list(): paved = maxf(paved, 1.0 - _ss(Vistas.R * 0.75, Vistas.R * 0.9, p.distance_to(v.pos)))
+				if not World.valley_remake: for v in Vistas.list(): paved = maxf(paved, 1.0 - _ss(Vistas.R * 0.75, Vistas.R * 0.9, p.distance_to(v.pos)))
 				river = maxf(river, Landmarks.strand(p)); paved *= 1.0 - river
 			var col := Color(maxf(road * 0.95, shrine * 0.5 * fn), forest * (1.0 - road), paved, river)
 			row[ix * 4] = col.r8; row[ix * 4 + 1] = col.g8; row[ix * 4 + 2] = col.b8; row[ix * 4 + 3] = col.a8

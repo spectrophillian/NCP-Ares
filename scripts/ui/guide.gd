@@ -18,13 +18,13 @@ const PAGES := [
 	["qi", "Qi and realms", [
 		"Your Qi realm sets your strike and unlocks arts. There are 12 realms of 9 stages, from Mortal to Golden Immortal.",
 		"Meditate (C) to gather qi. Spirit arrays multiply it: the Sect Spirit Array ×2, the Pine Glade ×4, the Ley Font ×10, the Summit ×25 and the Cloud Sea Terrace ×80. The stronger arrays need a higher realm.",
-		"Every landmark has one ground of its own. To sit at: the tea house ×2, the old well west of the sect, Willow Ford and Fangroot ×4, Misty Hollow and the Dragon-Spine Terraces ×10, the pagoda lake and the Blood River Sect ×25, the palm of the Carved Sage ×80.",
+		"Every landmark has one ground of its own. To sit at: the tea house ×2, the Listening Well under the sect's cliff, Willow Ford and Fangroot ×4, Misty Hollow and the Dragon-Spine Terraces ×10, the pagoda lake and the Blood River Sect ×25, the palm of the Carved Sage ×80.",
 		"Kills leave essence. Meditating also refines that essence into qi.",
 		"When the bar is full, hold still and break through (B). It takes a few seconds; moving abandons it."]],
 	["body", "Body training", [
 		"Your Body realm sets most of your health. It has 12 realms of 9 stages, from Skin Tempering to Undying Body.",
 		"Train (T) to raise it. Training grounds multiply it: the Sect Training Yard ×1.5, the Cold Torrent Ford ×3, the Ember Spring ×6, the Scorched Ridge ×15 and the Frost Pass ×40. A ground above your body realm only hurts you.",
-		"Other landmarks have a ring to train in: Pine Crossing ×3, Red Lantern Market and Ashen Hamlet ×6, the Hanging Cloud Monastery and the Long Wall ×15, the Stone Forest ×40. Bandits hold the one at Black Ridge (×3) and the Iron Fang the one before their hall (×15).",
+		"Other landmarks have a ring to train in: Pine Crossing ×3, Red Lantern Market and Ashen Hamlet ×6, the Hanging Cloud Monastery and the Long Wall ×15, and the Plum Blossom Poles in their grove in the far east ×40. The Black Ridge pit (×3) lies west of the bandits' camp and the Iron Fang's beast pit (×15) north of their gate, both far enough off to train in peace.",
 		"Landing hits, taking blows and kills also train the body.",
 		"Training builds fatigue. See Fatigue."]],
 	["fatigue", "Fatigue", [
@@ -104,8 +104,8 @@ const PAGES := [
 		"The weather drifts every few minutes: clear, foggy, rain, heavy rain or a thunderstorm.",
 		"Thunderstorm lightning far off is only noise and light. The lightning of a tribulation is not."]],
 	["outer", "The outer lands", [
-		"Four passes cut through the valley's mountain wall (north-west, north-east, south-west, south-east). Roads lead out to the settlements beyond.",
-		"Six settlements sit on a ring road. Their people talk about the sects that trouble them: the nearer a sect's home, the more they speak of it.",
+		"Four passes cut through the valley's mountain wall (north-west, north-east, south-west, south-east). A road leads through each of them to one great ring road, with a way off it to every town, sect, landmark and ground.",
+		"Six settlements lie along the ring road. Their people talk about the sects that trouble them: the nearer a sect's home, the more they speak of it.",
 		"Red Lantern Market (north-east): Peddler Gao sells everyday pills cheaper than the sect, and low-tier swords and robes.",
 		"The Blood River Sect (far west) and the Iron Fang Hall (far east) are rival sects. Their disciples are strong, and their compounds hide treasure chests.",
 		"Bandits hold the passes; beasts and rival disciples roam the wilds between the settlements. New chests lie out there too."]],

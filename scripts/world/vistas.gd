@@ -24,7 +24,7 @@ static func list() -> Array:
 	var taken: Array = []
 	for t in Terrain.settlements(): taken.append([t.pos, 180.0])
 	for k in Terrain.SECT_HOMES: taken.append([Terrain.SECT_HOMES[k].pos, 180.0])
-	for k in Terrain.PATH_HALLS: taken.append([Terrain.PATH_HALLS[k].pos, 180.0])
+	for c: Vector2 in Terrain.DRAWN_HALLS: taken.append([c, 180.0])
 	for d: Vector2 in Terrain.PASSES: taken.append([d.normalized() * 650.0, 120.0])
 	for kd in KINDS:
 		for tries in 600:

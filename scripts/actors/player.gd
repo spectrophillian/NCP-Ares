@@ -229,6 +229,20 @@ func _jump() -> void:
 		rig.play("Mount", 0.11, 1.0, true)
 		Sfx.play("cast", -6.0, 1.3); Fx.ring(global_position, Color("7fe0ff"), 2.2, 0.3)
 
+## The world ends in the mountains that close the outer lands: even on the sword you go no further than their crests.
+const EDGE := Terrain.HALF - 30.0
+var _edge_t := -99.0
+func _edge() -> void:
+	var p := global_position
+	var land := Terrain.h(p.x, p.z)
+	if p.y < land - 3.0:   # under the land, however that came about: back on top of it
+		global_position.y = maxf(land, Terrain.water(p.x, p.z)) + 0.6; velocity = Vector3.ZERO; ride_y = global_position.y
+	if absf(p.x) < EDGE and absf(p.z) < EDGE: return
+	if absf(p.x) >= EDGE: velocity.x = 0.0
+	if absf(p.z) >= EDGE: velocity.z = 0.0
+	global_position = Vector3(clampf(p.x, -EDGE, EDGE), global_position.y, clampf(p.z, -EDGE, EDGE))
+	if G.time - _edge_t > 8.0: _edge_t = G.time; Main.I.hud.toast("Beyond these peaks there is only cloud. You turn back.", Color("bfe4ff"))
+
 ## Y: sheathe the blade on the back (and fight bare-handed) or draw it again.
 func toggle_sheathe() -> void:
 	G.sheathed = not G.sheathed
@@ -944,6 +958,7 @@ func _physics_process(dt: float) -> void:
 	var landing_speed := -velocity.y
 	if state in ["sit", "dead", "train", "breach", "gather"]: velocity.x = 0.0; velocity.z = 0.0
 	move_and_slide()
+	_edge()
 	air = not is_on_floor()
 	if was_air and not air:
 		if state == "move" and not swimming and not ride and landing_speed > 4.0:

@@ -132,11 +132,12 @@ static func cult(w: World, b: SiteKit, d: SiteKit, c: Vector3, col: Color) -> vo
 	b.fire_bowl(c + Vector3(14.0, 0, -14.0), col, 1.3)
 	waterfall(b, c, 24.0, 2.53, 30.0)
 	clouds(b, c, 24.0, 5)
-	var leaf := turf()
+	var bush := []
 	for i in 22:
 		var a := i * 2.4; var r := 13.0 + 7.6 * fposmod(i * 0.618, 1.0); var p := c + _dir(a) * r; var l := p - c
 		if Vector2(l.x - 8, l.z + 4).length() < 9.4 or Vector2(l.x + 10, l.z - 6).length() < 8.0 or (absf(l.x + 4) < 8.0 and l.z < -8.0) or Vector2(l.x - 3, l.z - 15.2).length() < 5.4 or (l.x > 0.0 and absf(l.z) < 5.0) or Vector2(l.x - 14, l.z - 10).length() < 1.8 or Vector2(l.x + 14, l.z + 6).length() < 2.0: continue
-		d.lump(p + Vector3(0, 0.3, 0), Vector3(1.5, 1.0, 1.4), 70 + i, SiteKit.tone("leafy_grass", 1.3, Color(0.4, 0.52, 0.28), "teadeep", 0.5, 0.0), leaf, 8)
+		bush.append([p, Vector3(1.5, 1.0, 1.4), a])
+	Landmarks.bushes(d.root, bush, 90.0)
 	if w.flora:
 		for q: Array in [["pine", Vector3(-9.0, 0, 18.4), 0.6, Color.WHITE, 0.0], ["blossom", Vector3(15.2, 0, 13.6), 0.62, Color(1.75, 1.05, 1.3), 0.92], ["pine", Vector3(-18.4, 0, -4.4), 0.55, Color.WHITE, 0.0], ["blossom", Vector3(9.4, 0, -18.0), 0.55, Color(1.75, 1.05, 1.3), 0.92]]:
 			var tr := w.flora.tree(q[0], c + q[1], q[2], q[3], q[4])

@@ -68,7 +68,7 @@ func build(progress: Callable) -> void:
 	progress.call(0.55, "Carving the great sights")
 	await get_tree().process_frame
 	await Vistas.build(self)
-	if valley_remake: Grounds.build(self)
+	if valley_remake: RiverEnds.build(self); Grounds.build(self)
 	folk = Outlands.folk_of(self) + Outlands.path_folk(self)
 	print("outlands in %d ms" % (Time.get_ticks_msec() - to))
 	_mist()
@@ -89,6 +89,7 @@ func _terrain_mat() -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/terrain.gdshader")
 	var splat_tex := ImageTexture.create_from_image(Terrain.splat)
 	m.set_shader_parameter("splat", splat_tex)
+	m.set_shader_parameter("map_half", Terrain.HALF + Terrain.RES * 0.5); m.set_shader_parameter("map_size", Terrain.N * Terrain.RES)   # a texel lies round its grid point
 	m.set_shader_parameter("macro", macro_tex)
 	for pair in [["grass", "leafy_grass"], ["road", "stony_dirt_path"], ["forest", "forest_leaves_02"], ["paved", "monastery_stone_floor"], ["river", "river_small_rocks"], ["rock", "cliff_side"]]:
 		var d := "res://assets/textures/%s/%s" % [pair[1], pair[1]]
@@ -404,7 +405,9 @@ func _valley() -> void:
 	var rz := Terrain.river_z(0.0)
 	var a := at(0, rz - 17.0); var c := at(0, rz + 17.0)
 	b.bridge(a + Vector3(0, -0.2, 0), c + Vector3(0, -0.2, 0), 5.5, 3.5)
-	if valley_remake: b.commit(); InnerValley.tea_house(self); return
+	if valley_remake:
+		for q: Array in Roads.BRIDGES: b.bridge(at(q[0], q[1]) + Vector3(0, -0.2, 0), at(q[2], q[3]) + Vector3(0, -0.2, 0), 5.5, 3.5)
+		b.commit(); InnerValley.tea_house(self); return
 	# the tea house stands on a slope: a stone plinth from below the lowest ground up to a level floor above the highest
 	var lo := 1e9; var hi := -1e9
 	for ix in 5:
@@ -701,7 +704,7 @@ func _pickups() -> void:
 	var chests := [
 		["tea", Vector2(44, 84), "common"], ["road", Vector2(-62, 70), "common"], ["pines", Vector2(252, -18), "common"],
 		["meadow", Vector2(104, 28), "common"], ["ford", Vector2(-40, -24), "common"],
-		["camp", Vector2(-218, 96), "rare"], ["shrine", Vector2(214, 162), "rare"], ["south", Vector2(24, 204), "rare"], ["glade", Vector2(240, -60), "rare"],
+		["camp", Vector2(-218, 96), "rare"], ["shrine", Vector2(214, 162), "rare"], ["south", Vector2(31, 189), "rare"], ["glade", Vector2(240, -60), "rare"],
 		["ridge", Vector2(-230, 284), "treasure"], ["frost", Vector2(108, 288), "treasure"], ["summit", Vector2(40, 340), "treasure"],
 	] + Outlands.chests()
 	# waystones at the major places: the sect, the valley crossroads and every settlement
@@ -740,7 +743,7 @@ func _pickups() -> void:
 			for tries in 30:
 				var a := randf() * TAU; var r := randf_range(2.0, pt[1])
 				var x: float = pt[0].x + cos(a) * r; var z: float = pt[0].y + sin(a) * r
-				if h(x, z) < Terrain.water(x, z) + 0.6 or Terrain.in_sect(x, z, 1.4) or is_bare(x, z): continue
+				if h(x, z) < Terrain.water(x, z) + 0.6 or Terrain.in_sect(x, z, 1.4) or is_bare(x, z) or Terrain.road(x, z) > 0.2: continue
 				var hp := Pickup.new(); add_child(hp)
 				var kinds: Array = pt[2]
 				hp.setup_herb("herb%d" % n, at(x, z, -0.02), kinds[randi() % kinds.size()], pt[4]); hp.set_meta("patch", pt)
@@ -763,7 +766,7 @@ func _free_herbs() -> void:
 		var pt: Array = hp.get_meta("patch")
 		for tries in 150:
 			var o: Vector2 = pt[0] + Vector2.from_angle(randf() * TAU) * randf_range(2.0, pt[1] * (1.0 + tries / 100.0)); var p := at(o.x, o.y, -0.02)
-			if p.y < Terrain.water(o.x, o.y) + 0.6 or Terrain.in_sect(o.x, o.y, 1.4) or is_bare(o.x, o.y) or not free.call(p): continue
+			if p.y < Terrain.water(o.x, o.y) + 0.6 or Terrain.in_sect(o.x, o.y, 1.4) or is_bare(o.x, o.y) or Terrain.road(o.x, o.y) > 0.2 or not free.call(p): continue
 			hp.position = p; break
 
 func _train_ring(pos: Vector3, r: float, col: Color, title: String, mult: float, req: int, tire: float, smoke: bool, posts := true) -> void:
