@@ -2,6 +2,19 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 26 December 2026: New cultivation circles
+
+**New**
+- Every ring in the circle under you has a new symbol. Cultivation: a yin-yang with trails of qi, clouds, trigrams, lotus, the Dipper, the five elements, moons, cranes, mist and blossoms. Body training: a 武 stamp, thunder pattern, peaks, guardian masks, scales, swords, knots, flames, battlements and a crest.
+- Breakthroughs use the new symbols too.
+
+**Changed**
+- Rings no longer run into each other, so the circles of high realms are easier to read.
+- Demonic circles glow like embers. They were hard to see before.
+
+**Known issues**
+- On a slope, the uphill part of the circle is hidden by the ground.
+
 ## 25 December 2026, sixth update: New heroes for every path
 
 **New**

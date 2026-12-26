@@ -1,11 +1,8 @@
 class_name Taiji
 extends Node3D
-## The seal that turns under a cultivator. Two families:
-##   qi   (meditating, breaking through): yin-yang heart, trigrams, cloud scallops, lotus petals, runes, stars, seal script
-##   body (training): earth-square heart, mountain peaks, chain links, hexagram, sun spikes, iron runes
-## Every realm adds a ring, rings grow outward (about 1.4 m at the first realm to about 10 m at the last), and each
-## ring has its own colour drawn from the realm's aura (qi) or from forge fire (body). Textures are generated once,
-## on a worker thread during loading (prewarm), and shared.
+## Cultivation seals grow outwards from a taiji or a martial stamp.
+## Each band turns independently. Both families share their art with breakthroughs.
+const Art := preload("res://scripts/fx/seal_art.gd")
 
 static var _tex := {}
 static var _mx := Mutex.new()
@@ -13,29 +10,28 @@ static var _mx := Mutex.new()
 ## [texture, radius m, spin rad/s (sign = direction), from realm, colour slot]
 const QI := [
 	["taiji", 1.4, 0.7, 0, 0],
-	["ring", 2.0, -0.3, 1, 1],
+	["ruyi", 2.0, -0.3, 1, 1],
 	["bagua", 2.8, -0.45, 2, 2],
-	["cloud", 3.5, 0.25, 3, 1],
-	["runes", 4.3, 0.3, 4, 3],
-	["lotus", 5.2, -0.16, 5, 2],
-	["star8", 6.2, -0.18, 6, 4],
-	["seal", 7.3, 0.12, 7, 3],
-	["runes2", 8.6, 0.1, 9, 1],
-	["star12", 10.0, -0.07, 11, 4],
+	["lotus", 3.5, 0.25, 3, 1],
+	["dipper", 4.3, 0.3, 4, 3],
+	["wuxing", 5.2, -0.16, 5, 2],
+	["moon", 6.2, -0.18, 6, 4],
+	["crane", 7.3, 0.12, 7, 3],
+	["mist", 8.6, 0.1, 9, 1],
+	["bloom", 10.0, -0.07, 11, 4],
 ]
 const BODY := [
-	["earth", 1.4, 0.5, 0, 0],
-	["chain", 2.0, -0.35, 1, 1],
+	["wu", 1.4, 0.5, 0, 0],
+	["thunder", 2.0, -0.35, 1, 1],
 	["mountain", 2.8, 0.3, 2, 2],
-	["hex", 3.5, -0.22, 3, 0],
-	["runes_b", 4.3, 0.26, 4, 3],
-	["squares", 5.2, -0.15, 5, 1],
-	["sun", 6.2, 0.14, 6, 2],
-	["chain2", 7.3, -0.11, 7, 3],
-	["mountain2", 8.6, 0.09, 9, 1],
-	["sun2", 10.0, -0.06, 11, 4],
+	["guardian", 3.5, -0.22, 3, 0],
+	["scales", 4.3, 0.26, 4, 3],
+	["jian", 5.2, -0.15, 5, 1],
+	["knot", 6.2, 0.14, 6, 2],
+	["flame", 7.3, -0.11, 7, 3],
+	["battlement", 8.6, 0.09, 9, 1],
+	["crest", 10.0, -0.06, 11, 4],
 ]
-const SIZE := 192
 
 var family := ""
 var tier := -1
@@ -55,8 +51,7 @@ func _ready() -> void:
 ## Generate every texture off the main thread (call once while loading).
 static func prewarm() -> void:
 	WorkerThreadPool.add_task(func():
-		for L in QI + BODY: tex(L[0])
-		tex("star12"); tex("taiji"))
+		for L in QI + BODY: tex(L[0]))
 
 ## Colours for each slot: qi rings wander around the realm's aura; body rings are forge fire.
 ## One major colour per major realm (cycling past the table), in shades only: no rainbow.
@@ -108,10 +103,9 @@ static func disc(kind: String, radius: float, c: Color, alpha := 1.0, glow := 1.
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS; m.albedo_texture = tex(kind)
-	if dark:   # demonic: dark ink burnt into the ground, a dim ember glow
-		m.albedo_color = Color(c, alpha * 0.9)
-		m.emission_enabled = true; m.emission = c.lightened(0.2) * 0.6; m.emission_texture = m.albedo_texture
-	elif kind in ["taiji", "earth"]:   # the heart is painted ink and light, not just added glow
+	if dark:   # demonic: a dark heart, and rings like embers burnt into the ground (unshaded materials ignore emission)
+		m.albedo_color = Color(c, alpha * 0.9) if kind in ["taiji", "wu"] else Color(c.r * 2.6, c.g * 1.1, c.b * 0.9, alpha * 0.9)
+	elif kind in ["taiji", "wu"]:   # the heart is painted ink and light, not just added glow
 		m.albedo_color = Color(c.lerp(Color.WHITE, 0.35) * 1.6, alpha)
 	else:
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_color = Color(c * glow, alpha)
@@ -149,12 +143,8 @@ static func tex(kind: String) -> Texture2D:
 	var have: Texture2D = _tex.get(kind)
 	_mx.unlock()
 	if have: return have
-	var n := SIZE
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var p := Vector2(x - n * 0.5 + 0.5, y - n * 0.5 + 0.5) / (n * 0.5)
-			img.set_pixel(x, y, _px(kind, p))
+	var img := Art.draw(kind)
+	img.fix_alpha_edges()
 	img.generate_mipmaps()
 	var t := ImageTexture.create_from_image(img)
 	_mx.lock()
@@ -162,148 +152,3 @@ static func tex(kind: String) -> Texture2D:
 	t = _tex[kind]
 	_mx.unlock()
 	return t
-
-static func _band(d: float, a: float, b: float) -> float:
-	return 1.0 if d >= a and d <= b else 0.0
-
-static func _line(d: float, r: float, w := 0.022) -> float:
-	return clampf(1.0 - absf(d - r) / w, 0.0, 1.0)
-
-static func _hash(i: int) -> int:
-	var h := (i * 374761393 + 668265263) & 0x7fffffff
-	h = ((h ^ (h >> 13)) * 1274126177) & 0x7fffffff
-	return h
-
-## Distance from p to segment ab.
-static func _seg(p: Vector2, a: Vector2, b: Vector2) -> float:
-	var ab := b - a
-	var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
-	return p.distance_to(a + ab * t)
-
-## Outline of a regular polygon (n sides, circumradius r, rotated by rot).
-static func _poly(p: Vector2, n: int, r: float, rot: float, w := 0.02) -> float:
-	var best := 9.0
-	for i in n:
-		var a := Vector2.from_angle(rot + i * TAU / n) * r; var b := Vector2.from_angle(rot + (i + 1) * TAU / n) * r
-		best = minf(best, _seg(p, a, b))
-	return clampf(1.0 - best / w, 0.0, 1.0)
-
-## A ring of pseudo-glyphs: cells around the band, each a 3x3 (or 5x5 mirrored) bit pattern.
-static func _glyphs(p: Vector2, d: float, ang: float, cells: int, r0: float, r1: float, salt: int, grid := 3) -> float:
-	if d < r0 or d > r1: return 0.0
-	var c := fmod(ang / TAU * cells + cells, float(cells))
-	var ci := int(c); var u := c - ci; var w := (d - r0) / (r1 - r0)
-	if u < 0.1 or u > 0.9 or w < 0.08 or w > 0.92: return 0.0
-	var gx := int((u - 0.1) / 0.8 * grid); var gy := int((w - 0.08) / 0.84 * grid)
-	if grid == 5: gx = mini(gx, 4 - gx)     # mirrored: reads like seal script
-	var bits := _hash(ci + salt * 100)
-	return 1.0 if (bits >> (gy * grid + gx)) & 1 == 1 else 0.0
-
-static func _px(kind: String, p: Vector2) -> Color:
-	var d := p.length()
-	if d > 1.0: return Color(0, 0, 0, 0)
-	var ang := atan2(p.y, p.x)
-	var a := 0.0
-	match kind:
-		"taiji":
-			if d > 0.92: return Color(1, 1, 1, 1)
-			if d > 0.88: return Color(0, 0, 0, 0)
-			var yang := p.x > 0.0
-			if p.distance_to(Vector2(0, -0.44)) < 0.44: yang = true
-			elif p.distance_to(Vector2(0, 0.44)) < 0.44: yang = false
-			if p.distance_to(Vector2(0, -0.44)) < 0.12: yang = false
-			elif p.distance_to(Vector2(0, 0.44)) < 0.12: yang = true
-			return Color(1, 1, 1, 0.95) if yang else Color(0.04, 0.04, 0.06, 0.85)
-		"earth":   # square within the circle, a turned square inside it, and the cross of the four directions
-			if d > 0.93: return Color(1, 1, 1, 1)
-			var ink := d < 0.9
-			var lit := maxf(_poly(p, 4, 0.86, PI * 0.25, 0.035), _poly(p, 4, 0.6, 0.0, 0.035))
-			lit = maxf(lit, clampf(1.0 - minf(absf(p.x), absf(p.y)) / 0.03, 0.0, 1.0) * _band(d, 0.0, 0.42))
-			lit = maxf(lit, _line(d, 0.2, 0.03))
-			if lit > 0.5: return Color(1, 1, 1, 1)
-			return Color(0.06, 0.03, 0.02, 0.8) if ink else Color(0, 0, 0, 0)
-		"ring":
-			a = _line(d, 0.95) + _line(d, 0.82, 0.015)
-			if d > 0.84 and d < 0.93 and fmod(ang / TAU * 48.0 + 48.0, 1.0) < 0.2: a = 1.0
-		"bagua":
-			a = _line(d, 0.97) * 0.8 + _line(d, 0.56) * 0.6
-			var k := int(roundf(ang / (TAU / 8.0))) % 8
-			if k < 0: k += 8
-			var dir := Vector2.from_angle(k * TAU / 8.0); var perp := Vector2(-dir.y, dir.x)
-			var rr := p.dot(dir); var tt := p.dot(perp)
-			for line in 3:
-				var r0 := 0.64 + line * 0.1
-				if rr > r0 and rr < r0 + 0.06 and absf(tt) < 0.19:
-					if not ((k >> line) & 1 == 0 and absf(tt) < 0.04): a = 1.0
-		"cloud":   # scalloped cloud band with curls
-			var rs := 0.86 + 0.07 * absf(sin(ang * 8.0))
-			a = maxf(_line(d, rs, 0.025), _line(d, 0.72, 0.015))
-			var seg := fposmod(ang * 8.0 / PI, 1.0)
-			if absf(seg - 0.5) < 0.18 and _line(d, 0.79 + 0.04 * sin(seg * TAU * 2.0), 0.02) > 0.5: a = 1.0
-		"runes", "runes2", "runes_b":
-			var cells: int = {"runes": 28, "runes2": 40, "runes_b": 24}[kind]
-			a = _line(d, 0.97) + _line(d, 0.74, 0.015)
-			var salt: int = {"runes": 1, "runes2": 2, "runes_b": 3}[kind]
-			a = maxf(a, _glyphs(p, d, ang, cells, 0.77, 0.94, salt))
-			if kind == "runes_b": a = maxf(a, _line(d, 0.71, 0.03))
-		"lotus":   # two staggered rings of petals
-			for ring in 2:
-				var pts := 12
-				var off := 0.0 if ring == 0 else PI / pts
-				var ph := fposmod((ang + off) / TAU * pts, 1.0) - 0.5
-				var rp := (0.62 if ring == 0 else 0.5) + (0.36 if ring == 0 else 0.3) * pow(cos(ph * PI), 3.0)
-				if d < rp + 0.02: a = maxf(a, _line(d, rp, 0.025))
-			a = maxf(a, _line(d, 0.46, 0.015))
-		"star8", "star12":
-			var pts := 8 if kind == "star8" else 12
-			var seg := fmod(ang / TAU * pts + pts, 1.0)
-			var rs := lerpf(0.98, 0.62, absf(seg - 0.5) * 2.0)
-			a = maxf(_line(d, rs, 0.03), _line(d, 0.57, 0.015))
-			a = maxf(a, _line(d, 0.98, 0.012))
-			if absf(seg - 0.5) < 0.035 and d > 0.62 and d < 0.97: a = maxf(a, 0.7)
-		"seal":    # eight big seal-script squares in a band
-			a = _line(d, 0.97) + _line(d, 0.62, 0.015)
-			var k := int(roundf(ang / (TAU / 8.0))) % 8
-			if k < 0: k += 8
-			var dir := Vector2.from_angle(k * TAU / 8.0); var perp := Vector2(-dir.y, dir.x)
-			var lp := Vector2(p.dot(perp), p.dot(dir) - 0.8) / 0.15
-			if absf(lp.x) < 1.0 and absf(lp.y) < 1.0:
-				if absf(absf(lp.x) - 0.95) < 0.07 or absf(absf(lp.y) - 0.95) < 0.07: a = 1.0
-				else:
-					var gx := mini(int((lp.x + 0.8) / 1.6 * 5.0), 4); var gy := int((lp.y + 0.8) / 1.6 * 5.0)
-					gx = mini(gx, 4 - gx)
-					if absf(lp.x) < 0.8 and absf(lp.y) < 0.8 and (_hash(k + 77) >> (gy * 3 + gx)) & 1 == 1: a = 1.0
-		"chain", "chain2":   # a ring of links
-			var links := 20 if kind == "chain" else 30
-			var c := fmod(ang / TAU * links + links, float(links))
-			var ci := int(c)
-			var ca := (ci + 0.5) * TAU / links
-			var cp := Vector2.from_angle(ca) * 0.86
-			var lp2 := (p - cp).rotated(-ca)
-			var e := Vector2(lp2.x / 0.07, lp2.y / (0.13 if ci % 2 == 0 else 0.1)).length()
-			a = clampf(1.0 - absf(e - 1.0) / 0.3, 0.0, 1.0)
-			a = maxf(a, _line(d, 0.7, 0.015))
-		"mountain", "mountain2":   # peaks pointing outward
-			var pts := 12 if kind == "mountain" else 18
-			var seg := fmod(ang / TAU * pts + pts, 1.0)
-			var rs := lerpf(0.97, 0.72, absf(seg - 0.5) * 2.0)
-			if fmod(float(int(ang / TAU * pts + pts)), 2.0) == 0.0: rs = lerpf(0.88, 0.72, absf(seg - 0.5) * 2.0)
-			a = maxf(_line(d, rs, 0.028), _line(d, 0.7, 0.02))
-			if d < rs and d > 0.72 and absf(seg - 0.5) < 0.03: a = maxf(a, 0.6)
-		"hex":     # hexagram in a double ring
-			a = maxf(_poly(p, 3, 0.9, PI * 0.5, 0.025), _poly(p, 3, 0.9, -PI * 0.5, 0.025))
-			a = maxf(a, maxf(_line(d, 0.95, 0.015), _line(d, 0.45, 0.02)))
-		"squares": # two squares make an eight-point star, ringed
-			a = maxf(_poly(p, 4, 0.95, 0.0, 0.022), _poly(p, 4, 0.95, PI * 0.25, 0.022))
-			a = maxf(a, _line(d, 0.67, 0.02))
-			a = maxf(a, _glyphs(p, d, ang, 16, 0.7, 0.86, 9))
-		"sun", "sun2":   # long and short rays
-			var rays := 16 if kind == "sun" else 24
-			var seg := fmod(ang / TAU * rays + rays, 1.0)
-			var long := int(ang / TAU * rays + rays) % 2 == 0
-			var tip := 0.98 if long else 0.84
-			var wdt := 0.5 * (1.0 - (d - 0.66) / (tip - 0.66))
-			if d > 0.66 and d < tip and absf(seg - 0.5) < wdt * 0.5: a = 1.0 if absf(absf(seg - 0.5) - wdt * 0.5) < 0.06 else 0.35
-			a = maxf(a, _line(d, 0.64, 0.02))
-	a = roundf(clampf(a, 0.0, 1.0) * 4.0) / 4.0
-	return Color(1, 1, 1, a)
