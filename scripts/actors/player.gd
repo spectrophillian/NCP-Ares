@@ -591,6 +591,15 @@ func die() -> void:
 	rig.play("Death01", 0.1, 1.0, true)
 	G.save()
 
+## Health and qi come back slowly by themselves, whatever you are doing. A breakthrough's cost is left to drain, and
+## flight still has to be paid for: at high stages it costs less than this would give back.
+const REGEN := 0.005        # share of the full bar per second
+const TRAIN_REGEN := 0.02   # health while training, on top of REGEN and of what the training itself adds
+func _regen(H: float, Q: float, dt: float) -> void:
+	if state in ["dead", "breach"]: return
+	hp = minf(H, hp + H * REGEN * dt)
+	if not ride: qi = minf(Q, qi + Q * REGEN * dt)
+
 ## Timers and drains that run whatever the cultivator is doing, and the note on what this place offers.
 func _step_cultivation(dt: float) -> void:
 	if G.blood_t > 0.0: G.blood_t = maxf(0.0, G.blood_t - dt)
@@ -654,9 +663,7 @@ func _step_taiji(dt: float) -> void:
 	if active:
 		if body: taiji.build("body", G.brealm(), G.path)
 		else: taiji.build("qi", G.realm(), G.path)
-	var zm := 1.0
-	if active and Main.I and Main.I.world: zm = Main.I.world.training_at(global_position).mult if body else Main.I.world.meditation_mult(global_position)
-	taiji.step(dt, active, global_position, zm)
+	taiji.step(dt, active, global_position)
 
 func _physics_process(dt: float) -> void:
 	_prev_pos = global_position
@@ -688,6 +695,7 @@ func _physics_process(dt: float) -> void:
 	if not ride or not (Input.is_action_pressed("move_f") or Touch.fast) or (Touch.on and not Touch.fast and not Input.is_action_pressed("move_f")): ride_fast = false
 	if ride and (qi <= 0.5 or not state in ["move", "dash"] or G.realm() < 2): ride = false; jumps = 2
 	if heal_t > 0.0: heal_t -= dt; hp = minf(H, hp + H * heal_rate * dt)
+	_regen(H, Q, dt)
 	lotus.influence = move_toward(lotus.influence, 1.0 if state == "sit" else 0.0, dt * 3.0)
 	_step_cultivation(dt)
 	match state:
@@ -846,6 +854,8 @@ func _physics_process(dt: float) -> void:
 				if hp <= 0.0: die()
 			else:
 				G.add_body(G.body_rate() * z.mult * dt)
+				var grown := max_hp()   # the health you gain comes filled, and old wounds close as you train
+				hp = minf(grown, hp + maxf(0.0, grown - H) + grown * TRAIN_REGEN * dt)
 				G.add_mast("body", dt * (1.0 + 0.25 * log(z.mult) / log(2.0)))
 				G.add_mast("fist", dt * 0.25)
 			if wish.length() > 0.3 or guard_held: _stand()

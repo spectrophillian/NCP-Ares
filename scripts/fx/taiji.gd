@@ -41,7 +41,6 @@ var col := Color.WHITE
 var style := ""
 var shown := 0.0
 var on := false
-var spin := 1.0
 var _pulse_time := 0.0
 var _layers: Array[MeshInstance3D] = []
 var _defs: Array = []
@@ -119,19 +118,19 @@ static func disc(kind: String, radius: float, c: Color, path := "", inner := 0.0
 static func set_opacity(disc_mesh: MeshInstance3D, opacity: float) -> void:
 	(disc_mesh.material_override as ShaderMaterial).set_shader_parameter("opacity", opacity)
 
-func step(dt: float, active: bool, at: Vector3, zone_mult := 1.0) -> void:
+## The seal turns at the same pace everywhere, whatever the place gives.
+func step(dt: float, active: bool, at: Vector3) -> void:
 	on = active
 	if _motes: _motes.emitting = on and tier >= 2
 	shown = move_toward(shown, 1.0 if on else 0.0, dt * (0.9 if on else 2.0))
 	visible = shown > 0.001
 	if not visible: return
 	global_position = at
-	spin = lerpf(spin, 1.0 + 0.35 * log(maxf(zone_mult, 1.0)) / log(2.0), dt * 2.0)
 	var e := 1.0 - pow(1.0 - shown, 3.0)
 	var n := _layers.size()
 	_pulse_time += dt
 	for i in n:
-		_ang[i] += dt * float(_defs[i][2]) * spin
+		_ang[i] += dt * float(_defs[i][2])
 		var l := _layers[i]
 		# rings open outward one after another
 		var k := clampf(e * (1.0 + i * 0.3) - i * 0.3, 0.0, 1.0)

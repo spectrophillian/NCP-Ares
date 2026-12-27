@@ -52,3 +52,5 @@ Status is `open` until fixed. One folder per report.
 - [x] `20261226-210130` [Visual] ridge of the long wall needs to have an actually long wall, complete redesign in the established sty — fixed: 866 m of wall with 18 towers and a gate on the road, walkable from end to end; garrison with 19 friendly guards behind it
 - [x] `20261226-210303` [Visual] water at the terrace ends in a wheel against a small hill, animate the wheel to spin and make a smal — fixed: the wheel turns and the brook ends in a pond at its foot; the small hill is gone
 - [x] `20261226-210350` [Visual] expand village by the red lantern training site, use the same red lantern aesthetic for the village — fixed: the market is a town now: two streets, 29 houses and an inn in red lacquer, lanterns over every street
+- [x] `20261226-215757` [Visual] waterwheel spins in the wrong direction — fixed: it turns with the brook now: the side the water falls on sinks
+- [x] `20261226-220345` [Visual] cultivation circle spins really fast at max realm — fixed: the spin grew without limit with the place's multiplier; it now turns at the same pace everywhere

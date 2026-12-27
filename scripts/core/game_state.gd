@@ -476,17 +476,24 @@ const DARK := {
 		text = "Bandit blood is cheap but it is blood. Spill ten men's worth at the camp."},
 }
 
+## What a kill does to your name. Cutting down the good (guards, the righteous) is infamy; every other foe earns renown.
+## On the demonic path it earns far less, since renown eats away the infamy that path lives on.
+func kill_renown(foe: String) -> float:
+	var k := 1.0 + realm()
+	if foe == "guard": return -20.0 * k
+	if foe == "enforcer": return -25.0 * k
+	if not Foe.TYPES.has(foe) or Foe.TYPES[foe].get("calm", false): return 0.0
+	var dark_path := path == "demonic"
+	var x := 5.0 if not dark_path else 1.5
+	if foe == "boss": x = 100.0 if not dark_path else 0.0
+	elif Foe.TYPES[foe].get("elite", false): x = 25.0 if not dark_path else 6.0
+	# the beast path earns more renown hunting the demonic sects
+	if path == "beast" and foe in ["blood", "riverblade", "demon", "master", "ember"]: x += 25.0
+	return x * k
+
 func on_kill(foe: String) -> void:
 	kills += 1
-	# renown: cutting down the good (guards, the righteous) is infamy; putting down evil things that attack on sight
-	# earns a little standing back
-	if foe == "guard": rep -= 20.0 * (1 + realm())
-	elif foe == "enforcer": rep -= 25.0 * (1 + realm())
-	elif Foe.TYPES.has(foe) and not Foe.TYPES[foe].get("calm", false) and foe != "boss":
-		rep += (6.0 if Foe.TYPES[foe].get("elite", false) else 1.5) * (1 + realm())
-	# the beast path earns renown hunting the demonic sects
-	if path == "beast" and foe in ["blood", "riverblade", "demon", "master", "ember"]:
-		rep += 25.0 * (1 + realm())
+	rep += kill_renown(foe)
 	# technique-users count toward tasks as their kin
 	if hq_on and assistants < 3 and HERB_QUESTS[assistants].kind == "fox" and foe == "fox": hq_progress()
 	foe = {blood = "demon", master = "demon", ember = "demon", rogue = "bandit", tiger = "bandit", assassin = "bandit", frost = "fox", frostfox = "fox", icewraith = "fox"}.get(foe, foe)
@@ -510,7 +517,7 @@ func mission_stones(m: Dictionary) -> int:
 func mission_merit(m: Dictionary) -> int:
 	return int(m.merit * (1 + realm() / 2))
 func mission_rep(m: Dictionary) -> float:
-	return 20.0 * m.merit * (1.0 + realm())
+	return 25.0 * m.merit * (1.0 + realm())
 
 func dark_ready() -> bool:
 	return dark != "" and dark_n >= DARK[dark].count

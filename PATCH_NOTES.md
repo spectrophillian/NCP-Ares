@@ -2,6 +2,22 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 27 December 2026: Renown and recovery
+
+**New**
+- Every enemy you defeat now gives a real amount of renown, shown over it as it falls: 5 for ordinary foes, 25 for elites and 100 for the Crimson Elder, times your realm. Guards and civilians give none; killing them is still infamy.
+- Health and qi slowly return by themselves at all times, about 0.5% a second. Qi does not return while you fly.
+- Training your body heals you: the health you gain comes already filled, and old wounds close as you train.
+
+**Changed**
+- Missions give 25% more renown.
+- On the demonic path enemies give only as little renown as before, so that hunting does not eat up your infamy.
+- The new Android build is `APK-BUILD-6`.
+
+**Fixed**
+- The water wheel at the Dragon-Spine Terraces turned against the water; it now turns with it.
+- The cultivation circle no longer whirls at the highest realms: it turns at the same calm pace everywhere.
+
 ## 26 December 2026, eighth update: The Long Wall, the Carved Sage and Red Lantern Market
 
 **New**

@@ -52,6 +52,7 @@ const PAGES := [
 		"Elites (Iron Tiger Wu, the Renegade Sect Master, the Wardens) carry a big health bar and drop gear and manuals.",
 		"Y sheathes your blade on your back and you fight bare-handed: quicker blows, shorter reach, and your Body realm adds to them. Y again draws it.",
 		"Swimming: you cannot dodge in the water. Hold Shift to swim faster.",
+		"Health and qi slowly return by themselves, even in a fight (qi not while you fly). Meditating restores both quickly, and training restores health.",
 		"Guarding slows you to a careful step: you can move while blocking. You can also steer a little while striking.",
 		"Your Body realm adds 4% running speed per realm."]],
 	["move", "Movement arts", [
@@ -75,7 +76,8 @@ const PAGES := [
 		"Righteous (Elder Wen): unbroken cultivation builds up to ×3, and renown boosts qi.",
 		"Beast (Elder Wen): eat herbs raw and refine beast cores at the alchemist.",
 		"Demonic (the Veiled Man at the Sunken Shrine): more health, damage and stones; blood stones from kills burn for a surge.",
-		"Missions give renown. Killing the valley guards or taking dark contracts gives infamy."]],
+		"Missions give renown, and so does every enemy you defeat; elites give five times as much. Guards and civilians never do: killing the valley guards or taking dark contracts gives infamy.",
+		"On the demonic path enemies give far less renown, so your infamy lasts."]],
 	["gear", "Gear and inventory", [
 		"Press I for your inventory. Five gear slots: sword (strike), robe (health), pendant (qi), ring (breakthrough speed) and weights (training).",
 		"Gear comes in six tiers and lies dormant until you reach its realm. A better find is equipped by itself and the worse is melted for stones.",

@@ -175,7 +175,9 @@ func on_foe_killed(e: Foe) -> void:
 	if lock_is(e): player().lock = null
 	if e.type == "boss": elite_dead["boss"] = G.time
 	elif e.stats.get("elite", false): elite_dead[e.zone] = G.time
-	if e.type == "boss": boss_t = 0.0; win(); return
+	var rn := G.kill_renown(e.type)
+	if rn > 0.0: Fx.say(e.chest(2.8), "+%s renown" % G.fmt(rn), Color("f0d890"), 18)
+	if e.type == "boss": G.rep += rn; boss_t = 0.0; win(); return
 	G.on_kill(e.type)
 	G.add_mast(G.WEAPONS[G.cur_weapon()].mast, 3.0)
 	# essence: a share of a stage at the foe's own rank, so weaker foes give less and less

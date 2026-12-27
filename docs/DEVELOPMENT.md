@@ -59,7 +59,7 @@ Add `--headless --audio-driver Dummy --fixed-fps 60 --path .` to the first two k
 | Start with | Tests |
 |---|---|
 | `-s tools/<name>.gd` | `leap_test`, `valley_test`, `sights_test` (parts `sights`, `sects`, `ground`), `roads_test` (parts `walk`, `rest`), `wall_test` (the Long Wall walked end to end, the market's streets), `grounds_test`, `azure_sect_test`, `isles_window`, `gait_test`, `hero_test` |
-| `-- run=<name>` | `body_test`, `quest_test`, `travel_test`, `blade_test`, `lake_test`, `valley_fight` |
+| `-- run=<name>` | `body_test`, `seal_test`, `regen_test` (add `part=kills`, `part=0`, `part=50` or `part=100` to run its parts side by side), `quest_test`, `travel_test`, `blade_test`, `lake_test`, `valley_fight` |
 | `-- run=<name>`, needs a display | `moves_test`, `bug_test`; `perf` (frame times per place), `draw_census` (what is drawn, by distance), `place_shot`, `vista_shot`, `map_shot` (pictures) |
 | `-- autotest fast`, needs a display | a scripted play-through, pictures in `shots/play_*.png` |
 
