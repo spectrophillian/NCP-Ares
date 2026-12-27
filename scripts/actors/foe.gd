@@ -12,6 +12,11 @@ const TYPES := {
 		tech = [["nova", 0.0, 5.0, 0.4]]},
 	demon = {n = "Demonic Cultivator", hp = 40.0, dmg = 13.0, spd = 4.0, mv = "bolt", xp = 15.0, reach = 15.0, stones = 4},
 	guard = {n = "Valley Guard", hp = 52.0, dmg = 13.0, spd = 4.8, mv = "chop", xp = 12.0, reach = 2.3, stones = 3, calm = true, hunts_demonic = true, drops = {heavy = 0.08}},
+	# the garrison of the Long Wall: talkative (see Npc), until a demonic cultivator comes near. `post`: shoots from where it stands
+	soldier = {n = "Wall Soldier", hp = 54.0, dmg = 13.5, spd = 4.8, mv = "chop", xp = 13.0, reach = 2.3, stones = 3, calm = true, hunts_demonic = true, drops = {heavy = 0.06}},
+	crossbow = {n = "Wall Crossbowman", hp = 40.0, dmg = 13.0, spd = 4.2, mv = "bolt", xp = 13.0, reach = 15.0, stones = 3, calm = true, hunts_demonic = true, post = true, sight = 30.0},
+	wallcaptain = {n = "Garrison Captain", hp = 340.0, dmg = 17.0, spd = 5.0, mv = "chop", xp = 80.0, reach = 2.6, stones = 24, elite = true, calm = true, hunts_demonic = true,
+		tech = [["slam", 4.5, 12.0, 0.4], ["burst", 0.0, 4.0, 0.35]], drops = {heavy = 0.15, gear = 0.5}},
 	# the righteous path's own: peaceful, unless you walk the demonic path
 	enforcer = {n = "Righteous Enforcer", hp = 58.0, dmg = 14.0, spd = 5.2, mv = "chop", xp = 15.0, reach = 2.4, stones = 4, calm = true, hunts_demonic = true,
 		tech = [["blink", 5.0, 14.0, 0.3]], drops = {gear = 0.05}},
@@ -99,7 +104,8 @@ func try_stun(base: float) -> bool:
 	stun = maxf(stun, d)
 	return true
 
-func setup(kind: String, level: int, at: Vector3, zone_id := "") -> void:
+## `body`: someone who already stands there and takes up arms (Npc._muster).
+func setup(kind: String, level: int, at: Vector3, zone_id := "", body: Rig = null) -> void:
 	type = kind; lv = level; zone = zone_id; stats = TYPES[kind]
 	max_hp = stats.hp * G.hp_at(lv, lv) / 100.0
 	hp = max_hp
@@ -108,7 +114,8 @@ func setup(kind: String, level: int, at: Vector3, zone_id := "") -> void:
 	yaw = randf() * TAU; dir = 1.0 if randf() < 0.5 else -1.0; cdn = randf_range(0.2, 1.0)
 	add_to_group("foes")
 	collision_layer = 4; collision_mask = 1
-	match kind:
+	if body: rig = body; size = body.look.get("scale", 1.0)
+	match kind if body == null else "":
 		"rogue":
 			make_rig({mh = "disciple_m2", robe = Color("4a5a4c"), trim = Color("7a1e14"), pants = Color("2a2a26"), sword = true, robe_len = 0.75})
 		"assassin":
@@ -252,6 +259,7 @@ func begin(move: String) -> void:
 	match move:
 		"chop": play("Sword_Attack", 0.1, 0.4 / w, true)
 		"swing": play(["Sword_Regular_A", "Sword_Regular_B", "Sword_Regular_C"][n_chain % 3], 0.08, [0.23, 0.27, 0.65][n_chain % 3] / w, true)
+		"bolt" when type == "crossbow": play("Pistol_Aim_Neutral", 0.18)
 		"bolt", "fan": play("Spell_Simple_Enter", 0.12, 0.5 / w, true)
 		"blink":
 			play("Crouch_Idle", 0.1)
@@ -265,6 +273,16 @@ func begin(move: String) -> void:
 			Fx.warn(slam_to, 5.4, w)
 			play("NinjaJump_Start", 0.08, 1.0, true)
 		"lunge": fplay("Walk", 0.4)
+
+## A sentry keeps to the wall, as long as nobody has thrown them off it.
+func _posted() -> bool:
+	return stats.has("post") and absf(global_position.y - home.y) < 1.5
+func _clear_shot(p: Player) -> bool:
+	# a sentry leans out over the parapet: what stands within two metres of the muzzle does not count
+	var from := chest(1.35); var way := p.chest() - from
+	if way.length() < 2.5: return true
+	var q := PhysicsRayQueryParameters3D.create(from + way.normalized() * 2.0, p.chest(), 1)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 func _elem_col() -> Color:
 	return {fire = Color("ff6a1a"), ice = Color("8fd8ff")}.get(stats.get("element", ""), Color("c01830") if stats.get("drain", false) else Color("ffb040"))
@@ -308,12 +326,12 @@ func _physics_process(dt: float) -> void:
 		stun -= dt
 	elif s == "idle":
 		var g := goal - global_position; g.y = 0
-		if g.length() > 1.0: want = g.normalized() * 1.7; face_to = want; speed = 1.7
+		if g.length() > 1.0 and not _posted(): want = g.normalized() * 1.7; face_to = want; speed = 1.7
 		if t > 5.0:
 			t = 0.0; var ang := randf() * TAU; var q := randf_range(2.0, 9.0)
 			goal = home + Vector3(sin(ang) * q, 0, cos(ang) * q)
 		var peaceful: bool = f.get("calm", false) and not (G.path == "demonic" and f.get("hunts_demonic", false))   # guards and the righteous hunt the demonic
-		if up and ((d < (22.0 if f.get("hunts_demonic", false) else 14.0) and (p.state != "sit" or not peaceful and f.get("hunts_demonic", false)) and not peaceful) or (isb and d < 42.0) or awake):
+		if up and ((d < (float(f.get("sight", 22.0)) if f.get("hunts_demonic", false) else 14.0) and (p.state != "sit" or not peaceful and f.get("hunts_demonic", false)) and not peaceful) or (isb and d < 42.0) or awake):
 			s = "chase"; awake = true
 			if isb and not Main.I.director.boss_engaged: Main.I.director.engage_boss()
 	elif s == "chase":
@@ -342,9 +360,11 @@ func _physics_process(dt: float) -> void:
 			if d > 2.6: want = u * f.spd
 		elif f.mv == "bolt":
 			var k := 1.0 if d > 12.0 else (-1.0 if d < 7.0 else 0.0)
-			want = (u * k + Vector3(u.z, 0, -u.x) * dir * 0.5) * f.spd
+			want = (u * k + Vector3(u.z, 0, -u.x) * dir * 0.5) * f.spd if not _posted() else Vector3.ZERO
 			if cdn < 0.0 and (busy or f.get("elite", false)):
-				if not _try_tech(d) and d < 16.0: begin("bolt")
+				if not _try_tech(d) and d < (32.0 if f.has("post") else 16.0):
+					if f.has("post") and not _clear_shot(p): cdn = 0.4
+					else: begin("bolt")
 		else:
 			var go: bool = cdn < 0.0 and (busy or f.get("elite", false))
 			if f.get("pressure", false) and d < 8.0:
@@ -358,7 +378,7 @@ func _physics_process(dt: float) -> void:
 	elif s == "wind":
 		if t < w * 0.75: face_to = u
 		if mv == "bolt" or mv == "fan":
-			if randf() < 0.6: Fx.motes(chest(1.9), Color("ff6a3a"), 1, 0.2, 0.3, 0.5)
+			if type != "crossbow" and randf() < 0.6: Fx.motes(chest(1.9), Color("ff6a3a"), 1, 0.2, 0.3, 0.5)
 		if mv == "slam":
 			var k := minf(1.0, t / w)
 			var flat := slam_from.lerp(slam_to, k)
@@ -372,6 +392,7 @@ func _physics_process(dt: float) -> void:
 					Sfx.play("swing", -4.0, 0.85)
 					Fx.slash(chest(1.15), rig.global_basis, Color("ff9b78"), 1.9 * size, 2.2, 0.2)
 				"lunge": Sfx.play("dash", -4.0, 1.2); fplay("Run", 2.0)
+				"bolt" when type == "crossbow": play("Pistol_Shoot", 0.03, 1.0, true)
 				"bolt", "fan": play("Spell_Simple_Shoot", 0.05, 1.4, true)
 				"slam": play("Sword_Attack", 0.02, 1.5, true); rig.anim.seek(0.38, true)
 				"blink":
@@ -395,7 +416,8 @@ func _physics_process(dt: float) -> void:
 					hit = true
 					if p.hurt(dmg, global_position, false, self) and stats.get("element", "") == "ice": p.slow_t = maxf(p.slow_t, 1.5)   # frostbite
 			"bolt":
-				if not hit: hit = true; Main.I.director.fire_bolt(self, atan2(u.x, u.z)); Sfx.play("cast", -6.0, 0.8)
+				if not hit and type == "crossbow": hit = true; Main.I.director.fire_quarrel(self, atan2(u.x, u.z)); Sfx.play("swing", -5.0, 1.7)
+				elif not hit: hit = true; Main.I.director.fire_bolt(self, atan2(u.x, u.z)); Sfx.play("cast", -6.0, 0.8)
 			"fan":
 				if not hit:
 					hit = true; Sfx.play("cast", -2.0, 0.7)
@@ -437,6 +459,7 @@ func _physics_process(dt: float) -> void:
 			if s in ["idle", "chase", "rest"]: fplay("Run" if speed > 4.0 else ("Walk" if speed > 0.5 else "Survey"), clampf(speed / 6.0, 0.6, 1.6) if speed > 4.0 else 1.0)
 		elif s in ["idle", "chase", "rest"]:
 			if speed > 0.5: rig.gait(speed, stats.mv != "bolt", 0.22)
+			elif type == "crossbow": play("Idle" if not awake else ("Pistol_Reload" if cdn > 0.9 else "Pistol_Idle"), 0.25)
 			elif stats.mv == "bolt": play("Spell_Simple_Idle", 0.3)
 			else: play("Sword_Idle" if awake else "Idle", 0.3)
 	# separation from other foes and the player

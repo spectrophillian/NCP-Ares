@@ -22,7 +22,7 @@ func kills(p: Player, d: Node) -> void:
 	for kind: String in Foe.TYPES:
 		for path in ["", "beast", "demonic"]:
 			G.path = path; G.rep = 0.0; var x := G.kill_renown(kind)
-			if kind in ["guard", "enforcer"]: check("%s gives no renown (%s)" % [kind, path], x < 0.0, x)
+			if Foe.TYPES[kind].get("calm", false): check("%s gives no renown (%s)" % [kind, path], x < 0.0, x)
 			elif path != "demonic": check("%s gives renown (%s)" % [kind, path], x >= 5.0, x)
 			else: check("%s on the demonic path" % kind, x >= 0.0 and x <= 6.0, x)
 	G.path = ""

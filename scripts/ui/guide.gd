@@ -78,7 +78,8 @@ const PAGES := [
 		"Beast (Elder Wen): eat herbs raw and refine beast cores at the alchemist.",
 		"Demonic (the Veiled Man at the Sunken Shrine): more health, damage and stones; blood stones from kills burn for a surge.",
 		"Missions give renown, and so does every enemy you defeat; elites give five times as much. Guards and civilians never do: killing the valley guards or taking dark contracts gives infamy.",
-		"On the demonic path enemies give far less renown, so your infamy lasts."]],
+		"On the demonic path enemies give far less renown, so your infamy lasts.",
+		"The garrison of the Long Wall takes up arms against demonic cultivators, with crossbows from the battlements. Everyone else walks through in peace."]],
 	["gear", "Gear and inventory", [
 		"Press I for your inventory. Five gear slots: sword (strike), robe (health), pendant (qi), ring (breakthrough speed) and weights (training).",
 		"Gear comes in six tiers and lies dormant until you reach its realm. A better find is equipped by itself and the worse is melted for stones.",

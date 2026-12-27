@@ -9,19 +9,22 @@ var idle := "Idle"
 var base_yaw := 0.0
 var talk := true
 var spar_t := 0.0
+var worn := {}   # what they look like
 
 func setup(npc_id: String, xf: Transform3D, look: Dictionary, name_text: String, anim := "Idle", can_talk := true) -> void:
-	id = npc_id; title = name_text; idle = anim; talk = can_talk
+	id = npc_id; title = name_text; idle = anim; talk = can_talk; worn = look
 	global_transform = xf
 	base_yaw = xf.basis.get_euler().y
-	rig = Rig.new(); add_child(rig); rig.setup(look)
-	rig.rotation.y = PI
+	_embody()
 	if talk: add_to_group("npc")
-	rig.play(idle, 0.0)
 	var body := StaticBody3D.new(); var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.35; cap.height = 1.8
 	cs.shape = cap; cs.position.y = 0.9; body.add_child(cs); add_child(body)
 	spar_t = randf() * 3.0
 	if ROLES.has(id): _add_marker(ROLES[id])
+
+func _embody() -> void:
+	rig = Rig.new(); add_child(rig); rig.setup(worn)
+	rig.rotation.y = PI; rig.play(idle, 0.0)
 
 ## NPCs with a purpose wear a floating marker: [glyph, role, colour].
 const ROLES := {
@@ -49,7 +52,7 @@ func _add_marker(r: Array) -> void:
 ## Who a demonic cultivator may cut down: "innocent" (villagers), "sect" (sect disciples), "righteous"
 ## (Righteous Path disciples); quest-givers and masters never.
 func victim_kind() -> String:
-	if id.begins_with("folk_") or id.begins_with("wallguard_"): return "innocent"
+	if id.begins_with("folk_"): return "innocent"
 	if id.begins_with("disciple") or id == "gate": return "sect"
 	if id.begins_with("pathdisc_righteous"): return "righteous"
 	return ""
@@ -59,10 +62,46 @@ func slay() -> void:
 	Fx.burst(global_position + Vector3(0, 1.1, 0), Color("b01020"), 30, 4.0, 0.25, 0.8, 0.0, 6.0)
 	Sfx.play("hit_heavy", -2.0, 0.9)
 	rig.visible = false; slain_t = 600.0   # (not `visible`: the director's LOD owns that)
-	if marker: marker.visible = false
-	if is_in_group("npc"): remove_from_group("npc")
+	_absent(true)
+## Not there to talk to, or to bump into.
+func _absent(on: bool) -> void:
+	if marker: marker.visible = not on
+	if on and is_in_group("npc"): remove_from_group("npc")
+	elif not on and talk: add_to_group("npc")
 	for c in get_children():
-		if c is StaticBody3D: (c as StaticBody3D).process_mode = Node.PROCESS_MODE_DISABLED
+		if c is StaticBody3D: (c as StaticBody3D).process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+
+# ───────────── the garrison ─────────────
+## A soldier of the Long Wall takes up arms when a demonic cultivator comes near: the same person, now one of the
+## director's foes. When the danger has gone they go back to their post; one who falls is replaced after a while.
+const MUSTER := 62.0
+const STAND_DOWN := 80.0
+const RELIEF := 180.0
+var duty := {}         # {kind, lv}: how they fight. Empty: they don't
+var armed: Foe = null
+var up := false        # in arms (a freed foe also equals null, so `armed` alone does not tell)
+var _fell := false
+func _watch(p: Player) -> bool:
+	var d := p.global_position.distance_to(global_position)
+	if not up:
+		if G.path == "demonic" and d < MUSTER: _muster()
+	elif not is_instance_valid(armed):   # the body went with it
+		up = false; armed = null; rig = null; slain_t = RELIEF if _fell else 0.01
+	elif armed.dead: _fell = true
+	elif not armed.fade and (G.path != "demonic" or (armed.s == "idle" and d > STAND_DOWN)): _disarm(p)
+	return up
+func _muster() -> void:
+	up = true; _fell = false; _absent(true)
+	var dr: Director = Main.I.director
+	armed = Foe.new(); dr.add_child(armed); dr.foes.append(armed)
+	rig.reparent(armed, false); rig.position = Vector3.ZERO
+	armed.setup(duty.kind, duty.lv, global_position, "garrison", rig)
+	armed.stats = armed.stats.duplicate(); armed.stats.n = title; armed.yaw = rotation.y
+func _disarm(p: Player) -> void:
+	if p.lock == armed: p.lock = null
+	rig.reparent(self, false); rig.position = Vector3.ZERO; rig.rotation.y = PI; rig.set_param("warn", 0.0); rig.play(idle, 0.3)
+	Main.I.director.foes.erase(armed); armed.rig = null; armed.process_mode = Node.PROCESS_MODE_DISABLED; armed.queue_free(); armed = null; up = false
+	_absent(false)
 
 func _process(dt: float) -> void:
 	var m := Main.I
@@ -70,12 +109,10 @@ func _process(dt: float) -> void:
 	if slain_t > 0.0:
 		slain_t -= dt
 		if slain_t <= 0.0:
-			rig.visible = true
-			if marker: marker.visible = true
-			if talk: add_to_group("npc")
-			for c in get_children():
-				if c is StaticBody3D: (c as StaticBody3D).process_mode = Node.PROCESS_MODE_INHERIT
+			if rig == null: _embody()
+			rig.visible = true; _absent(false)
 		return
+	if duty and _watch(m.player): return
 	if marker: marker.position.y = 2.45 + sin(Time.get_ticks_msec() * 0.003) * 0.06
 	if not talk:
 		# sparring disciples run sword forms

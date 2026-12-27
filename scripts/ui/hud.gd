@@ -1452,7 +1452,7 @@ func _paint_world_marks(c: Control, m: Main) -> void:
 		taken.append(box)
 		var gap: int = e.lv - G.lvl
 		var rc := Color(1, 1, 1, 0.85) if absi(gap) < 3 else (Color("ff6a4a") if gap > 0 else Color(0.7, 0.8, 0.7, 0.7))
-		_txt(c, sans_b, Vector2(sp.x, sp.y - 8), str(Foe.TYPES[e.type].n), 15, Color(1, 0.95, 0.85, 0.95), HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
+		_txt(c, sans_b, Vector2(sp.x, sp.y - 8), str(e.stats.n), 15, Color(1, 0.95, 0.85, 0.95), HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
 		if G.sense(): _txt(c, sans, Vector2(sp.x + w * 0.5 + 6, sp.y + 6), G.fmt(e.hp), 13, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_LEFT, -1, 3)
 		if not full: continue
 		var hidden: bool = e.lv / G.MINORS > G.realm() and not G.sense()

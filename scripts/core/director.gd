@@ -330,6 +330,15 @@ func fire_bolt(e: Foe, ang: float, spd := 14.0) -> void:
 	var vy := clampf((p.global_position.y + 1.1 - start.y) / dd, -0.7, 0.7)
 	shots.append({node = m, pos = start, vel = Vector3(sin(ang), vy, cos(ang)) * spd, mine = false, dmg = e.dmg, r = 0.75, life = 2.4, hit = [], foe = e, hand = false, mul = 0.0, elem = elem})
 
+## A crossbow quarrel: quick and plain, no glow and no trail. It can be dodged, blocked and turned like any bolt.
+func fire_quarrel(e: Foe, ang: float) -> void:
+	var p := player(); var spd := 26.0
+	var start := e.chest(1.3) + Vector3(sin(ang), 0, cos(ang)) * 0.7
+	var vy := clampf((p.global_position.y + 1.1 - start.y) / maxf(2.0, e.flat_dist(p)), -0.9, 0.7)
+	var v := Vector3(sin(ang), vy, cos(ang)) * spd
+	var n := Crossbow.quarrel(); add_child(n); n.global_transform = Transform3D(Basis.looking_at(v.normalized()), start)
+	shots.append({node = n, pos = start, vel = v, mine = false, dmg = e.dmg, r = 0.55, life = 1.7, hit = [], foe = e, hand = false, mul = 0.0, elem = "", plain = true})
+
 ## One glowing sword is built once; each volley copies it (the copies share its meshes and materials) and gives
 ## every blade one trail emitter, instead of building swords and a fresh particle system per blade per frame.
 func flying_swords(p: Player, n: int) -> void:
@@ -351,7 +360,7 @@ func _step_shots(dt: float) -> void:
 		var s: Dictionary = shots[i]
 		s.life -= dt; s.pos += s.vel * dt
 		(s.node as Node3D).global_position = s.pos
-		if randf() < 0.8: Fx.motes(s.pos, G.realm_data().aura if s.mine else Color("ff5a3a"), 1, 0.3 if s.hand else 0.2, 0.35, 0.0)
+		if not s.has("plain") and randf() < 0.8: Fx.motes(s.pos, G.realm_data().aura if s.mine else Color("ff5a3a"), 1, 0.3 if s.hand else 0.2, 0.35, 0.0)
 		if s.mine:
 			for e in foes:
 				if is_instance_valid(e) and e.alive() and not (e in s.hit) and s.pos.distance_to(e.chest(e.size)) < s.r + 0.5 * e.size:
@@ -369,9 +378,11 @@ func _step_shots(dt: float) -> void:
 				s.mine = true; s.mul = 2.0; s.life = 2.0
 				if s.foe and is_instance_valid(s.foe) and s.foe.alive(): s.vel = (s.foe.chest() - s.pos).normalized() * 24.0
 				else: s.vel *= -1.5
+				if s.has("plain"): (s.node as Node3D).global_basis = Basis.looking_at(s.vel.normalized())
 			elif h: s.life = 0.0
 		if s.life <= 0.0 or s.pos.y < Terrain.h(s.pos.x, s.pos.z) - 0.2:
-			Fx.burst(s.pos, G.realm_data().aura if s.mine else Color("ff5a3a"), 10, 4.0, 0.12, 0.3)
+			if s.has("plain"): Fx.burst(s.pos, Color("8a7a64"), 5, 2.0, 0.07, 0.3)
+			else: Fx.burst(s.pos, G.realm_data().aura if s.mine else Color("ff5a3a"), 10, 4.0, 0.12, 0.3)
 			(s.node as Node3D).queue_free(); shots.remove_at(i); continue
 		i += 1
 

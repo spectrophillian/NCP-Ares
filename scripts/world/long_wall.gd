@@ -180,13 +180,15 @@ const POSTS := [[-52.6, 51.9, 0.0, -1.25, "Gate Guard"], [-50.0, 59.9, 0.0, -1.2
 	[-44.4, -30.0, 7.25, -1.5, "Wall Sentry"], [-42.6, -14.0, 7.25, -1.6, "Wall Sentry"], [-41.8, 20.0, 7.25, -1.6, "Wall Sentry"], [-46.0, -60.0, 7.3, -1.5, "Tower Watch"], [-41.0, -4.0, 7.3, -1.6, "Tower Watch"],
 	[10.0, -40.6, 0.0, 0.0, "Captain"], [-2.4, 24.0, 0.0, 0.0, "Yard Guard"], [2.6, 24.0, 0.0, 0.0, "Yard Guard"], [6.6, -12.0, 0.0, -1.57, "Recruit"], [6.6, -20.0, 0.0, -1.57, "Recruit"], [6.6, -28.0, 0.0, -1.57, "Recruit"],
 	[-19.0, -22.0, 0.0, 1.2, "Old Soldier"], [-18.4, -20.0, 0.0, 2.6, "Archer"], [36.0, -44.0, 0.0, -1.2, "Armourer"], [12.0, 58.0, 0.0, 3.0, "Quartermaster"]]
+const SHOOTERS := ["Wall Sentry", "Tower Watch", "Archer"]
 static func folk() -> Array:
 	var out := []; if not Landmarks.frames.has("wall"): return out
 	var f: Dictionary = Landmarks.frames.wall; var B := Grounds._frame(f.p); var rng := RandomNumberGenerator.new(); rng.seed = 5150
 	for i in POSTS.size():
 		var q: Array = POSTS[i]; var p := Vector3(f.p.x, f.y, f.p.y) + B * Vector3(q[0], 0, q[1]); p.y = (f.y + q[2]) if q[2] > 0.0 else Terrain.h(p.x, p.z) + 0.05
-		var cap: bool = q[4] == "Captain"; var look := {mh = ["disciple_m", "disciple_m2", "bandit"][i % 3], robe = Color("38506e") if not cap else Color("5a1c1c"), trim = Color("16202c") if not cap else Color("c09a48"), pants = Color("2a3038"), hat = "" if cap else "douli", saber = true, robe_len = 0.6, skin = Color("c99a72").lerp(Color("a8744c"), rng.randf()), hair = Color("17130f"), beard = cap or i % 5 == 0}
-		out.append({id = "wallguard_%d" % i, xf = Transform3D(Basis(Vector3.UP, B.get_euler().y + q[3]), p), look = look, name = "%s %s" % [q[4], Outlands.SURNAMES[(i * 5 + 3) % Outlands.SURNAMES.size()]], anim = "Sword_Idle" if q[4] in ["Recruit"] else ["Idle", "Idle_FoldArms", "Idle"][i % 3]})
+		var cap: bool = q[4] == "Captain"; var look := {mh = ["disciple_m", "disciple_m2", "bandit"][i % 3], robe = Color("38506e") if not cap else Color("5a1c1c"), trim = Color("16202c") if not cap else Color("c09a48"), pants = Color("2a3038"), hat = "" if cap else "douli", saber = not (q[4] in SHOOTERS), crossbow = q[4] in SHOOTERS, robe_len = 0.6, skin = Color("c99a72").lerp(Color("a8744c"), rng.randf()), hair = Color("17130f"), beard = cap or i % 5 == 0}
+		out.append({id = "wallguard_%d" % i, xf = Transform3D(Basis(Vector3.UP, B.get_euler().y + q[3]), p), look = look, name = "%s %s" % [q[4], Outlands.SURNAMES[(i * 5 + 3) % Outlands.SURNAMES.size()]], anim = "Sword_Idle" if q[4] in ["Recruit"] else ["Idle", "Idle_FoldArms", "Idle"][i % 3],
+			duty = {kind = "wallcaptain" if cap else ("crossbow" if q[4] in SHOOTERS else "soldier"), lv = 25 if cap else 17 + i % 5}})
 	return out
 
 const TALK := {
@@ -200,5 +202,4 @@ const TALK := {
 }
 static func talk(id: String) -> String:
 	var kind: String = POSTS[int(id.get_slice("_", 1))][4]; var lines: Array = TALK.get(kind, TALK[""]); var rng := RandomNumberGenerator.new(); rng.seed = hash(id) + int(G.time / 30.0); var s: String = lines[rng.randi() % lines.size()]
-	if G.path == "demonic": return s + "\n\n(They keep one hand on the hilt while you are near.)"
 	return s

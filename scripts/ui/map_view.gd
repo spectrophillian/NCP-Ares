@@ -240,7 +240,7 @@ func _marks() -> Array:
 		out.append(["练", z.name, Vector2(z.pos.x, z.pos.z), Color("ffb070") if ok else Color(1, 1, 1, 0.4),
 			"Training ground  ·  body ×%s%s" % [str(z.mult), "" if ok else "  ·  needs %s (it only hurts below that)" % G.bname(z.req)], 26])
 	for n in Main.I.npcs:
-		if not is_instance_valid(n) or n.title == "": continue
+		if not is_instance_valid(n) or n.title == "" or n.up: continue
 		out.append(["人", n.title, Vector2(n.global_position.x, n.global_position.z), hud.PAPER, "Speak with them (F)", 20])
 	for d in w.dummies:
 		if is_instance_valid(d): out.append(["靶", "Training dummies", Vector2(d.global_position.x, d.global_position.z), Color("d0b090"), "Practise strikes", 16]); break

@@ -117,7 +117,7 @@ func _spawn_npcs() -> void:
 		npcs.append(n)
 	for f in world.folk:
 		var n := Npc.new(); n.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(n)
-		n.setup(f.id, f.xf, f.look, f.name, f.anim, true)
+		n.setup(f.id, f.xf, f.look, f.name, f.anim, true); n.duty = f.get("duty", {})
 		npcs.append(n)
 	for i in 4:
 		var k := "disciple%d" % i

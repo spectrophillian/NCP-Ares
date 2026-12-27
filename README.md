@@ -105,7 +105,7 @@ Open from Qi Condensation, the second realm. Each has its own hall, clothes and 
 
 ### The world
 - **The valley:** the sect, the tea house, the Sunken Shrine, the Frost Pass and the summit.
-- **The outer lands:** six settlements (Red Lantern Market is the biggest: shops, an inn and a gambling table), five other sects and six great landmarks. The Long Wall can be walked from one mountain range to the other. One road network reaches them all: a ring road, and a road through each of the four passes.
+- **The outer lands:** six settlements (Red Lantern Market is the biggest: shops, an inn and a gambling table), five other sects and six great landmarks. The Long Wall can be walked from one mountain range to the other, and its garrison takes up arms against demonic cultivators. One road network reaches them all: a ring road, and a road through each of the four passes.
 - **Waystones** take you between places you have already touched.
 - Day, night and weather change as you play.
 

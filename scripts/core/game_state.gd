@@ -486,7 +486,7 @@ func infamy_scale() -> float:
 ## On the demonic path it earns far less, since renown eats away the infamy that path lives on.
 func kill_renown(foe: String) -> float:
 	var k := infamy_scale()
-	if foe == "guard": return -20.0 * k
+	if foe in ["guard", "soldier", "crossbow", "wallcaptain"]: return -20.0 * k * (3.0 if foe == "wallcaptain" else 1.0)
 	if foe == "enforcer": return -25.0 * k
 	if not Foe.TYPES.has(foe) or Foe.TYPES[foe].get("calm", false): return 0.0
 	var dark_path := path == "demonic"

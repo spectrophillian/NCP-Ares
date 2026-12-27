@@ -310,6 +310,9 @@ func _dress_head(l: Dictionary, hm: Material, hair: Color, trim: Color) -> void:
 	elif l.get("saber", false):
 		weapon = _part(_attach("RightHand"), Rig.saber(l.get("blade_scale", 1.0)), null, Transform3D.IDENTITY)
 		_orient_weapon(weapon)
+	elif l.get("crossbow", false):
+		weapon = _part(_attach("RightHand"), Crossbow.build(), null, Transform3D.IDENTITY)
+		_orient_weapon(weapon)
 	if weapon and l.get("back_weapon", false):
 		# the same blade in a scabbard across the back: hilt over the right shoulder, tip at the left hip
 		var bw := Rig.jian() if l.get("sword", false) else Rig.saber(l.get("blade_scale", 1.0))
