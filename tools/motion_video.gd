@@ -26,7 +26,10 @@ func _init() -> void:
 	await hit("Lunge and overhead cut", [["Sword_Dash_RM", 0.7, 1.6], ["Sword_Attack", 0.85, 1.25], ["Sword_Idle", 0.5, 1.0]])
 	await hit("Guard", [["Sword_Block", 0.16, 2.0], ["Guard_Walk", 1.4, 1.3]])
 	for r in rigs: r.set_sheathed(true)
-	await hit("Bare hands", [["Punch_Jab", 0.28, 1.25], ["Punch_Cross", 0.36, 1.25], ["Kick_Round", 0.76, 1.25], ["Idle", 0.8, 1.0]])
+	for c in [forms.opening(2)] + forms.combo(2).slice(1) + forms.combo(2):
+		for r in rigs: r.blade_strike(c, speed, Color("71e4df"))
+		for i in roundi(c.chain * 30 / speed): await frame(0.0)
+	await hit("Bare hands", [["Idle", 0.8, 1.0]])
 	quit()
 func frame(v: float) -> void:
 	var dt := 1.0 / 30.0

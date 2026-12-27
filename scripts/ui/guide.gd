@@ -50,7 +50,7 @@ const PAGES := [
 		"Arts cost qi: Qi Palm (Q), Mountain Fall (E, from Qi Condensation) and Flying Swords (R, from Foundation).",
 		"Foes match your Qi level plus their zone's offset. Their label shows their Qi and Body realm: red means above you.",
 		"Elites (Iron Tiger Wu, the Renegade Sect Master, the Wardens) carry a big health bar and drop gear and manuals.",
-		"Y sheathes your blade on your back and you fight bare-handed: quicker blows, shorter reach, and your Body realm adds to them. Y again draws it.",
+		"Y sheathes your blade on your back and you fight bare-handed, a Shaolin form of eight moves: quicker blows, shorter reach, and your Body realm adds to them. Y again draws it.",
 		"Swimming: you cannot dodge in the water. Hold Shift to swim faster.",
 		"Health and qi slowly return by themselves, even in a fight (qi not while you fly). Meditating restores both quickly, and training restores health.",
 		"Guarding slows you to a careful step: you can move while blocking. You can also steer a little while striking.",

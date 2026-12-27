@@ -846,9 +846,11 @@ func _ready() -> void:
 	await shot("boss2")
 	# eepy batch 5: separate dao animations, ground vistas
 	var wpn_was: String = G.weapon; var sh_was: bool = G.sheathed
-	G.weapons["dao"] = true; G.sheathed = false
-	for wk in ["jian", "dao"]:
-		G.weapon = wk; p.dress(); await wait(0.3)
+	G.weapons["dao"] = true
+	for wk in ["jian", "dao", "fist"]:
+		G.sheathed = wk == "fist"
+		if wk != "fist": G.weapon = wk
+		p.dress(); await wait(0.3)
 		var played := []
 		p.combo = 0; p.combo_t = 0.0
 		for si in p.combo_list().size() + 1:   # the whole form and round again

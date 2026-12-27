@@ -1,6 +1,6 @@
 extends Node
-## Plays the sword forms in the game without saving: a full round and on into the next, every seam between two moves,
-## holding the button, single taps and cancels. godot --headless --fixed-fps 60 --path . -- run=blade_test
+## Plays the sword forms and the bare-handed one in the game without saving: a full round and on into the next, every seam between two moves,
+## holding the button, single taps and cancels. godot --headless --fixed-fps 60 --path . -- run=blade_test [jian] [dao] [fist]
 var bad := 0
 var p: Player
 var hand: int
@@ -22,13 +22,14 @@ func _ready() -> void:
 	p.god = true
 	p.state = "move"
 	for i in 30: await get_tree().physics_frame
-	for weapon in ["jian", "dao"]:
-		G.weapon = weapon
-		G.sheathed = false
+	var only := ["jian", "dao", "fist"].filter(func(w): return w in OS.get_cmdline_user_args())
+	for weapon in only if not only.is_empty() else ["jian", "dao", "fist"]:
+		if weapon != "fist": G.weapon = weapon
+		G.sheathed = weapon == "fist"
 		p.dress()
 		p.combo = 0; p.combo_t = 0.0
 		hand = p.rig.skel.find_bone("RightHand")
-		var form := 1 if weapon == "dao" else 0
+		var form := ["jian", "dao", "fist"].find(weapon)
 		var list: Array = p.combo_list()
 		var want: Array = [Rig.BladeForms.opening(form)] + list.slice(1) + list   # out of guard, the rest of the round, and once more round
 		# mash the button early in every move: each is remembered and starts when the one before it is through
@@ -46,8 +47,8 @@ func _ready() -> void:
 				if p.did and hits.size() < clips.size():
 					hits.append(frame)
 					var c: Dictionary = p.blow
-					check(absf(p.rig.pos() - c.hit) < 0.045, c.anim + " impact out of sync")
-					trail += p.rig._trail.mesh.get_surface_count()
+					check(absf(p.rig.pos() - c.hit) < 2.0 / 60.0 * p.aspd() + 0.004, "%s impact out of sync: clip at %.3f, blow at %.3f" % [c.anim, p.rig.pos(), c.hit])
+					trail += p.rig._trail.mesh.get_surface_count() if form < 2 else 1
 				if clips.size() < want.size() and p.t > 0.05 and p.t < 0.08: p.press("atk")
 			was = now
 			if p.state != "atk" and clips.size() >= want.size(): break
@@ -60,7 +61,7 @@ func _ready() -> void:
 		for i in 60: await get_tree().physics_frame
 		check(p.state == "move", weapon + " did not return to movement")
 		check(p.rig.weapon.basis.is_equal_approx(Rig.WEAPON_BASIS), weapon + " grip did not reset")
-		check(not p.rig._trail.is_physics_processing(), weapon + " trail did not finish")
+		check(form == 2 or not p.rig._trail.is_physics_processing(), weapon + " trail did not finish")
 		p.combo_t = 0.0
 		p.press("atk")
 		for i in 60: await get_tree().physics_frame
@@ -70,13 +71,13 @@ func _ready() -> void:
 		for i in 3: await get_tree().physics_frame
 		p.press("atk"); Input.action_press("atk")
 		var held := []
-		for frame in 420:
+		for frame in 480:
 			await get_tree().physics_frame
 			check(p.state == "atk", weapon + " stopped while the button was held")
 			if p.state != "atk": break
 			if held.is_empty() or held[-1] != p.blow.anim: held.append(p.blow.anim)
 		Input.action_release("atk")
-		print("  held for seven seconds: ", held.size(), " blows")
+		print("  held for eight seconds: ", held.size(), " blows")
 		check(held.size() > list.size() + 2 and held[list.size()] == list[0].anim, weapon + " does not come round when held")
 		for i in 90: await get_tree().physics_frame
 		p.combo_t = 0.0
@@ -98,9 +99,11 @@ func _ready() -> void:
 		check(landed and p.air and p.jumps == 1, weapon + " lost the jump asked for during a blow")
 		for i in 90: await get_tree().physics_frame
 	# putting the blade away in the middle of a long form must not leave the fists looking for its sixth move
+	G.weapon = "jian"; G.sheathed = false; p.dress(); p.combo_t = 0.0; p.press("atk")
+	for i in 60: await get_tree().physics_frame
 	p.combo = 5; p.combo_t = 1.0; G.sheathed = true; p.state = "move"; p.press("atk")
 	for i in 20: await get_tree().physics_frame
-	check(p.blow.anim == "Punch_Jab", "bare hands did not start afresh"); G.sheathed = false
+	check(p.blow.anim == "Fist_Thrust_Open", "bare hands did not start afresh"); G.sheathed = false
 	for sound in Sfx.get_children():
 		if sound is AudioStreamPlayer: sound.stop()
 	for i in 6: await get_tree().process_frame

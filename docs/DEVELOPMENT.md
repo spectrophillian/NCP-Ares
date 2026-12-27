@@ -9,7 +9,7 @@ For playing, see the [README](../README.md). The project needs Godot 4.8; the fi
 | Rules, realms, pills, prices | `scripts/core/game_state.gd` |
 | Spawns, missions, tribulations, breakthroughs | `scripts/core/director.gd` |
 | Player, moves, arts | `scripts/actors/player.gd` (jumping and riding: `travel.gd`) |
-| Sword forms | `scripts/actors/form_jian.gd` and `form_dao.gd` (the moves as key poses, with timing and damage), `blade_forms.gd` (bakes them for every body). After changing a pose run `tools/form_rolls.py write` twice, then `tools/form_test.gd`; `tools/form_shot.gd` makes a picture sheet, `tools/fight_shot.gd` one from the game. The forms before these are kept in `art_source/sword_forms_v1` |
+| Fighting forms | `scripts/actors/form_jian.gd`, `form_dao.gd` and `form_fist.gd` (bare hands) (the moves as key poses, with timing and damage), `blade_forms.gd` (bakes them for every body). After changing a sword pose run `tools/form_rolls.py write` twice (not needed for bare hands), then `tools/form_test.gd`; `tools/form_shot.gd` makes a picture sheet, `tools/fight_shot.gd` one from the game. What was there before is kept in `art_source/sword_forms_v1` and `art_source/fist_combo_v1` |
 | Foes and animation | `scripts/actors/foe.gd`, `rig.gd` |
 | Terrain and world assembly | `scripts/world/terrain.gd`, `world.gd` |
 | Mountain ranges | `scripts/world/massif.gd` (shape), `shaders/mountain_rock.gdshaderinc` (rock, shared with the cliffs of the landmarks) |

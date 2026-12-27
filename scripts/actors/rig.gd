@@ -892,7 +892,7 @@ func blade_strike(c: Dictionary, speed: float, color: Color, blend := 0.04, from
 	var left := take_root_motion() if anim.is_playing() else Vector3.ZERO
 	play(blade_prefix + c.anim, blend, speed, true, from)
 	_rm_left = left
-	if not weapon: return
+	if not weapon or not weapon.visible: return     # bare hands leave no ribbon
 	if not _trail:
 		_trail = BladeTrail.new()
 		weapon.add_child(_trail)

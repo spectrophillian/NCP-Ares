@@ -2,6 +2,19 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 27 December 2026, sixth update: Shaolin bare hands
+
+**New**
+- Bare hands fight with a Shaolin form of eight moves instead of three short blows, after Shaolin boxing manuals of the 1930s: a thrust punch from the bow stance, a side-on punch from the horse stance, a kick from the chest, both fists to the temples, a "cannon fired into the sky", an elbow to the chest, a full turning sweep along the ground and a double palm strike.
+- Like the sword forms it runs in an unbroken loop: keep attacking, or hold the button.
+- The sweep strikes everyone around you, and the double palms throw back whoever stands before you.
+- With foes near you wait in a Shaolin guard, one open hand leading and the other at its elbow.
+- Bare-handed, the dash out of an attack is now a flying kick.
+
+**Changed**
+- Fists step closer before they strike, so blows land on the foe instead of in front of them. Damage over time is as before.
+- The new Android build is `APK-BUILD-11`.
+
 ## 27 December 2026, fifth update: New sword forms
 
 **New**

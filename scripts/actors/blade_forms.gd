@@ -1,12 +1,13 @@
 extends RefCounted
-## Sword forms. Each weapon has one form: a closed loop of moves on smooth curves (form_jian.gd, form_dao.gd). It is
+## Fighting forms. Each weapon has one form, and so do bare hands: a closed loop of moves on smooth curves
+## (form_jian.gd, form_dao.gd, form_fist.gd). It is
 ## baked once per skeleton, with that body's own reach and stance, and cut into one clip per move. A move starts in the
 ## very pose and at the very speed the one before it ends, and the last flows into the first, so a chain never seams.
 ## Past its chain point every clip slows down, steps back into guard and stands: that is what a single tap shows.
 ##
 ## Form space: +Z ahead, +X to the fighter's left, centimetres for a body of motion scale 1, degrees.
 const GRIP := 50.0                   # how far the hilt slants across the closed fist in guard
-const FORMS := [preload("res://scripts/actors/form_jian.gd"), preload("res://scripts/actors/form_dao.gd")]
+const FORMS := [preload("res://scripts/actors/form_jian.gd"), preload("res://scripts/actors/form_dao.gd"), preload("res://scripts/actors/form_fist.gd")]
 const FPS := 60.0
 const REACH := 54.0                 # the arm the wrist targets are written for
 
@@ -22,6 +23,8 @@ class Pose:
 	var grip := GRIP                # the hilt turns in the fist as the fingers open and close
 	var left := Vector3.ZERO
 	var hold := 0.0                 # 1: the left palm rides on the right wrist
+	var elbow: Array[Vector3] = [Vector3.DOWN, Vector3.DOWN]  # bare hands, right and left: where the elbow points,
+	var hand: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]   # and the hand: palm turned up, bent back, open (0 a fist, 1 a palm)
 	var foot: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]   # right, left: where the ankle stands, y is lift
 	var toe := [Vector2.ZERO, Vector2.ZERO]                   # yaw, pitch (heel up)
 
@@ -29,7 +32,7 @@ class Pose:
 		var p := Pose.new()
 		p.face = lerpf(face, b.face, w); p.hip = hip.lerp(b.hip, w); p.pelvis = lerpf(pelvis, b.pelvis, w); p.chest = lerpf(chest, b.chest, w)
 		p.bend = bend.lerp(b.bend, w); p.right = right.lerp(b.right, w); p.blade = blade.slerp(b.blade, w); p.grip = lerpf(grip, b.grip, w); p.left = left.lerp(b.left, w); p.hold = lerpf(hold, b.hold, w)
-		for i in 2: p.foot[i] = foot[i].lerp(b.foot[i], w); p.toe[i] = (toe[i] as Vector2).lerp(b.toe[i], w)
+		for i in 2: p.elbow[i] = elbow[i].lerp(b.elbow[i], w); p.hand[i] = hand[i].lerp(b.hand[i], w); p.foot[i] = foot[i].lerp(b.foot[i], w); p.toe[i] = (toe[i] as Vector2).lerp(b.toe[i], w)
 		return p
 
 var _scale: float
@@ -77,6 +80,7 @@ func build(lib: AnimationLibrary, skel: Skeleton3D, prefix: String) -> void:
 		for i in form.MOVES.size():
 			_bake(lib, guard, prefix, i, false)
 		_bake(lib, guard, prefix, 0, true)
+		if form.BARE: _bake_guard(lib, guard, prefix + "Fist_Guard"); _bake_flying(lib, guard, prefix + "Fist_Fly")
 
 func _measure(skel: Skeleton3D) -> void:
 	_scale = skel.motion_scale
@@ -98,7 +102,8 @@ func take(form: GDScript) -> void:
 	F = form
 	_t = PackedFloat32Array(); _q = []
 	for k: Array in F.KEYS:
-		_t.append(k[0]); _q.append(_aim(k[5]))
+		_t.append(k[0])
+		if not F.BARE: _q.append(_aim(k[5]))
 	# the capsule glides along under the hips instead of following every sway
 	var n := roundi(F.LOOP * FPS); var wide := int(F.GLIDE * FPS); var raw := PackedVector2Array()
 	for i in range(-2 * wide, n + 2 * wide + 1):
@@ -155,6 +160,11 @@ func pose(t: float) -> Pose:
 	p.pelvis = float(_curve(1, t + lead.x)) + low.x
 	p.chest = float(_curve(1, t + lead.y)) + high.y
 	p.bend = Vector2(high.z, high.w)
+	if F.BARE:
+		var r: Vector3 = _curve(4, t); p.right = Vector4(r.x, r.y, r.z, 0); p.left = _curve(7, t)
+		p.elbow = [_curve(5, t), _curve(8, t)]; p.hand = [_curve(6, t), _curve(9, t)]
+		for i in 2: _step(p, i, t); _fly(p, i, t)
+		return p
 	p.right = _curve(4, t)
 	p.blade = _blade(t - lead.z); var fist: Vector4 = _curve(5, t - lead.z); p.grip = clampf(fist.w, 15.0, 65.0)
 	p.left = _curve(6, t - lead.w)
@@ -175,6 +185,20 @@ func _step(p: Pose, i: int, t: float) -> void:
 	var e := u * u * u * (10.0 - 15.0 * u + 6.0 * u * u)
 	p.foot[i] = was.at.lerp(s.at, e) + s.arc * pow(sin(PI * u), 2.0)
 	p.toe[i] = Vector2(lerpf(was.yaw, s.yaw, e), lerpf(was.heel, s.heel, e) + (28.0 * pow(sin(PI * minf(1.0, u * 1.35)), 2.0) * (1.0 - u) if s.arc.y > 0.0 else 0.0))
+## A kick or a sweep: the foot leaves its steps for a curve of its own, and comes back to them where the curve ends.
+func _fly(p: Pose, i: int, t: float) -> void:
+	var turn := floorf(t / F.LOOP); var u: float = t - turn * F.LOOP
+	for way: Dictionary in F.FLY:
+		var k: Array = way.keys; var n := k.size()
+		if way.foot != i or u < k[0][0] or u >= k[n - 1][0]: continue
+		var j := 0
+		while u >= k[j + 1][0]: j += 1
+		var a: Array = k[j]; var b: Array = k[j + 1]; var d: float = b[0] - a[0]
+		var before: Array = k[j - 1] if j > 0 else [a[0] - d, a[1], a[2]]; var after: Array = k[j + 2] if j + 2 < n else [b[0] + d, b[1], b[2]]
+		var at: Vector3 = (a[1] as Vector3).cubic_interpolate_in_time(b[1], before[1], after[1], (u - a[0]) / d, d, before[0] - a[0], after[0] - a[0])
+		var toe: Vector2 = (a[2] as Vector2).cubic_interpolate_in_time(b[2], before[2], after[2], (u - a[0]) / d, d, before[0] - a[0], after[0] - a[0])
+		if way.has("about"): at = way.about + Vector3(sin(deg_to_rad(at.z)) * at.x, at.y, cos(deg_to_rad(at.z)) * at.x)
+		p.foot[i] = Vector3(at.x, maxf(at.y, 0.0), at.z) + F.TRAVEL * turn; p.toe[i] = toe + Vector2(F.TURN * turn, 0)
 func _lift(steps: Array, k: int) -> float:
 	var turn := floori(float(k) / steps.size()); return steps[k - turn * steps.size()][0] + turn * F.LOOP
 func _plant(steps: Array, k: int) -> Dictionary:
@@ -182,12 +206,13 @@ func _plant(steps: Array, k: int) -> Dictionary:
 	return {lift = s[0] + turn * F.LOOP, land = s[1] + turn * F.LOOP, at = s[2] + F.TRAVEL * turn, yaw = s[3] + F.TURN * turn, heel = s[4], arc = s[5]}
 
 ## The guard every blow comes from and goes back to, standing at a spot and facing a way.
-func stance(at: Vector2, face: float) -> Pose:
-	var g: Dictionary = F.GUARD; var p := Pose.new(); var o := Vector3(at.x, 0, at.y)
+func stance(at: Vector2, face: float, g: Dictionary = F.GUARD) -> Pose:
+	var p := Pose.new(); var o := Vector3(at.x, 0, at.y)
 	p.face = face; p.hip = g.hip + o; p.pelvis = face + g.torso.x; p.chest = face + g.torso.y; p.bend = Vector2(g.torso.z, g.torso.w)
-	p.right = g.right; p.left = g.left
-	p.blade = _aim(g.blade); p.grip = g.blade.w
-	for i in 2: p.foot[i] = g.foot[i] + o; p.toe[i] = Vector2(face + g.toe[i], 0)
+	p.left = g.left
+	if F.BARE: p.right = Vector4(g.right.x, g.right.y, g.right.z, 0); p.elbow = [g.right_elbow, g.left_elbow]; p.hand = [g.right_hand, g.left_hand]
+	else: p.right = g.right; p.blade = _aim(g.blade); p.grip = g.blade.w
+	for i in 2: p.foot[i] = g.foot[i] + o; p.toe[i] = Vector2(face + g.toe[i], g.heel[i] if g.has("heel") else 0.0)
 	return p
 
 # ───────────── clips ─────────────
@@ -195,14 +220,7 @@ func _bake(lib: AnimationLibrary, guard: Animation, prefix: String, i: int, open
 	var m: Dictionary = F.MOVES[i]; var from: float = m.from; var ahead := 0.0
 	if opening: ahead = F.OPEN.x; from = F.OPEN.y
 	var chain: float = ahead + m.to - from; from -= ahead            # the form's clock reads from + t
-	_clip = Animation.new(); _clip.length = chain + F.RECOVER
-	for src in guard.get_track_count():
-		var path := guard.track_get_path(src); var bone := path.get_subname(0); var type := guard.track_get_type(src); var tr := _clip.add_track(type)
-		_clip.track_set_path(tr, path)
-		if type == Animation.TYPE_POSITION_3D: _tracks.position = tr; continue
-		_tracks[bone] = tr
-		var half: Quaternion = _finger(guard, bone)
-		if half != Quaternion.IDENTITY: _clip.rotation_track_insert_key(tr, 0, half)
+	_blank(guard, chain + F.RECOVER)
 	var start := ground(_wind(from, ahead) if opening else from); var moved := PackedVector2Array(); var fist := PackedFloat32Array()
 	var last: float = from + chain + F.GLIDE_OUT                    # where the form's own clock comes to rest
 	var home := stance(ground(last), roundf(pose(last).face / 360.0) * 360.0)
@@ -217,22 +235,76 @@ func _bake(lib: AnimationLibrary, guard: Animation, prefix: String, i: int, open
 			p = pose(clock); var feet := [p.foot.duplicate(), p.toe.duplicate()]
 			var w := _ease(past / (F.RECOVER * 0.86)); p = p.mix(home, w)
 			p.right += m.get("clear", Vector4.ZERO) * sin(PI * w)     # round the head and the body on the way back
+			p.left += m.get("clear_left", Vector3.ZERO) * sin(PI * w)
 			var first := 0 if feet[0][0].y > feet[0][1].y or (feet[0][0].y == feet[0][1].y and feet[0][0].distance_to(home.foot[0]) > feet[0][1].distance_to(home.foot[1])) else 1
 			for k in 2: _walk(p, k, feet[0][k], feet[1][k], home, (past / F.RECOVER - (0.04 if k == first else 0.36)) / 0.44)
 		if opening and t < ahead:
 			var w := _ease(t / ahead); var o := set_off.mix(p, w)
-			var via: Dictionary = F.RAISE; var over := _aim(via.blade)     # the blade swings up past the shoulder, not through it
-			o.right = set_off.right.lerp(via.right, w).lerp(via.right.lerp(p.right, w), w)
-			o.blade = set_off.blade.slerp(over, w).slerp(over.slerp(p.blade, w), w)
-			o.grip = lerpf(lerpf(set_off.grip, via.blade.w, w), lerpf(via.blade.w, p.grip, w), w)
+			if not F.BARE:
+				var via: Dictionary = F.RAISE; var over := _aim(via.blade)     # the blade swings up past the shoulder, not through it
+				o.right = set_off.right.lerp(via.right, w).lerp(via.right.lerp(p.right, w), w)
+				o.blade = set_off.blade.slerp(over, w).slerp(over.slerp(p.blade, w), w)
+				o.grip = lerpf(lerpf(set_off.grip, via.blade.w, w), lerpf(via.blade.w, p.grip, w), w)
+			else: o.left += Vector3(21, 0, 12) * sin(PI * w)      # the hand goes round the ribs to the waist
 			for k in 2: _walk(o, k, set_off.foot[k], set_off.toe[k], p, t / ahead)
 			p = o
 		var here := ground(clock); moved.append((here - start) * _scale * 0.01); fist.append(deg_to_rad(p.grip))
 		_solve(t, p, here)
 		if measure: log_to[-1].merge({clock = clock, move = i, opening = opening, past = past, pose = p})
 	var name: String = prefix + m.anim + ("_Open" if opening else "")
-	Rig.root_motion[name] = moved; Rig.blade_grip[name] = fist
+	Rig.root_motion[name] = moved
+	if not F.BARE: Rig.blade_grip[name] = fist
 	lib.add_animation(name, _clip)
+
+func _blank(guard: Animation, length: float) -> void:
+	_clip = Animation.new(); _clip.length = length; _fingers = [{}, {}]; _shut = [-1.0, -1.0]
+	for src in guard.get_track_count():
+		var path := guard.track_get_path(src); var bone := path.get_subname(0); var type := guard.track_get_type(src); var tr := _clip.add_track(type)
+		_clip.track_set_path(tr, path)
+		if type == Animation.TYPE_POSITION_3D: _tracks.position = tr; continue
+		_tracks[bone] = tr
+		if F.BARE and _is_finger(bone): _fingers[0 if bone.begins_with("Right") else 1][bone] = _bare_finger(guard, bone); continue
+		var half: Quaternion = _finger(guard, bone)
+		if half != Quaternion.IDENTITY: _clip.rotation_track_insert_key(tr, 0, half)
+
+## Waiting for the next blow with bare hands: the guard of the form, breathing.
+func _bake_guard(lib: AnimationLibrary, guard: Animation, name: String) -> void:
+	_blank(guard, 3.2); _clip.loop_mode = Animation.LOOP_LINEAR
+	for f in 65:
+		var t := f / 20.0; var b := 0.5 - 0.5 * cos(TAU * t / 3.2); var late := 0.5 - 0.5 * cos(TAU * (t / 3.2 - 0.08)); var p := stance(Vector2.ZERO, 0.0)
+		p.hip += Vector3(0, -1.5 * b, 0.6 * b); p.bend.x -= 1.4 * b; p.right += Vector4(0, 1.3 * late, -0.7 * late, 0); p.left += Vector3(0, 1.1 * late, -0.4 * late)
+		_solve(minf(t, 3.2), p, Vector2.ZERO)
+		if measure: log_to.pop_back()
+	lib.add_animation(name, _clip)
+
+## Up out of the guard into the flying kick, and down again.
+func _bake_flying(lib: AnimationLibrary, guard: Animation, name: String) -> void:
+	_blank(guard, 0.6); var ground_pose := stance(Vector2.ZERO, 0.0); var flying := stance(Vector2.ZERO, 0.0, F.FLYING)
+	for f in 37:
+		var t := f / FPS; var up := _ease(t / 0.15) * (1.0 - _ease((t - 0.36) / 0.22)); var p := ground_pose.mix(flying, up)
+		var kick := _ease((t - 0.04) / 0.13) * (1.0 - _ease((t - 0.33) / 0.2))      # the knee comes first, then the foot
+		p.foot[1] = ground_pose.foot[1].lerp(Vector3(8, 70, 34), up).lerp(flying.foot[1], kick * up)
+		_solve(minf(t, 0.6), p, Vector2.ZERO)
+		if measure: log_to.pop_back()
+	lib.add_animation(name, _clip)
+
+var _fingers := [{}, {}]            # right, left: finger bone -> [closed, open]
+var _shut := [-1.0, -1.0]           # how open each hand was when last written down
+static func _is_finger(bone: String) -> bool: return "Thumb" in bone or "Distal" in bone or "Proximal" in bone or "Intermediate" in bone
+## Bare hands close into a tight fist with the thumb across the fingers, or open into a palm with the fingers together.
+func _bare_finger(guard: Animation, bone: String) -> Array:
+	var rest: Quaternion = (_rest[bone].basis as Basis).get_rotation_quaternion()
+	var grip := guard.rotation_track_interpolate(guard.find_track(NodePath("%GeneralSkeleton:" + bone.replace("Left", "Right")), Animation.TYPE_ROTATION_3D), 0)
+	if bone.begins_with("Left"): grip = Quaternion(grip.x, -grip.y, -grip.z, grip.w)
+	return [rest.slerp(grip, 1.0 if "Thumb" in bone else 1.18), rest.slerp(grip, 0.45 if "Thumb" in bone else 0.07)]
+func _hand_shape(t: float, i: int, open: float) -> void:
+	open = clampf(open, 0.0, 1.0)
+	if absf(open - _shut[i]) < (0.04 if open > 0.0 and open < 1.0 else 0.0001): return
+	for bone: String in _fingers[i]:
+		var q: Array = _fingers[i][bone]
+		if _shut[i] >= 0.0 and t > 0.02: _clip.rotation_track_insert_key(_tracks[bone], t - 1.0 / FPS, (q[0] as Quaternion).slerp(q[1], _shut[i]))
+		_clip.rotation_track_insert_key(_tracks[bone], t, (q[0] as Quaternion).slerp(q[1], open))
+	_shut[i] = open
 
 ## Before the opening blow the form's clock is only just starting to move.
 func _wind(clock: float, left: float) -> float:
@@ -289,6 +361,13 @@ func _solve(t: float, p: Pose, middle: Vector2) -> void:
 	at += b * (_rest.Chest.origin as Vector3); b = b * twist; at += b * (_rest.UpperChest.origin as Vector3)
 	var info: Variant = {} if measure else null
 	var r := face * Vector3(p.right.x, p.right.y, p.right.z)
+	if F.BARE:
+		for i in 2:
+			_bare_arm(t, i, chest, at, face * p.left if i else r, face * p.elbow[i], p.hand[i], info); _hand_shape(t, i, p.hand[i].z)
+		if measure:
+			info.merge({t = t, hip = hip, feet = stand, chest = at, up = chest.y, face = p.face, head = at + chest * (_rest.Neck.origin as Vector3) + chest * (_rest.Head.origin as Vector3) + Vector3(0, 0.09, 0), middle = middle * unit})
+			log_to.append(info)
+		return
 	var hand := _arm(t, "Right", chest, at, r, face * Basis(p.blade), p.right.w, info, p.grip)
 	var l := face * p.left
 	if p.hold > 0.0:   # the palm lies on the right wrist, or as far down the forearm as it can reach
@@ -348,6 +427,26 @@ func _arm(t: float, side: String, chest: Basis, at: Vector3, reach: Vector3, bla
 	if info != null: info[side.to_lower()] = [from, from + elbow, from + axis * length]
 	return Transform3D(hand, from + axis * length)
 
+## The arm of a bare hand: the wrist where it is asked for, the elbow on the side it points to. `shape`: how far the palm
+## is turned up from facing inward, how far the wrist is bent back.
+func _bare_arm(t: float, i: int, chest: Basis, at: Vector3, reach: Vector3, point: Vector3, shape: Vector3, info: Variant) -> void:
+	var side: String = "Left" if i else "Right"; var sign_x := 1.0 if i else -1.0
+	var upper: float = _rest[side + "LowerArm"].origin.length(); var forearm: Vector3 = _rest[side + "Hand"].origin; var lower := forearm.length()
+	var axis := reach.normalized(); var length := clampf(reach.length() / REACH, 0.32, 0.985) * (upper + lower)
+	var along := (upper * upper - lower * lower + length * length) / (2.0 * length)
+	var pole := point.slide(axis).normalized(); var elbow := axis * along + pole * sqrt(maxf(0.0, upper * upper - along * along))
+	var a := elbow.normalized(); var b := (axis * length - elbow).normalized(); var normal := pole.cross(axis).normalized()
+	var arm := Basis(normal.cross(a) * -sign_x, a, normal * sign_x)
+	var turn := -sign_x * deg_to_rad(shape.x)      # half of the turn of the hand comes from the elbow, the rest from the forearm
+	var fore := Basis(b, turn * 0.5) * Basis(normal, b, normal.cross(b)) * Basis(Quaternion(forearm.normalized(), Vector3.UP))
+	var hand := Basis(b, turn) * Basis(normal.cross(b) * -sign_x, b, normal * sign_x) * Basis(Vector3.RIGHT, -deg_to_rad(shape.y))
+	var shoulder := _shoulder(chest, side, axis)
+	_key(side + "Shoulder", t, chest.inverse() * shoulder); _key(side + "UpperArm", t, shoulder.inverse() * arm)
+	_key(side + "LowerArm", t, arm.inverse() * fore); _key(side + "Hand", t, fore.inverse() * hand)
+	if info != null:
+		var from: Vector3 = at + chest * (_rest[side + "Shoulder"].origin as Vector3) + shoulder * (_rest[side + "UpperArm"].origin as Vector3)
+		info[side.to_lower()] = [from, from + elbow, from + axis * length]; info[side.to_lower() + "_pole"] = pole; info[side.to_lower() + "_off"] = point.normalized().slide(axis).length()
+
 ## Two-link leg in the plane of the foot. A foot too far off to stand flat comes up on its ball.
 func _leg_to(t: float, leg: Dictionary, pelvis: Basis, socket: Vector3, ground_at: Vector3, yaw: float, pitch: float) -> Array:
 	var side: String = leg.side; var turn := Basis(Vector3.UP, yaw); var tall: float = leg.ankle.origin.y; var ball: float = leg.ball * _scale
@@ -355,7 +454,7 @@ func _leg_to(t: float, leg: Dictionary, pelvis: Basis, socket: Vector3, ground_a
 	for i in 14:
 		var tip := Basis(Vector3.RIGHT, pitch)
 		target = ground_at + turn * (Vector3(0, 0, ball) + tip * Vector3(0, tall, -ball))
-		if socket.distance_to(target) <= most or pitch > 1.05: break
+		if socket.distance_to(target) <= most or pitch > 1.05 or (F.BARE and ground_at.y > 0.25): break
 		pitch += 0.075
 	var axis := (target - socket).normalized(); var length := minf(socket.distance_to(target), most)
 	var along: float = (leg.upper * leg.upper - leg.lower * leg.lower + length * length) / (2.0 * length)
@@ -363,6 +462,7 @@ func _leg_to(t: float, leg: Dictionary, pelvis: Basis, socket: Vector3, ground_a
 	# the knee points where the foot does, and a little where the hip does
 	var knee_way := (turn.z + pelvis.z * 0.35).normalized()
 	var across := axis.cross(knee_way).normalized()
+	if F.BARE: across = -(turn.x + pelvis.x * 0.35).slide(axis).normalized()   # holds for a leg raised to the front as well
 	var to_knee := axis * along + across.cross(axis) * bend
 	var thigh := to_knee.normalized(); var calf := (axis * length - to_knee).normalized()
 	var top := Basis(across, thigh, across.cross(thigh)); var bottom := Basis(-across, calf, -across.cross(calf))
@@ -370,5 +470,5 @@ func _leg_to(t: float, leg: Dictionary, pelvis: Basis, socket: Vector3, ground_a
 	_key(side + "UpperLeg", t, pelvis.inverse() * top)
 	_key(side + "LowerLeg", t, top.inverse() * bottom)
 	_key(side + "Foot", t, bottom.inverse() * shoe)
-	if _tracks.has(side + "Toes"): _key(side + "Toes", t, shoe.inverse() * (turn * Basis(Vector3.RIGHT, minf(pitch, 0.0) if ground_at.y < 0.02 else pitch * 0.6) * (leg.toes as Basis)))
+	if _tracks.has(side + "Toes"): _key(side + "Toes", t, shoe.inverse() * (turn * Basis(Vector3.RIGHT, lerpf(minf(pitch, 0.0), pitch * 0.6, smoothstep(0.0, 0.08, ground_at.y))) * (leg.toes as Basis)))
 	return [socket, socket + to_knee, socket + axis * length, socket.distance_to(target) - length, pitch]

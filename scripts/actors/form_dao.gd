@@ -4,6 +4,7 @@ extends RefCounted
 ## floor onto one leg, split the mountain with both hands, and the autumn wind that sweeps the leaves: a full turn whose
 ## end lays the back of the blade against the left shoulder, where the wrap begins again.
 ## Read by blade_forms.gd; centimetres and degrees, +Z ahead, +X to the left.
+const BARE := false
 const LOOP := 3.50
 const TRAVEL := Vector3(-10, 0, 190)
 const TURN := 360.0

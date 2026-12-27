@@ -3,6 +3,7 @@ extends RefCounted
 ## Wudang sword sets: cleave (pi), whirl and sweep (sao), wipe back (mo), rising cut on one leg (liao), lunging thrust
 ## (ci), and a turn to the right that opens like a phoenix spreading its wings, back into the first cleave.
 ## Read by blade_forms.gd; centimetres and degrees, +Z ahead, +X to the left.
+const BARE := false
 const LOOP := 2.80                      # seconds at playback speed 1
 const TRAVEL := Vector3(0, 0, 120)      # ground covered in one round
 const TURN := 0.0                      # one full turn left, one right
