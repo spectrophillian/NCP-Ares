@@ -5,6 +5,7 @@ class_name Outlands
 
 const SURNAMES := ["Liu", "Ma", "Zhou", "Gao", "Xu", "Tang", "Song", "Lin", "He", "Pan", "Cao", "Fu", "Jiang", "Deng", "Ren", "Qiu"]
 const ROLES := ["Farmer", "Old", "Ferryman", "Weaver", "Herb-picker", "Woodcutter", "Widow", "Potter", "Fisher", "Shepherd", "Brother", "Granny", "Carter", "Innkeeper"]
+const TOWN_ROLES := ["Innkeeper", "Lantern-maker", "Singer", "Porter", "Tea-seller", "Silk-dealer", "Dice-player", "Traveller"]
 
 ## [sect id] -> lines about that sect's pressure on common folk. {s} is the speaker's settlement.
 const SECT_TALK := {
@@ -64,29 +65,23 @@ static func folk_of(world: World) -> Array:
 			var a := j * TAU / n + rng.randf_range(-0.3, 0.3)
 			var r := rng.randf_range(5.0, 14.0)
 			var p: Vector2 = tw.pos + Vector2(cos(a), sin(a)) * r
-			var fem := rng.randf() < 0.45
-			var mh: String = (["disciple_f", "keeper", "alchemist"] if fem else ["disciple_m", "disciple_m2", "bandit", "archivist"])[rng.randi() % (3 if fem else 4)]
-			var robe := Color.from_hsv(rng.randf_range(0.05, 0.14), rng.randf_range(0.15, 0.4), rng.randf_range(0.3, 0.55))
-			var look := {mh = mh, female = fem, robe = robe, trim = robe.darkened(0.5), pants = robe.darkened(0.35), sword = false, robe_len = rng.randf_range(0.45, 0.85),
-				sleeves = rng.randf() < 0.7, skin = Color("c99a72").lerp(Color("a8744c"), rng.randf()), hair = Color("17130f").lerp(Color("bdb8ae"), 0.8 if rng.randf() < 0.2 else 0.0)}
-			if rng.randf() < 0.3: look.hat = "douli"
-			var name := "%s %s" % [ROLES[rng.randi() % ROLES.size()], SURNAMES[rng.randi() % SURNAMES.size()]]
+			var trade: String = ROLES[rng.randi() % ROLES.size()]; var look := Cast.villager(trade, rng)
+			var name := "%s %s" % [trade, SURNAMES[rng.randi() % SURNAMES.size()]]
 			var anim: String = ["Idle", "Idle_FoldArms", "Idle_Talking", "Idle"][rng.randi() % 4]
 			var yaw := rng.randf() * TAU
 			out.append({id = "folk_%d_%d" % [ti, j], xf = Transform3D(Basis(Vector3.UP, yaw), world.at(p.x, p.y, 0.05)), look = look, name = name, anim = anim})
 		if tw.kind == "market" and World.valley_remake:   # and the people in its streets
 			for j in LanternTown.FOLK.size():
-				var fem := rng.randf() < 0.5; var p := Grounds._in(tw.pos, LanternTown.FOLK[j][0], LanternTown.FOLK[j][1]); var robe := Color.from_hsv(rng.randf_range(0.0, 0.12), rng.randf_range(0.3, 0.62), rng.randf_range(0.3, 0.55))
-				var look := {mh = (["disciple_f", "keeper", "alchemist"] if fem else ["disciple_m", "disciple_m2", "archivist"])[rng.randi() % 3], female = fem, robe = robe, trim = robe.darkened(0.5), pants = robe.darkened(0.35), sword = false, robe_len = rng.randf_range(0.6, 0.9), sleeves = true, skin = Color("c99a72").lerp(Color("a8744c"), rng.randf()), hair = Color("17130f")}
-				out.append({id = "folk_%d_%d" % [ti, n + j], xf = Transform3D(Basis(Vector3.UP, rng.randf() * TAU), world.at(p.x, p.y, 0.1)), look = look, name = "%s %s" % [["Innkeeper", "Lantern-maker", "Singer", "Porter", "Tea-seller", "Silk-dealer", "Dice-player", "Traveller"][j % 8], SURNAMES[rng.randi() % SURNAMES.size()]], anim = ["Idle", "Idle_Talking", "Idle_FoldArms"][j % 3]})
+				var p := Grounds._in(tw.pos, LanternTown.FOLK[j][0], LanternTown.FOLK[j][1]); var trade: String = TOWN_ROLES[j % TOWN_ROLES.size()]
+				out.append({id = "folk_%d_%d" % [ti, n + j], xf = Transform3D(Basis(Vector3.UP, rng.randf() * TAU), world.at(p.x, p.y, 0.1)), look = Cast.villager(trade, rng), name = "%s %s" % [trade, SURNAMES[rng.randi() % SURNAMES.size()]], anim = ["Idle", "Idle_Talking", "Idle_FoldArms"][j % 3]})
 		if tw.kind == "market":
 			var mp: Vector2 = tw.pos + Vector2(3.5, 0)
 			out.append({id = "merchant", xf = Transform3D(Basis(Vector3.UP, PI * 0.5), world.at(mp.x, mp.y, 0.05)),
-				look = {mh = "archivist", robe = Color("7a2a1e"), trim = Color("d0a040"), pants = Color("2a1a14"), beard = true, hair = Color("2a221c"), sword = false, hat = "douli"},
+				look = Cast.look("merchant"),
 				name = "Peddler Gao", anim = "Idle_Talking"})
 			var gp2: Vector2 = tw.pos + Vector2(-4.0, 3.0)
 			out.append({id = "gambler", xf = Transform3D(Basis(Vector3.UP, -PI * 0.5), world.at(gp2.x, gp2.y, 0.05)),
-				look = {mh = "bandit", robe = Color("2a2a4a"), trim = Color("e0b040"), pants = Color("1a1a2a"), hair = Color("17130f"), sword = false, robe_len = 0.8},
+				look = Cast.look("gambler"),
 				name = "Gambler Qian", anim = "Idle_Talking"})
 	return out
 
@@ -281,19 +276,14 @@ static func path_folk(world: World) -> Array:
 		var face := atan2(-c.x, -c.y)
 		var B := Basis(Vector3.UP, face)
 		var cp := world.at(c.x, c.y)
-		var robe: Color = ph.robe; var trim: Color = ph.trim
-		var mlook := {mh = {righteous = "archivist", demonic = "disciple_f", beast = "bandit"}[k], female = k == "demonic", robe = robe, trim = trim, pants = robe.darkened(0.4),
-			sword = k != "beast", beard = k != "demonic", hair = Color("d8d4cc") if k == "righteous" else Color("17130f"), crown = true, robe_len = 0.9}
 		var seat := cp + B * Vector3(0, 1.22, -8.5); if World.valley_remake: var q: Vector3 = Sects.PLAN[k].master; seat = Sects.spot(k, q.x, q.z, q.y)
-		out.append({id = "%s_master" % k, xf = Transform3D(Basis(Vector3.UP, face + PI), seat), look = mlook, name = PATH_MASTERS[k], anim = "Idle_FoldArms"})
+		out.append({id = "%s_master" % k, xf = Transform3D(Basis(Vector3.UP, face + PI), seat), look = Cast.look(k + "_master"), name = PATH_MASTERS[k], anim = "Idle_FoldArms"})
 		var rng := RandomNumberGenerator.new(); rng.seed = hash(k)
 		for j in 5:
 			var p := cp + B * Vector3(rng.randf_range(-10.0, 10.0), 0.05, rng.randf_range(-4.0, 12.0))
 			if World.valley_remake: var q: Vector2 = Sects.PLAN[k].folk[j]; p = Sects.spot(k, q.x, q.y, 0.08)
 			else: p.y = Terrain.h(p.x, p.z) + 0.05
-			var fem := rng.randf() < 0.5
-			var look := {mh = "disciple_f" if fem else ["disciple_m", "disciple_m2"][j % 2], female = fem, robe = robe, trim = trim, pants = robe.darkened(0.35),
-				sword = k == "righteous", saber = k == "demonic", robe_len = 0.75, mask = k == "demonic" and j % 2 == 0, hat = "band" if k == "beast" else ""}
+			var look := Cast.look(k + ("_f" if rng.randf() < 0.5 else "_m"))
 			out.append({id = "pathdisc_%s_%d" % [k, j], xf = Transform3D(Basis(Vector3.UP, rng.randf() * TAU), p), look = look,
 				name = "%s Disciple %s" % [G.PATHS[k].n.replace(" Path", ""), SURNAMES[rng.randi() % SURNAMES.size()]], anim = ["Idle", "Idle_FoldArms", "Idle_Talking"][j % 3]})
 	return out

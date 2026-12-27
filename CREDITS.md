@@ -2,11 +2,14 @@
 
 ## Characters and animation
 - **Universal Animation Library 1 & 2** and the mannequin bodies by **Quaternius** (quaternius.com), CC0 1.0.
-- Character bodies, faces, skins, eyes, brows, lashes, teeth and hair generated with **MakeHuman** through
+- The people and foxes of the valley (`nc_*`): drawn with **FLUX.2 [klein] 4B** by Black Forest Labs (Apache 2.0) from the
+  game's own heroes, turned into 3D with **TRELLIS.2** by Microsoft (MIT; it uses **DINOv3** by Meta, DINOv3 licence) and **BiRefNet** (MIT) in ComfyUI,
+  then reduced, painted and rigged by this project's own tools (`tools/cast`), with **xatlas** and **fast-simplification** (MIT). None of these tools ship with the game.
+- The skeleton, and the characters these replaced (`art_source/npc_cast_v1`): bodies, faces, skins, eyes, brows, lashes, teeth and hair generated with **MakeHuman** through
   **MPFB 2** (makehumancommunity.org). The base mesh and the MakeHuman system assets are CC0 1.0. MPFB itself
   (GPL-3.0) is only the authoring tool and is not shipped with the game.
 - **Fox** model (Khronos glTF sample assets): model by **PixelMannen**, CC0 1.0; rigging and animation by
-  **tomkranis**, licensed **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/). Used, rescaled and recoloured as the spirit fox.
+  **tomkranis**, licensed **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/). The foxes use its skeleton and animations, with bodies of their own.
 
 ## Environment
 - Models (trees, rocks, ferns, shrubs, grass, flowers, props) and PBR textures from **Poly Haven** (polyhaven.com), CC0 1.0.

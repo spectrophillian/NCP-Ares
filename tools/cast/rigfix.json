@@ -1,0 +1,28 @@
+{
+ "boss": {
+  "sleeve": 1
+ },
+ "archivist": {
+  "legs": "robe"
+ },
+ "righteous_master": {
+  "legs": "light",
+  "sleeve": 1
+ },
+ "demonic_master": {
+  "hem": 0.17,
+  "legs": "robe"
+ },
+ "righteous_f": {
+  "legs": "light"
+ },
+ "old_f": {
+  "legs": "robe"
+ },
+ "town_f": {
+  "legs": "robe"
+ },
+ "farmer_f": {
+  "legs": "same"
+ }
+}

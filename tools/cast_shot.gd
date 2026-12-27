@@ -1,7 +1,7 @@
 extends SceneTree
 ## A line-up of characters: each one from the front, from the back, and the face close by.
 ##   xvfb-run -n 171 -s "-screen 0 1280x720x24" godot --audio-driver Dummy --path . -s tools/cast_shot.gd -- out=<png> [anim=Idle] <id> ...
-## An id is a cast model (assets/chars/mh/<id>.gltf), or foe:<kind> / npc:<id> for the full look the game gives it.
+## An id is one of the people of the valley (Cast.WHO), or a hero's model (assets/chars/mh/<id>.gltf).
 
 const CELL := Vector2i(330, 560)
 
@@ -44,4 +44,5 @@ func _init() -> void:
 	quit()
 
 func _look(id: String) -> Dictionary:
+	if Cast.WHO.has(id): return Cast.look(id)
 	return {mh = id, sword = not ("crossbow" in OS.get_cmdline_user_args()), crossbow = "crossbow" in OS.get_cmdline_user_args(), female = id.ends_with("_f") or id in ["alchemist", "keeper"], robe = Color("5f8f80"), trim = Color("1d4446"), path = id.trim_prefix("mc_").trim_suffix("_f") if id.begins_with("mc_") and not "fighter" in id else ""}

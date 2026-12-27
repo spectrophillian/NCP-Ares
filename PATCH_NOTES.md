@@ -2,6 +2,25 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 27 December 2026, seventh update: A new cast
+
+**New**
+- Everyone in the valley has a new body: 50 people and 3 foxes, made one by one in the style of the heroes. Bandits, cultivators, wraiths, bosses, guards, the elders and disciples of every hall, the traders of Red Lantern Market and the villagers all have their own face, clothes and hair, with robes, coats, capes and ponytails that move.
+- Villagers look like what they are: a granny is a granny, a woodcutter wears a work vest. Their clothes come in seven plant-dye colours.
+- The Nine-Tailed Matriarch has all nine tails.
+- The garrison of the Long Wall takes up arms against demonic cultivators. Soldiers and the captain fight hand to hand, sentries shoot crossbows from the wall. They stand down when you leave, and the fallen are relieved after three minutes. Killing them is infamy, not renown.
+
+**Changed**
+- The new characters are lighter to draw than the old ones: a group of twelve takes half the triangles and a seventh of the draw calls, and a new foe appears without a hitch (0.4 ms instead of 3.5).
+- The coloured glow around bosses and demonic cultivators is a thin edge now, so you can see what they wear. The red warning before a blow is as bright as before.
+- Elders and disciples who stand and talk carry their sword in a scabbard on the back, instead of folding their arms around a drawn blade.
+- The new Android build is `APK-BUILD-12`.
+
+**Fixed**
+- Putting the sword away in the middle of a swing no longer breaks the blow.
+- The Nine-Tailed Matriarch's strike after appearing behind you no longer breaks off halfway.
+- On a phone or tablet with a gamepad connected, the on-screen stick no longer lets go by itself.
+
 ## 27 December 2026, sixth update: Shaolin bare hands
 
 **New**

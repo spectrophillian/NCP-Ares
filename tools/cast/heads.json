@@ -1,0 +1,42 @@
+{
+ "banditking": {
+  "tris": 2.5,
+  "paint": 1.8,
+  "hair": true,
+  "oval": 1.05
+ },
+ "fangelder": {
+  "tris": 2.5,
+  "paint": 1.8,
+  "hair": true,
+  "oval": 1.08
+ },
+ "beast_master": {
+  "tris": 2.5,
+  "paint": 1.8,
+  "holes": 300,
+  "hair": true
+ },
+ "beast_f": {
+  "tris": 2.5,
+  "paint": 1.8,
+  "holes": 330,
+  "hair": true,
+  "oval": 0.8
+ },
+ "merchant": {
+  "tris": 2.5,
+  "paint": 1.8
+ },
+ "farmer_f": {
+  "tris": 2.5,
+  "paint": 1.8
+ },
+ "worker_m": {
+  "tris": 2.5,
+  "paint": 1.8,
+  "holes": 205,
+  "hair": true,
+  "oval": 1.12
+ }
+}

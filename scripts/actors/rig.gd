@@ -108,7 +108,8 @@ var _last_rm := Vector2.ZERO
 var look := {}
 var is_hero := false
 var practice_uniform := false
-var textured := false   # an imported model (mc_*) with its hair and clothes in one painted mesh
+var textured := false   # an imported model (mc_*, nc_*) with its hair and clothes in one painted mesh
+var is_cast := false    # one of the people of the valley (nc_*, see cast.gd): lighter than a hero, with a shader of its own
 var is_mh := false   # a MakeHuman body (real skin, eyes and hair) instead of the mannequin
 var head_off := Vector3.ZERO   # MakeHuman head bones sit higher in the skull: shift head attachments to match
 var head_pts := PackedVector3Array()   # head vertices in the Head attachment frame (for fitting beards)
@@ -141,8 +142,9 @@ func setup(l: Dictionary) -> void:
 	if mh == "" or "nomh" in OS.get_cmdline_user_args() or not ResourceLoader.exists(path):
 		mh = ""; path = "res://assets/chars/Mannequin_F.glb" if l.get("female", false) else "res://assets/chars/UAL2.glb"
 	is_mh = mh != ""
-	textured = mh.begins_with("mc_")
-	is_hero = mh.begins_with("hero_") or textured
+	is_cast = mh.begins_with("nc_")
+	is_hero = mh.begins_with("hero_") or mh.begins_with("mc_")
+	textured = mh.begins_with("mc_") or is_cast
 	practice_uniform = mh.begins_with("hero_") or mh.begins_with("disciple")
 	model = ((_models[mh] if _models.has(mh) else load(path)) as PackedScene).instantiate()
 	model.rotation.y = PI
@@ -172,7 +174,7 @@ func setup(l: Dictionary) -> void:
 	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
 	_dress(l)
 	# clothes are layers a few millimetres apart: at the world's coarse detail setting the one beneath pokes through as grey patches
-	for g: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false): g.lod_bias = 5.0 if is_hero or textured else 2.0
+	for g: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false): g.lod_bias = 3.0 if is_cast else (5.0 if is_hero else 2.0)
 	if (garments or textured) and not "nocloth" in OS.get_cmdline_user_args():
 		cloth = ClothSim.new()
 		cloth.long_robe = textured
@@ -198,6 +200,13 @@ func _dress(l: Dictionary) -> void:
 	if is_mh:
 		var bm := body.mesh.surface_get_material(0) as BaseMaterial3D
 		if bm: skin_tex = bm.albedo_texture
+	if is_cast:   # everything they wear is in the paint
+		body_mat = ShaderMaterial.new(); body_mat.shader = preload("res://shaders/cast.gdshader"); body_mat.set_shader_parameter("skin_tex", skin_tex)
+		body_mat.set_shader_parameter("glow", l.get("glow", 0.0)); body_mat.set_shader_parameter("dye", l.get("dye", Color.WHITE)); body_mat.set_shader_parameter("dyed", l.get("dyed", 0.0))
+		if l.has("aura"): body_mat.set_shader_parameter("aura_col", l.aura[0]); body_mat.set_shader_parameter("aura", l.aura[1])
+		body.material_override = body_mat; mats.append(body_mat); _arm(l)
+		return
+	if is_mh:
 		_mh_parts(parts, body, l)
 		head_off = _measure_head(body)
 	body_mat = ShaderMaterial.new(); body_mat.shader = preload("res://shaders/character.gdshader")
@@ -303,7 +312,10 @@ func _dress_head(l: Dictionary, hm: Material, hair: Color, trim: Color) -> void:
 		for s: float in [-1.0, 1.0]:
 			var e := SphereMesh.new(); e.radius = 0.016; e.height = 0.02
 			_pm("Head", e, Mats.glow(Color("ff2a2a"), 6.0, 1.0, false), Basis.IDENTITY, Vector3(s * 0.035, 0.095, 0.11))
-	# weapons
+	_arm(l)
+
+## What they hold, and what hangs across their back.
+func _arm(l: Dictionary) -> void:
 	if l.get("sword", false):
 		weapon = _part(_attach("RightHand"), Rig.jian(), null, Transform3D.IDENTITY)
 		_orient_weapon(weapon)
@@ -313,7 +325,7 @@ func _dress_head(l: Dictionary, hm: Material, hair: Color, trim: Color) -> void:
 	elif l.get("crossbow", false):
 		weapon = _part(_attach("RightHand"), Crossbow.build(), null, Transform3D.IDENTITY)
 		_orient_weapon(weapon)
-	if weapon and l.get("back_weapon", false):
+	if weapon and (l.get("back_weapon", false) or l.get("sheathed", false)):
 		# the same blade in a scabbard across the back: hilt over the right shoulder, tip at the left hip
 		var bw := Rig.jian() if l.get("sword", false) else Rig.saber(l.get("blade_scale", 1.0))
 		bw.add_child(Blades.scabbard() if l.get("sword", false) else Blades.dao_scabbard())

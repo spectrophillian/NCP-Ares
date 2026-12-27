@@ -3,6 +3,7 @@ func _walk(d: String, out: Array):
 	for f in DirAccess.get_files_at(d): if f.ends_with(".gd"): out.append(d.path_join(f))
 	for s in DirAccess.get_directories_at(d): _walk(d.path_join(s), out)
 func _init():
+	await process_frame   # the game's globals (G, Sfx) exist from the first frame
 	var files := []; _walk("res://scripts", files)
 	for f in files:
 		var s = load(f)

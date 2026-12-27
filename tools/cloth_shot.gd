@@ -11,11 +11,8 @@ func _init():
 	var looks := {
 		hero_m = {mh = "hero_m", robe = Color("5f8f80"), trim = Color("1d4446"), sword = true},
 		hero_f = {mh = "hero_f", female = true, robe = Color("dfe3dc"), trim = Color("1c6f7d"), sword = true},
-		elder = {mh = "elder", robe = Color("e9e4d6"), trim = Color("1c4f5d"), hair = Color("dcd8cf"), beard = true, crown = true},
-		keeper = {mh = "keeper", female = true, robe = Color("8a7458"), trim = Color("3b2c1f"), hair = Color("2a221c")},
-		bandit = {mh = "bandit", robe = Color("6e5238"), trim = Color("2e241c"), pants = Color("4a4038"), hat = "band", saber = true},
-		boss = {mh = "boss", robe = Color("8e1a12"), trim = Color("1d1414"), pants = Color("1d1414"), hair = Color("e8e4da"), beard = true, saber = true, crown = true},
 	}
+	for id: String in Cast.WHO: looks[id] = Cast.look(id)
 	var ids: Array = Array(OS.get_cmdline_user_args())
 	var cam := Camera3D.new(); root.add_child(cam); cam.fov = 40
 	var rigs := []

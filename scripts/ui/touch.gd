@@ -427,6 +427,7 @@ func _process(dt: float) -> void:
 	if _inset_t <= 0.0: _inset_t = 1.0; _read_inset()
 	var play := playing()
 	if not play: release_all(); drawer = false
+	for k in fingers: if fingers[k].role == "stick": _steer(fingers[k].last)   # a connected gamepad's stick lets go of actions held by code
 	for k in fingers:
 		var f: Dictionary = fingers[k]
 		f.t += dt

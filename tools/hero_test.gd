@@ -53,15 +53,6 @@ func _init() -> void:
 							quit(1)
 							return
 			print("PASS ", id)
-	for id in ["disciple_m", "disciple_m2", "disciple_f"]:
-		var disciple = load("res://scripts/actors/rig.gd").new()
-		root.add_child(disciple)
-		disciple.setup({mh = id, female = id == "disciple_f"})
-		if not check_uniform(disciple, id):
-			quit(1)
-			return
-		print("PASS ", id)
-		disciple.queue_free()
 	quit()
 
 func check_uniform(rig, id: String) -> bool:

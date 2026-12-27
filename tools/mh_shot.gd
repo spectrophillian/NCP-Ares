@@ -14,20 +14,8 @@ func _init():
 	sun.shadow_enabled = true
 	root.add_child(sun)
 	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(30, 30); fl.mesh = pm; root.add_child(fl)
-	var looks := {
-		disciple_m = {mh = "disciple_m", robe = Color("8d7a5c"), trim = Color("4a3526"), sword = true},
-		disciple_f = {mh = "disciple_f", female = true, robe = Color("5f8f80"), trim = Color("1d4446"), sword = true},
-		elder = {mh = "elder", robe = Color("e9e4d6"), trim = Color("1c4f5d"), hair = Color("dcd8cf"), beard = true, crown = true},
-		archivist = {mh = "archivist", robe = Color("3e5a6e"), trim = Color("1a2630"), hair = Color("5a5550"), beard = true},
-		alchemist = {mh = "alchemist", female = true, robe = Color("7a4a2a"), trim = Color("2e1e14"), hair = Color("3a3028")},
-		keeper = {mh = "keeper", female = true, robe = Color("8a7458"), trim = Color("3b2c1f"), hair = Color("2a221c"), robe_len = 0.9},
-		bandit = {mh = "bandit", robe = Color("6e5238"), trim = Color("2e241c"), pants = Color("4a4038"), hat = "band", saber = true, robe_len = 0.42, sleeves = false},
-		demon = {mh = "demon", robe = Color("3f1428"), trim = Color("b9301f"), pants = Color("22141a"), hat = "demon", mask = true, flare = 0.4, robe_len = 0.95},
-		boss = {mh = "boss", robe = Color("8e1a12"), trim = Color("1d1414"), pants = Color("1d1414"), hair = Color("e8e4da"), beard = true, saber = true, blade_scale = 1.45, crown = true},
-		old_m = {robe = Color("5f8f80"), trim = Color("1d4446"), sword = true},
-	}
-	looks.disciple_m2 = looks.disciple_m.duplicate()
-	looks.disciple_m2.mh = "disciple_m2"
+	var looks := {old_m = {robe = Color("5f8f80"), trim = Color("1d4446"), sword = true}}
+	for id: String in Cast.WHO: looks[id] = Cast.look(id)
 	for female in [false, true]:
 		for path in ["", "righteous", "demonic", "beast"]:
 			var look := Outfits.hero_look(female, path, "", {trim = Color("1c6f7d")})

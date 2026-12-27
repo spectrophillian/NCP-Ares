@@ -61,7 +61,7 @@ Add `--headless --audio-driver Dummy --fixed-fps 60 --path .` to the first two k
 |---|---|
 | `-s tools/<name>.gd` | `leap_test`, `valley_test`, `sights_test` (parts `sights`, `sects`, `ground`), `roads_test` (parts `walk`, `rest`), `wall_test` (the Long Wall walked end to end, the market's streets), `grounds_test`, `azure_sect_test`, `isles_window`, `gait_test`, `hero_test` |
 | `-- run=<name>` | `body_test`, `seal_test`, `regen_test` (add `part=kills`, `part=0`, `part=50` or `part=100` to run its parts side by side), `quest_test`, `travel_test`, `blade_test`, `lake_test`, `valley_fight` |
-| `-- run=<name>`, needs a display | `moves_test`, `bug_test`; `perf` (frame times per place), `draw_census` (what is drawn, by distance), `place_shot`, `vista_shot`, `map_shot`, `sword_shot` (pictures) |
+| `-- run=<name>`, needs a display | `cast_test`, `garrison_test`, `moves_test`, `bug_test`; `perf` (frame times per place), `draw_census` (what is drawn, by distance), `place_shot`, `vista_shot`, `map_shot`, `sword_shot` (pictures) |
 | `-- autotest fast`, needs a display | a scripted play-through, pictures in `shots/play_*.png` |
 
 ## Saves
@@ -86,9 +86,9 @@ It exports from a mirror in `~/.cache/ncp-android/project` with phone-sized text
 
 ## Characters
 
-The players and disciples wear single-layer practice tunics, rolled or bound sleeves, tied sashes and loose trousers. The crossing lapel and peak emblem are drawn directly on the tunic in `shaders/fabric.gdshaderinc`. The travel outfits take their accents from the realm. The righteous path uses longer white uniforms, the demonic path uses raised collars and uneven hems, and the beast path uses short hunting tunics and shin wraps.
+The MakeHuman players (`hero_*`) wear single-layer practice tunics, rolled or bound sleeves, tied sashes and loose trousers. The crossing lapel and peak emblem are drawn directly on the tunic in `shaders/fabric.gdshaderinc`. The travel outfits take their accents from the realm. The righteous path uses longer white uniforms, the demonic path uses raised collars and uneven hems, and the beast path uses short hunting tunics and shin wraps.
 
-For the eight player outfits and three disciples, `tools/makehuman/portrait.py` sculpts the face around the fitted eyes before Blender reduces the visible body mesh. The head and neck share one continuous surface. Painted vertex colours shade the sockets, lips and hairline over the skin texture. The swept hair and loose temple strands are built in `hair.py`. Run `godot --headless --path . -s tools/hero_test.gd` to check the imported uniforms and player animations.
+For the eight `hero_*` outfits, `tools/makehuman/portrait.py` sculpts the face around the fitted eyes before Blender reduces the visible body mesh. The head and neck share one continuous surface. Painted vertex colours shade the sockets, lips and hairline over the skin texture. The swept hair and loose temple strands are built in `hair.py`. Run `godot --headless --path . -s tools/hero_test.gd` to check the imported uniforms and player animations.
 
 The heroes without a path are `mc_fighter` (male) and `mc_fighter_f` (female): Meshy AI models of 25k triangles, fitted with the game's skeleton, separate fingers, moving coat panels and a ponytail by `tools/meshy/rig_fighters.py`. Setting `Outfits.MALE_DEFAULT` or `FEMALE_DEFAULT` to `""` goes back to `hero_m` / `hero_f`. The earlier pair (`mc_cultivator`, `mc_cultivator_f`) is kept in `art_source/meshy_v1`.
 
@@ -97,7 +97,16 @@ Heroes on a path are `mc_righteous`, `mc_beast` and `mc_demonic` (`_f` for women
 Walking, running, idling, guarding and fighting are motion capture of real people, converted by `tools/mocap` (`clips.py` -> `clips.json` -> `tools/build_mocap.gd` -> `assets/chars/mocap.res`), laid over the UAL library under the same clip names and with the same hit moments. Clips ending in `_F` (women) or `_M` (male heroes) are their own versions, from the Meshy exports in `tools/mocap/meshy` and `meshy_m`; `Rig.own()` picks them. `Rig.gait()` matches the stride to the body's speed. `tools/motion_shot.gd` draws film strips.
 Motion credits: Open Motion Project by ACCAD / The Ohio State University (CC BY 3.0, adapted). Other data used in this project was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. The CMU recordings may be used in a game but not resold as data.
 
-The cast lives in `assets/chars/mh/` (one `.gltf` per character, shared textures in `tex/`). To change or add one:
+### The people of the valley (`nc_*`)
+Everyone who is not the player has a model of their own in `assets/chars/mh/nc_<id>.gltf`: about 12,000 triangles, one surface, one 1024 px sheet that holds body, clothes, hair and headgear. `scripts/actors/cast.gd` says who wears which model, what they hold, how tall they are and which glow they have; `Cast.look("<id>")` gives the look for `Rig.setup()`. `Cast.villager()` picks a body that suits a trade and dyes the clothes: vertex colour red marks the cloth that `shaders/cast.gdshader` may dye. The foxes are `assets/chars/nc_<fox>.glb`.
+
+`tools/cast` makes them (see its README): a drawing made from one of the heroes, a dense 3D model of that drawing, then `build.py` reduces it to 12,000 triangles (more on face and hands), unwraps it and paints it from the drawing and three painted views, and `rig.py` puts it on the game's skeleton with weights lent by the hero it was drawn from. Robes and coats hang on twelve `cl_skirt` chains, long hair on `cl_hair0`, both moved by `ClothSim`.
+
+Twelve foes seven metres away, shadows included (`tools/cast/cost.gd`): 222,000 triangles and 94 draw calls; the MakeHuman cast took 418,000 and 638. Putting one in the world takes 0.4 ms instead of 3.5.
+`-- run=cast_test [out=<png>] [people] [warn]` checks every body, clip and move and draws them all on one sheet.
+
+### The MakeHuman cast
+The first cast is kept in `art_source/npc_cast_v1` and is no longer in the game (its README tells how to bring it back); the outfits `hero_*` below still live in `assets/chars/mh/` (one `.gltf` per character, shared textures in `tex/`). To change or add one:
 1. Edit the `CAST` table in `tools/makehuman/build_chars.py` (body macros, skin, brows, eye colour), the
    `HAIR` table (style and beard) and `OUTFIT` (clothes).
 2. `blender -b -P tools/makehuman/build_chars.py -- <id> [<id>...]` (no ids rebuilds everyone).
@@ -137,7 +146,7 @@ The whole game is built to look like a gritty early-2000s PS2 action game:
   Tree leaves are muted, with no normal maps or translucency.
 - **Water:** a murky translucent plane with scrolling ridged ripples, a flat sky sheen, grey bank foam and
   depth-darkening.
-- **Characters:** heroes use about 20–22k triangles, disciples about 13k, and most other characters about 6–8k.
+- **Characters:** heroes use about 25k triangles, everyone else about 12k in a single surface. The notes below are about the MakeHuman models:
   - the visible body including the head uses about 4,900 triangles for players and 3,200 for disciples. Other NPCs use MakeHuman's low-poly proxy mesh (`male1591` / `female1605`, ~2.8k triangles). The
     clothes are still tailored on the full base mesh, and the skin they always cover is dropped from the
     proxy. Under long robes and skirts that includes the legs; those characters wear knee boots instead.

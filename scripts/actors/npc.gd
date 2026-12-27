@@ -23,7 +23,9 @@ func setup(npc_id: String, xf: Transform3D, look: Dictionary, name_text: String,
 	if ROLES.has(id): _add_marker(ROLES[id])
 
 func _embody() -> void:
-	rig = Rig.new(); add_child(rig); rig.setup(worn)
+	var at_ease := talk and duty.is_empty() and idle in ["Idle", "Idle_FoldArms", "Idle_Talking"]   # a blade in the hand would stick up past the face
+	if at_ease: worn = worn.duplicate(); worn.sheathed = true
+	rig = Rig.new(); add_child(rig); rig.setup(worn); if at_ease: rig.set_sheathed(true)
 	rig.rotation.y = PI; rig.play(idle, 0.0)
 
 ## NPCs with a purpose wear a floating marker: [glyph, role, colour].

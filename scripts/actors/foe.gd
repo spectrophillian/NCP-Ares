@@ -116,85 +116,34 @@ func setup(kind: String, level: int, at: Vector3, zone_id := "", body: Rig = nul
 	collision_layer = 4; collision_mask = 1
 	if body: rig = body; size = body.look.get("scale", 1.0)
 	match kind if body == null else "":
-		"rogue":
-			make_rig({mh = "disciple_m2", robe = Color("4a5a4c"), trim = Color("7a1e14"), pants = Color("2a2a26"), sword = true, robe_len = 0.75})
-		"assassin":
-			make_rig({mh = "disciple_f", female = true, robe = Color("1a1a20"), trim = Color("3a3a48"), pants = Color("141418"), mask = true, saber = true, robe_len = 0.5, sleeves = false})
-		"blood":
-			make_rig({mh = "demon", robe = Color("5a0c14"), trim = Color("1a0608"), pants = Color("220a0c"), hat = "demon", mask = true, flare = 0.3, robe_len = 0.95})
-			rig.set_param("aura_col", Color("c01830")); rig.set_param("aura", 0.4)
-		"tiger":
-			make_rig({mh = "bandit", robe = Color("8a6a2a"), trim = Color("2a1a0a"), pants = Color("3a2a1a"), hat = "band", saber = true, blade_scale = 1.3, scale = 1.3, robe_len = 0.5, sleeves = false, skin = Color("b07a50")})
-			rig.set_param("aura_col", Color("ffb040")); rig.set_param("aura", 0.35)
-		"master":
-			make_rig({mh = "archivist", robe = Color("2a3a5a"), trim = Color("c0a040"), pants = Color("1a2030"), hair = Color("3a3530"), beard = true, sword = true, crown = true, scale = 1.15})
-			rig.set_param("aura_col", Color("7fa0ff")); rig.set_param("aura", 0.45)
-		"ember", "frost":
-			var fire := kind == "ember"
-			make_rig({mh = "boss", robe = Color("b0401a") if fire else Color("c8dcec"), trim = Color("2a0a04") if fire else Color("1a3a5a"), pants = Color("2a1410") if fire else Color("2a3a4a"),
-				hair = Color("1a1410") if fire else Color("eef4ff"), saber = true, blade_scale = 1.5, scale = 1.45, long_hair = true, mask = true})
-			rig.set_param("aura_col", Color("ff6a1a") if fire else Color("8fd8ff")); rig.set_param("aura", 0.7)
-		"riverblade":
-			make_rig({mh = "disciple_m2", robe = Color("6a1018"), trim = Color("1a0608"), pants = Color("2a0c10"), saber = true, robe_len = 0.8, hair = Color("120c0c")})
-			rig.set_param("aura_col", Color("c01830")); rig.set_param("aura", 0.2)
-		"fang":
-			make_rig({mh = "bandit", robe = Color("5a5a3a"), trim = Color("c08a2a"), pants = Color("2a2a1e"), hat = "band", sword = true, robe_len = 0.5, sleeves = false, skin = Color("a8744c"), scale = 1.08})
-		"enforcer":
-			make_rig({mh = "disciple_m", robe = Color("e8e4d8"), trim = Color("2a6a8a"), pants = Color("c8c4b8"), sword = true, robe_len = 0.85, crown = true})
-			rig.set_param("aura_col", Color("9fe0ff")); rig.set_param("aura", 0.2)
-		"banditking":
-			make_rig({mh = "bandit", robe = Color("4a2a1a"), trim = Color("c08a2a"), pants = Color("2a1a10"), hat = "band", saber = true, blade_scale = 1.4, scale = 1.35, robe_len = 0.55, sleeves = false, skin = Color("a8744c"), beard = true})
-			rig.set_param("aura_col", Color("ffb040")); rig.set_param("aura", 0.4)
-		"demonlord":
-			make_rig({mh = "demon", robe = Color("2a0a1a"), trim = Color("ff3a2a"), pants = Color("140810"), hat = "demon", mask = true, flare = 0.5, robe_len = 1.0, scale = 1.4})
-			rig.set_param("aura_col", Color("ff2a3a")); rig.set_param("aura", 0.75)
-		"riverpatriarch":
-			make_rig({mh = "boss", robe = Color("7a0a14"), trim = Color("1a0406"), pants = Color("2a0a0c"), hair = Color("2a1a1a"), saber = true, blade_scale = 1.4, scale = 1.35, long_hair = true, beard = true})
-			rig.set_param("aura_col", Color("c01830")); rig.set_param("aura", 0.7)
-		"fangelder":
-			make_rig({mh = "bandit", robe = Color("3a3a2a"), trim = Color("d0a040"), pants = Color("1e1e14"), hat = "band", sword = true, blade_scale = 1.3, scale = 1.4, robe_len = 0.6, sleeves = false, skin = Color("a06a44"), beard = true})
-			rig.set_param("aura_col", Color("e0c060")); rig.set_param("aura", 0.55)
-		"guard":
-			make_rig({mh = "disciple_m", robe = Color("38506e"), trim = Color("16202c"), pants = Color("2a3038"), hat = "douli", saber = true, robe_len = 0.6, skin = Color("c99a72")})
-		"bandit":
-			make_rig({mh = "bandit", robe = Color("6e5238"), trim = Color("2e241c"), pants = Color("4a4038"), hat = "band", saber = true, robe_len = 0.42, sleeves = false, skin = Color("b9855e")})
-		"demon":
-			make_rig({mh = "demon", robe = Color("3f1428"), trim = Color("b9301f"), pants = Color("22141a"), hat = "demon", mask = true, flare = 0.4, robe_len = 0.95})
-			rig.set_param("aura_col", Color("ff2a3a")); rig.set_param("aura", 0.5)
-		"boss":
-			make_rig({mh = "boss", robe = Color("8e1a12"), trim = Color("1d1414"), pants = Color("1d1414"), hair = Color("e8e4da"), beard = true, saber = true, blade_scale = 1.45, scale = 1.4, long_hair = true, crown = true})
-			rig.set_param("aura_col", Color("ff3a1a")); rig.set_param("aura", 0.6)
-		"fox", "frostfox", "foxqueen":
-			_make_fox()
-			if kind == "foxqueen":
-				fox.scale *= 1.9
-				fox_mat.albedo_color = Color("f8e8d0"); fox_mat.emission = Color("ff9a3a"); fox_mat.emission_energy_multiplier = 0.5
-			if kind == "frostfox":
-				fox.scale *= 1.25
-				fox_mat.albedo_color = Color("eef6ff"); fox_mat.emission = Color("8fd8ff"); fox_mat.emission_energy_multiplier = 0.6
-		"icewraith":
-			make_rig({mh = "demon", robe = Color("bcd4e6"), trim = Color("3a5a7a"), pants = Color("6a8aa0"), hat = "demon", mask = true, flare = 0.5, robe_len = 1.0, hair = Color("eef4ff")})
-			rig.set_param("aura_col", Color("8fd8ff")); rig.set_param("aura", 0.55)
+		"fox", "frostfox", "foxqueen": _make_fox(kind)
+		"": pass
+		_: make_rig(Cast.look(kind, randi()))
 	make_shape(0.45 if fox else 0.35, 1.0 if fox else 1.75)
 	global_position = at
 
 func _ready() -> void:
 	if rig: rig.play("Idle", 0.0)
 
-func _make_fox() -> void:
-	fox = (load("res://assets/chars/Fox.glb") as PackedScene).instantiate()
-	fox.scale = Vector3.ONE * 0.0115
+## The foxes: painted bodies of their own on one skeleton. [size, glow, how strongly]
+const FOXES := {"fox": [1.0, Color("6fb8ff"), 0.0], "frostfox": [1.25, Color("8fd8ff"), 0.08], "foxqueen": [1.9, Color("ff9a3a"), 0.05]}
+func _make_fox(kind: String) -> void:
+	var f: Array = FOXES[kind]
+	fox = (load("res://assets/chars/nc_%s.glb" % kind) as PackedScene).instantiate()
+	fox.scale = Vector3.ONE * 0.0115 * f[0]
 	add_child(fox)
 	fox_anim = fox.find_children("*", "AnimationPlayer", true, false)[0]
 	for n in ["Survey", "Walk", "Run"]:
 		var an := fox_anim.get_animation(n); an.loop_mode = Animation.LOOP_LINEAR
 	var mi: MeshInstance3D = fox.find_children("*", "MeshInstance3D", true, false)[0]
+	mi.lod_bias = 3.0
 	fox_mat = (mi.mesh.surface_get_material(0) as StandardMaterial3D).duplicate()
-	fox_mat.albedo_color = Color("dde6ee"); fox_mat.roughness = 0.85
-	fox_mat.rim_enabled = true; fox_mat.rim = 0.6; fox_mat.rim_tint = 0.2
-	fox_mat.emission_enabled = true; fox_mat.emission = Color("6fb8ff"); fox_mat.emission_energy_multiplier = 0.0
+	fox_mat.roughness = 0.9; fox_mat.metallic_specular = 0.1
+	fox_mat.rim_enabled = true; fox_mat.rim = 0.35; fox_mat.rim_tint = 0.3
+	fox_mat.emission_enabled = true; fox_mat.emission = f[1]; fox_mat.emission_energy_multiplier = f[2]; _calm = [f[1], f[2]]
 	mi.material_override = fox_mat
 	fox_anim.play("Survey")
+var _calm := [Color("6fb8ff"), 0.0]   # a fox's own shine, between threats
 
 func fplay(n: String, speed := 1.0) -> void:
 	if fox_anim.current_animation != n: fox_anim.play(n, 0.2)
@@ -230,7 +179,7 @@ func _warn(k: float) -> void:
 	if k == _warn_shown: return
 	_warn_shown = k
 	if rig: rig.set_param("warn", k)
-	elif fox_mat: fox_mat.emission = Color("ff5030").lerp(Color("6fb8ff"), 1.0 - k); fox_mat.emission_energy_multiplier = k * 2.0
+	elif fox_mat: fox_mat.emission = (_calm[0] as Color).lerp(Color("ff5030"), k); fox_mat.emission_energy_multiplier = lerpf(_calm[1], 2.0, k)
 
 var _phase := 0
 ## The Crimson Elder fights in three phases: at 2/3 and 1/3 health he calls his blood disciples and his rage grows.
@@ -390,11 +339,12 @@ func _physics_process(dt: float) -> void:
 			match mv:
 				"chop", "swing":
 					Sfx.play("swing", -4.0, 0.85)
-					Fx.slash(chest(1.15), rig.global_basis, Color("ff9b78"), 1.9 * size, 2.2, 0.2)
+					Fx.slash(chest(1.15), rig.global_basis if rig else Basis(Vector3.UP, yaw + PI), Color("ff9b78"), 1.9 * size, 2.2, 0.2)
+					if fox: fplay("Run", 2.0)   # a fox snaps where a man would cut
 				"lunge": Sfx.play("dash", -4.0, 1.2); fplay("Run", 2.0)
 				"bolt" when type == "crossbow": play("Pistol_Shoot", 0.03, 1.0, true)
 				"bolt", "fan": play("Spell_Simple_Shoot", 0.05, 1.4, true)
-				"slam": play("Sword_Attack", 0.02, 1.5, true); rig.anim.seek(0.38, true)
+				"slam": play("Sword_Attack", 0.02, 1.5, true); if rig: rig.anim.seek(0.38, true)
 				"blink":
 					var behind := p.global_position - p.fwd() * 1.8
 					behind.y = maxf(Terrain.h(behind.x, behind.z), p.global_position.y - 0.5) + 0.1
@@ -499,7 +449,9 @@ func _physics_process(dt: float) -> void:
 	elif fox: fox.position.y = hop
 	if fox:
 		fox.rotation.y = yaw
-		flash = maxf(0.0, flash - dt * 5.0)
-		if flash > 0.0: fox_mat.emission = Color.WHITE; fox_mat.emission_energy_multiplier = flash * 2.0
+		if flash > 0.0:
+			flash = maxf(0.0, flash - dt * 5.0)
+			if flash > 0.0: fox_mat.emission = Color.WHITE; fox_mat.emission_energy_multiplier = flash * 2.0
+			else: var k := maxf(_warn_shown, 0.0); _warn_shown = -1.0; _warn(k)   # back to its own shine
 	else:
 		sync_rig(dt)

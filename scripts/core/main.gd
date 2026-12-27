@@ -31,19 +31,22 @@ const PAD := {
 const AXES := {move_l = [JOY_AXIS_LEFT_X, -1.0], move_r = [JOY_AXIS_LEFT_X, 1.0], move_f = [JOY_AXIS_LEFT_Y, -1.0], move_b = [JOY_AXIS_LEFT_Y, 1.0],
 	look_l = [JOY_AXIS_RIGHT_X, -1.0], look_r = [JOY_AXIS_RIGHT_X, 1.0], look_u = [JOY_AXIS_RIGHT_Y, -1.0], look_d = [JOY_AXIS_RIGHT_Y, 1.0]}
 
+## A test run binds no gamepad: Input.action_press lets go as soon as a plugged-in stick drifts.
 static func setup_input() -> void:
+	var pads := Engine.get_main_loop().get_script() == null and not Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("run=") or a == "autotest")
 	for a in KEYS:
 		if InputMap.has_action(a): InputMap.erase_action(a)
 		InputMap.add_action(a, 0.25)
 		for k in KEYS[a]:
 			var ev := InputEventKey.new(); ev.physical_keycode = k; ev.location = KEY_LOCATION_LEFT if k == KEY_ALT else KEY_LOCATION_UNSPECIFIED; InputMap.action_add_event(a, ev)
-		if PAD.has(a):
+		if pads and PAD.has(a):
 			var jb := InputEventJoypadButton.new(); jb.button_index = PAD[a]; InputMap.action_add_event(a, jb)
-		if AXES.has(a):
+		if pads and AXES.has(a):
 			var ja := InputEventJoypadMotion.new(); ja.axis = AXES[a][0]; ja.axis_value = AXES[a][1]; InputMap.action_add_event(a, ja)
 	var lm := InputEventMouseButton.new(); lm.button_index = MOUSE_BUTTON_LEFT; InputMap.action_add_event("atk", lm)
 	var rm := InputEventMouseButton.new(); rm.button_index = MOUSE_BUTTON_RIGHT; InputMap.action_add_event("guard", rm)
 	var mm := InputEventMouseButton.new(); mm.button_index = MOUSE_BUTTON_MIDDLE; InputMap.action_add_event("lock", mm)
+	if not pads: return
 	var lt := InputEventJoypadMotion.new(); lt.axis = JOY_AXIS_TRIGGER_LEFT; lt.axis_value = 1.0; InputMap.action_add_event("guard", lt)
 	var rt := InputEventJoypadMotion.new(); rt.axis = JOY_AXIS_TRIGGER_RIGHT; rt.axis_value = 1.0; InputMap.action_add_event("q", rt)
 
@@ -100,30 +103,25 @@ func _ready() -> void:
 		var at: Node = load("res://tools/autotest.gd").new(); at.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(at)
 
 func _spawn_npcs() -> void:
-	var looks := {
-		elder = [{mh = "elder", robe = Color("e9e4d6"), trim = Color("1c4f5d"), hair = Color("dcd8cf"), beard = true, crown = true, long_hair = true, sword = false}, "Elder Wen", "Idle_FoldArms", true],
-		alchemist = [{mh = "alchemist", robe = Color("7a4a2a"), trim = Color("2e1e14"), hair = Color("3a3028"), female = true, sword = false}, "Alchemist Lu", "Idle", true],
-		archivist = [{mh = "archivist", robe = Color("3e5a6e"), trim = Color("1a2630"), hair = Color("5a5550"), beard = true, sword = false}, "Archivist Shen", "Idle_FoldArms", true],
-		gate = [{mh = "disciple_m2", robe = Color("5f8f80"), trim = Color("1d4446"), sword = true}, "Gate Disciple Han", "Sword_Idle", true],
-		smith = [{mh = "disciple_m", robe = Color("5a4636"), trim = Color("2a2018"), pants = Color("3a3028"), sleeves = false, sword = false, robe_len = 0.45, skin = Color("b9855e")}, "Forge-master Bo", "Idle_FoldArms", true],
-		veiled = [{mh = "bandit", robe = Color("1e1418"), trim = Color("6a1020"), pants = Color("140c10"), hat = "douli", mask = true, sword = false, robe_len = 0.95}, "The Veiled Man", "Idle_FoldArms", true],
-		herbmaster = [{mh = "disciple_f", robe = Color("5a7a4a"), trim = Color("2a3a20"), hair = Color("2a2018"), female = true, sword = false, robe_len = 0.85, hat = "douli"}, "Herb-mistress Yun", "Idle_Talking", true],
-		keeper = [{mh = "keeper", robe = Color("8a7458"), trim = Color("3b2c1f"), hair = Color("2a221c"), female = true, sword = false, robe_len = 0.9}, "Tea-house Keeper Mei", "Idle_Talking", true],
+	var looks := {   # name, stance, whether they talk
+		elder = ["Elder Wen", "Idle_FoldArms", true], alchemist = ["Alchemist Lu", "Idle", true], archivist = ["Archivist Shen", "Idle_FoldArms", true],
+		gate = ["Gate Disciple Han", "Sword_Idle", true], smith = ["Forge-master Bo", "Idle_FoldArms", true], veiled = ["The Veiled Man", "Idle_FoldArms", true],
+		herbmaster = ["Herb-mistress Yun", "Idle_Talking", true], keeper = ["Tea-house Keeper Mei", "Idle_Talking", true],
 	}
 	for id in looks:
 		if not world.npc_spots.has(id): continue
 		var n := Npc.new(); n.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(n)
-		n.setup(id, world.npc_spots[id], looks[id][0], looks[id][1], looks[id][2], looks[id][3])
+		n.setup(id, world.npc_spots[id], Cast.look(id), looks[id][0], looks[id][1], looks[id][2])
 		npcs.append(n)
 	for f in world.folk:
 		var n := Npc.new(); n.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(n)
-		n.setup(f.id, f.xf, f.look, f.name, f.anim, true); n.duty = f.get("duty", {})
+		n.duty = f.get("duty", {}); n.setup(f.id, f.xf, f.look, f.name, f.anim, true)
 		npcs.append(n)
 	for i in 4:
 		var k := "disciple%d" % i
 		if not world.npc_spots.has(k): continue
 		var n := Npc.new(); n.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(n)
-		n.setup(k, world.npc_spots[k], {mh = ["disciple_m", "disciple_f", "disciple_m2", "disciple_m"][i], robe = Color("8d7a5c") if i % 2 else Color("5f8f80"), trim = Color("4a3526") if i % 2 else Color("1d4446"), sword = true, female = i == 1}, "", "Sword_Idle", false)
+		n.setup(k, world.npc_spots[k], Cast.look("disciple_f" if i % 2 else "disciple_m"), "", "Sword_Idle", false)
 		npcs.append(n)
 
 # ───────────── flow ─────────────
