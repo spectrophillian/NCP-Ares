@@ -476,10 +476,16 @@ const DARK := {
 		text = "Bandit blood is cheap but it is blood. Spill ten men's worth at the camp."},
 }
 
+## Renown earned grows by 0.01 with every major realm (×1 in the first, ×1.01 in the second).
+func renown_scale() -> float:
+	return 1.0 + 0.01 * realm()
+## Infamy grows faster: 0.5 more with every major realm (×1, ×1.5, ×2 ...).
+func infamy_scale() -> float:
+	return 1.0 + 0.5 * realm()
 ## What a kill does to your name. Cutting down the good (guards, the righteous) is infamy; every other foe earns renown.
 ## On the demonic path it earns far less, since renown eats away the infamy that path lives on.
 func kill_renown(foe: String) -> float:
-	var k := 1.0 + realm()
+	var k := infamy_scale()
 	if foe == "guard": return -20.0 * k
 	if foe == "enforcer": return -25.0 * k
 	if not Foe.TYPES.has(foe) or Foe.TYPES[foe].get("calm", false): return 0.0
@@ -489,7 +495,7 @@ func kill_renown(foe: String) -> float:
 	elif Foe.TYPES[foe].get("elite", false): x = 25.0 if not dark_path else 6.0
 	# the beast path earns more renown hunting the demonic sects
 	if path == "beast" and foe in ["blood", "riverblade", "demon", "master", "ember"]: x += 25.0
-	return x * k
+	return x * renown_scale()
 
 func on_kill(foe: String) -> void:
 	kills += 1
@@ -517,14 +523,14 @@ func mission_stones(m: Dictionary) -> int:
 func mission_merit(m: Dictionary) -> int:
 	return int(m.merit * (1 + realm() / 2))
 func mission_rep(m: Dictionary) -> float:
-	return 25.0 * m.merit * (1.0 + realm())
+	return 25.0 * m.merit * renown_scale()
 
 func dark_ready() -> bool:
 	return dark != "" and dark_n >= DARK[dark].count
 func dark_blood(m: Dictionary) -> int:
 	return int(m.blood * (1 + realm() / 2))
 func dark_rep(m: Dictionary) -> float:
-	return m.rep * (1.0 + realm())
+	return m.rep * infamy_scale()
 func dark_turn_in() -> Dictionary:
 	var m: Dictionary = DARK[dark]
 	gain_blood(dark_blood(m)); rep -= dark_rep(m); stones += mission_stones({stones = m.blood})
@@ -868,9 +874,9 @@ func beast_k() -> float:
 ## Strike down an innocent (demonic path only): villagers, sect disciples and righteous disciples.
 func on_innocent(kind: String) -> void:
 	var w: float = {innocent = 12.0, sect = 24.0, righteous = 36.0}.get(kind, 12.0)
-	rep -= w * (1.0 + realm())
+	rep -= w * infamy_scale()
 	var got := gain_blood(1.0 if kind == "innocent" else 2.0)
-	toast.emit("%s falls. Infamy +%s%s" % [{innocent = "An innocent", sect = "A sect disciple", righteous = "A righteous disciple"}.get(kind, "Someone"), fmt(w * (1.0 + realm())), "  ·  +%d blood stone%s" % [got, "" if got == 1 else "s"] if got > 0 else ""], Color("e0465a"))
+	toast.emit("%s falls. Infamy +%s%s" % [{innocent = "An innocent", sect = "A sect disciple", righteous = "A righteous disciple"}.get(kind, "Someone"), fmt(w * infamy_scale()), "  ·  +%d blood stone%s" % [got, "" if got == 1 else "s"] if got > 0 else ""], Color("e0465a"))
 	changed.emit()
 var pace := 1.0        # the share of your gained speed you choose to use (- and = keys), 0.01 to 1
 var sense_on := true   # Qi Sense switched on (K)

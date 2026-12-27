@@ -2,6 +2,13 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 27 December 2026, second update: Renown scaling
+
+**Changed**
+- Renown from enemies and missions now grows gently with your realm: ×1 in the first realm, ×1.01 in the second, and 0.01 more with every major realm after it. Before, every realm added a full ×1.
+- Infamy from guards, civilians and dark contracts grows half as fast: 0.5 more with every major realm instead of 1.
+- The new Android build is `APK-BUILD-7`.
+
 ## 27 December 2026: Renown and recovery
 
 **New**

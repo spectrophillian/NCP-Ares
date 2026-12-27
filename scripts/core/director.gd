@@ -176,7 +176,7 @@ func on_foe_killed(e: Foe) -> void:
 	if e.type == "boss": elite_dead["boss"] = G.time
 	elif e.stats.get("elite", false): elite_dead[e.zone] = G.time
 	var rn := G.kill_renown(e.type)
-	if rn > 0.0: Fx.say(e.chest(2.8), "+%s renown" % G.fmt(rn), Color("f0d890"), 18)
+	if rn > 0.0: Fx.say(e.chest(2.8), "+%s renown" % G.fmt(snappedf(rn, 0.1)), Color("f0d890"), 18)
 	if e.type == "boss": G.rep += rn; boss_t = 0.0; win(); return
 	G.on_kill(e.type)
 	G.add_mast(G.WEAPONS[G.cur_weapon()].mast, 3.0)

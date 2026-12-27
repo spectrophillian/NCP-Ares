@@ -27,6 +27,12 @@ func kills(p: Player, d: Node) -> void:
 			else: check("%s on the demonic path" % kind, x >= 0.0 and x <= 6.0, x)
 	G.path = ""
 	check("mission renown", is_equal_approx(G.mission_rep({merit = 3}), 75.0), G.mission_rep({merit = 3}))
+	for r: Array in [[0, 1.0], [1, 1.01], [10, 1.1], [1000, 11.0]]:
+		G.lvl = r[0] * 9; check("realm %d: renown x%.3f" % r, is_equal_approx(G.kill_renown("bandit"), 5.0 * r[1]) and is_equal_approx(G.mission_rep({merit = 3}), 75.0 * r[1]), "bandit %.3f, mission %.2f, guard %.0f" % [G.kill_renown("bandit"), G.mission_rep({merit = 3}), G.kill_renown("guard")])
+	for r: Array in [[0, 1.0], [1, 1.5], [10, 6.0]]:
+		G.lvl = r[0] * 9; G.rep = 0.0; G.on_innocent("innocent")
+		check("realm %d: infamy x%.1f" % r, is_equal_approx(G.kill_renown("guard"), -20.0 * r[1]) and is_equal_approx(G.kill_renown("enforcer"), -25.0 * r[1]) and is_equal_approx(G.rep, -12.0 * r[1]) and is_equal_approx(G.dark_rep(G.DARK.guards), 300.0 * r[1]), "guard %.0f, innocent %.0f, contract %.0f" % [G.kill_renown("guard"), G.rep, G.dark_rep(G.DARK.guards)])
+	G.lvl = 0
 	G.rep = 0.0
 	var e: Foe = d.spawn("bandit", p.global_position + Vector3(2, 0, 0), 0, "")
 	d.hurt_foe(e, 1000.0, 1.0, p.global_position, true); await wait(0.2)

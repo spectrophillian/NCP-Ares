@@ -379,7 +379,7 @@ func _ready() -> void:
 		print("guard: calm with no path %s, hunts the demonic %s" % [calm_ok, gz.awake])
 		G.path = pk; gz.awake = false; gz.s = "idle"; tp(p, 0, 60)
 	var rp0 := G.rep; G.on_kill("bandit"); var rp1 := G.rep; G.on_kill("guard"); var rp2 := G.rep
-	print("renown: evil bandit %+.0f, guard %+.0f, innocent %+.0f (realm %d)" % [rp1 - rp0, rp2 - rp1, -12.0 * (1 + G.realm()), G.realm()])
+	print("renown: evil bandit %+.0f, guard %+.0f, innocent %+.0f (realm %d)" % [rp1 - rp0, rp2 - rp1, -12.0 * G.infamy_scale(), G.realm()])
 	G.rep = rp0; G.kills -= 2
 	print("stones per drop by foe level 0/27/54/81: %s / %s / %s / %s" % [G.fmt(G.foe_stone_worth(0)), G.fmt(G.foe_stone_worth(27)), G.fmt(G.foe_stone_worth(54)), G.fmt(G.foe_stone_worth(81))])
 	var bz: Dictionary = {}
