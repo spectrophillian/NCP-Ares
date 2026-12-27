@@ -2,6 +2,17 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 27 December 2026, fourth update: A new dao
+
+**New**
+- The dao is remade after photos of real oxtail sabers from the late Qing: a broad blade with two grooves along the back that sweeps up and flares before the point, a thick iron guard, a grip bound in green cord and a knotted lanyard that swings. Its scabbard is black leather with brass cloud mounts.
+- Bandits, chiefs and demons with sabers carry the new dao too.
+- A new dao icon.
+
+**Fixed**
+- The dao's blade no longer curves the wrong way.
+- The new Android build is `APK-BUILD-9`.
+
 ## 27 December 2026, third update: A new sword
 
 **New**

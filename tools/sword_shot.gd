@@ -1,5 +1,5 @@
 extends Node
-## Pictures of the blade as the game shows it: xvfb-run godot --path . -- run=sword_shot [out=<dir>] [male] [path=demonic]   (throwaway slot)
+## Pictures of the blade as the game shows it: xvfb-run godot --path . -- run=sword_shot [out=<dir>] [male] [dao] [path=demonic]   (throwaway slot)
 func wait(s: float) -> void: await get_tree().create_timer(s).timeout
 func key(k: Key, down: bool) -> void:
 	var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down
@@ -7,13 +7,14 @@ func key(k: Key, down: bool) -> void:
 	e.alt_pressed = Input.is_key_pressed(KEY_ALT) or (k == KEY_ALT and down); Input.parse_input_event(e)
 func _ready() -> void:
 	AudioServer.set_bus_mute(0, true)
-	var m := Main.I; await wait(0.5); var dir := "res://shots"; var male := false; var path := ""
+	var m := Main.I; await wait(0.5); var dir := "res://shots"; var male := false; var path := ""; var blade := "jian"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="): dir = a.substr(4)
 		if a == "male": male = true
+		if a == "dao": blade = "dao"
 		if a.begins_with("path="): path = a.substr(5)
 	G.slot = "zz_autotest"; G.reset(); G.char_name = "Sword"; G.female = not male;
-	m.start(true); await wait(1.0); G.path = path; G.lvl = 27; G.blvl = 57 if path != "" else 0   # (a body of level 57 runs 9.4 m/s)
+	m.start(true); await wait(1.0); G.path = path; G.weapons[blade] = true; G.weapon = blade; G.lvl = 27; G.blvl = 57 if path != "" else 0   # (a body of level 57 runs 9.4 m/s)
 	var p := m.player; p.god = true; p.dress(); await wait(3.0)
 	var shot := func(n: String) -> void:
 		await RenderingServer.frame_post_draw; var img := get_viewport().get_texture().get_image(); img.save_png("%s/sword_%s.png" % [dir, n]); print(n, ": ", p.rig.cur, " %.1f m/s" % Vector2(p.velocity.x, p.velocity.z).length(), " sheathed ", G.sheathed)

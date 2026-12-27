@@ -144,9 +144,12 @@ static func item(kind: String, col: Color) -> ImageTexture:
 			_line(im, Vector2(8, 24), Vector2(4, 28), 2.4, Color("4a3020"))
 			_ball(im, Vector2(3.5, 28.5), 1.8, 1.8, col)
 		"dao":
-			_curve(im, [Vector2(9, 23), Vector2(15, 15), Vector2(21, 9), Vector2(28, 6)], 3.6, Color("cfd4da"))
-			_curve(im, [Vector2(10, 21), Vector2(16, 13), Vector2(22, 8)], 1.0, Color("ffffff"))
-			_line(im, Vector2(6, 19), Vector2(13, 26), 2.2, col); _line(im, Vector2(8, 24), Vector2(4, 28), 2.6, Color("4a3020"))
+			# an oxtail saber: broad, swept up, flaring before the point; iron guard, green cord, iron cap
+			_poly(im, PackedVector2Array([Vector2(9, 21), Vector2(16, 14), Vector2(21, 8), Vector2(25, 1), Vector2(28.5, 5), Vector2(27, 11), Vector2(20, 17.5), Vector2(12, 24)]), Color("c3cacb"))
+			_curve(im, [Vector2(12.5, 23.5), Vector2(20, 17), Vector2(26.8, 10.5), Vector2(28, 5)], 1.2, Color("ffffff"))
+			_line(im, Vector2(12, 20), Vector2(21, 10.5), 1.0, Color("7d8786"))
+			_line(im, Vector2(6, 18), Vector2(14, 26), 2.6, Color("4b413a")); _curve(im, [Vector2(9, 23), Vector2(6, 26), Vector2(5, 28)], 3.0, Color("48624c"))
+			_line(im, Vector2(4, 28), Vector2(6, 30), 2.8, Color("4b413a"))
 		"fist":
 			_ball(im, Vector2(16, 18), 9.0, 8.0, Color("e2b48e"))
 			for k in 4: _line(im, Vector2(10 + k * 4, 11), Vector2(10 + k * 4, 16), 1.0, Color("a87a58"))

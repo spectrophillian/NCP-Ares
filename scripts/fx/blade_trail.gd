@@ -28,14 +28,14 @@ func _ready() -> void:
 	process_physics_priority = 1
 	set_physics_process(false)
 
-func start(skel: Skeleton3D, anim: AnimationPlayer, hit: float, color: Color, dao: bool) -> void:
+func start(skel: Skeleton3D, anim: AnimationPlayer, hit: float, color: Color, tip: Vector3) -> void:
 	_blade = get_parent()
 	_skel = skel
 	_hand = skel.find_bone("RightHand")
 	_anim = anim
 	_clip = anim.current_animation
 	_hit = hit
-	_tip = Vector3(0.06, 0.87, 0) if dao else Vector3(0, 0.95, 0)
+	_tip = tip
 	(material_override as StandardMaterial3D).albedo_color = Color(color * 1.25, 1)
 	_samples.clear()
 	_ribbon.clear_surfaces()

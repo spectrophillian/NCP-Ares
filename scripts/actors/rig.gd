@@ -309,14 +309,7 @@ func _dress_head(l: Dictionary, hm: Material, hair: Color, trim: Color) -> void:
 	if weapon and l.get("back_weapon", false):
 		# the same blade in a scabbard across the back: hilt over the right shoulder, tip at the left hip
 		var bw := Rig.jian() if l.get("sword", false) else Rig.saber(l.get("blade_scale", 1.0))
-		if l.get("sword", false): bw.add_child(Blades.scabbard())
-		else:
-			var sc := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.026; cm.bottom_radius = 0.032; cm.height = 0.8; cm.radial_segments = 6
-			sc.mesh = cm; sc.material_override = Mats.plain(Color("2a1a14"), 0.7); sc.position.y = 0.53
-			for k in 2:   # bronze fittings
-				var f := MeshInstance3D.new(); var fm := CylinderMesh.new(); fm.top_radius = 0.036; fm.bottom_radius = 0.036; fm.height = 0.04; fm.radial_segments = 6
-				f.mesh = fm; f.material_override = Mats.gold(); f.position.y = 0.17 + 0.7 * k; bw.add_child(f)
-			bw.add_child(sc)
+		bw.add_child(Blades.scabbard() if l.get("sword", false) else Blades.dao_scabbard())
 		bw.get_node("Blade").visible = false
 		var chest_bone := "UpperChest" if skel.find_bone("UpperChest") >= 0 else "Chest"
 		var back_z := -0.17
@@ -885,28 +878,9 @@ func _tunic(female: bool) -> MeshInstance3D:
 static func jian() -> Node3D:
 	return Blades.jian()
 
+## Curved single-edged saber, the edge along +X; s stretches the blade.
 static func saber(s := 1.0) -> Node3D:
-	var root := Node3D.new()
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var L := 0.75 * s; var n := 16
-	for i in n:
-		var t0 := float(i) / n; var t1 := float(i + 1) / n
-		var e0 := 0.035 * s * (1.0 + t0 * 0.6) * (1.0 - smoothstep(0.85, 1.0, t0)); var e1 := 0.035 * s * (1.0 + t1 * 0.6) * (1.0 - smoothstep(0.85, 1.0, t1))
-		var c0 := t0 * t0 * 0.06 * s; var c1 := t1 * t1 * 0.06 * s
-		var y0 := 0.12 + L * t0; var y1 := 0.12 + L * t1
-		var q := [Vector3(c0 - 0.01, y0, 0.004), Vector3(c0 + e0, y0, 0), Vector3(c1 + e1, y1, 0), Vector3(c1 - 0.01, y1, 0.004)]
-		var r := [Vector3(c0 - 0.01, y0, -0.004), Vector3(c0 + e0, y0, 0), Vector3(c1 + e1, y1, 0), Vector3(c1 - 0.01, y1, -0.004)]
-		for p in [q[0], q[1], q[2], q[0], q[2], q[3], r[0], r[2], r[1], r[0], r[3], r[2]]: st.add_vertex(p)
-	st.generate_normals()
-	var steel := StandardMaterial3D.new(); steel.albedo_color = Color("b9bfbd"); steel.metallic = 1.0; steel.roughness = 0.32; steel.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var blade := MeshInstance3D.new(); blade.mesh = st.commit(); blade.material_override = steel; blade.name = "Blade"
-	root.add_child(blade)
-	var grip := MeshInstance3D.new(); var gc := CylinderMesh.new(); gc.top_radius = 0.018; gc.bottom_radius = 0.02; gc.height = 0.2; grip.mesh = gc
-	grip.material_override = Mats.plain(Color("3b2a1e"), 0.8); grip.position.y = 0.02
-	root.add_child(grip)
-	var guard := MeshInstance3D.new(); var gm := CylinderMesh.new(); gm.top_radius = 0.045; gm.bottom_radius = 0.045; gm.height = 0.015; guard.mesh = gm; guard.material_override = Mats.bronze(); guard.position.y = 0.12
-	root.add_child(guard)
-	return root
+	return Blades.dao(s)
 
 # ───────────── playback ─────────────
 func blade_strike(c: Dictionary, speed: float, color: Color) -> void:
@@ -915,7 +889,7 @@ func blade_strike(c: Dictionary, speed: float, color: Color) -> void:
 	if not _trail:
 		_trail = BladeTrail.new()
 		weapon.add_child(_trail)
-	_trail.start(skel, anim, c.hit, color, look.get("saber", false))
+	_trail.start(skel, anim, c.hit, color, Blades.DAO_TIP if look.get("saber", false) else Vector3(0, Blades.TIP, 0))
 
 func play(n: String, blend := 0.15, speed := 1.0, restart := false) -> void:
 	if not anim.has_animation(n): return
