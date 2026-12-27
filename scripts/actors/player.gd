@@ -735,7 +735,7 @@ func _physics_process(dt: float) -> void:
 			elif wish.length() > 0.1:
 				follow = ""
 				if backing: rig.gait_back(Vector2(velocity.x, velocity.z).length(), not G.sheathed)
-				else: rig.gait(Vector2(velocity.x, velocity.z).length(), not G.sheathed)
+				else: rig.gait(Vector2(velocity.x, velocity.z).length(), not G.sheathed, 0.2, sprint)
 			else:
 				var foes_near := Main.I.director.nearest_foe(global_position, 13.0, Vector3.ZERO, -1.0, true) != null
 				if follow != "" and rig.cur == follow and not rig.done(): pass   # let the blow finish instead of snapping back to a stance

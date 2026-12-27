@@ -22,15 +22,18 @@ func build(source: AnimationLibrary, skel: Skeleton3D) -> AnimationLibrary:
 		_rest[skel.get_bone_name(i)] = skel.get_bone_rest(i)
 	for n in ["Idle", "Sword_Idle", "Leap", "Cloud_Step", "Fall", "Land", "Mount", "Ride"]:
 		_begin(source.get_animation("Sword_Idle"), source.get_animation("Idle"))
-		if n in AIR:
-			_air(n)
-		else:
-			_stance(n)
-		if lib.has_animation(n): lib.remove_animation(n)
-		lib.add_animation(n, _clip)
+		for empty: bool in [false, true]:   # with the sword in hand, and with it on the back
+			var name: String = n + ("_Empty" if empty else "")
+			if empty: _begin(source.get_animation("Sword_Idle"), source.get_animation("Idle"), true)
+			if n in AIR:
+				_air(n)
+			else:
+				_stance(n, empty)
+			if lib.has_animation(name): lib.remove_animation(name)
+			lib.add_animation(name, _clip)
 	return lib
 
-func _begin(guard: Animation, idle: Animation) -> void:
+func _begin(guard: Animation, idle: Animation, empty := false) -> void:
 	_clip = Animation.new()
 	_tracks.clear()
 	for i in guard.get_track_count():
@@ -47,7 +50,7 @@ func _begin(guard: Animation, idle: Animation) -> void:
 		if "Toes" in bone:
 			_key(bone, 0, _rest[bone].basis)
 		elif "Thumb" in bone or "Distal" in bone or "Proximal" in bone or "Intermediate" in bone:
-			var relaxed := idle.find_track(path, type) if bone.begins_with("Left") else -1
+			var relaxed := idle.find_track(path, type) if empty or bone.begins_with("Left") else -1
 			var q := idle.rotation_track_interpolate(relaxed, 0) if relaxed >= 0 else guard.rotation_track_interpolate(i, 0)
 			_clip.rotation_track_insert_key(tr, 0, q)
 
@@ -105,7 +108,7 @@ func _body(t: float, center: Vector3, turn: Vector3, right: Vector3, left: Vecto
 		Steps.pose_leg(_clip, _tracks, leg, t, pelvis, hip + pelvis * leg.socket, foot, yaw, (pitch.x if front else pitch.y) * DEG)
 	return _torso(t, pelvis, turn)
 
-func _stance(n: String) -> void:
+func _stance(n: String, empty := false) -> void:
 	var alert := n == "Sword_Idle"
 	var riding := n == "Ride"
 	_clip.loop_mode = Animation.LOOP_LINEAR
@@ -126,7 +129,8 @@ func _stance(n: String) -> void:
 			_arm(t, chest, "Left", Vector3(-12, 65 + drift * 3, 12), -35, 7, 5)
 		else:
 			chest = _body(t, Vector3(4 + 1.8 * drift, 96 + 0.45 * breath, -1), Vector3(12, 8 + drift * 2, 2 - breath), Vector3(-15, 0, 10), Vector3(14, 0, -8), Vector2.ZERO)
-			_arm(t, chest, "Right", Vector3(-13 + drift * 2, 7 + breath * 3, 13), -18, 15 - breath, 38 + drift * 2)
+			if empty: _arm(t, chest, "Right", Vector3(-7 + drift * 2, 15 + breath * 3, 9), 6, 13 - breath, 3)   # hanging loose, palm to the thigh
+			else: _arm(t, chest, "Right", Vector3(-9 + drift * 2, 12 + breath * 3, 12), -11, 14 - breath, 35 + drift * 2)
 			_arm(t, chest, "Left", Vector3(-8 - drift * 3, 17 - breath * 3, 8), -8, 13 - breath, 2)
 
 # [time, hips, pelvis yaw / chest yaw / lean, right & left ankle,

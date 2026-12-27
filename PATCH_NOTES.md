@@ -2,6 +2,20 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 27 December 2026, third update: A new sword
+
+**New**
+- The jian is remade after photos of real Ming and Qing swords: a slender ridged blade set with the seven brass stars of the Big Dipper, a winged guard, a grip bound in black cord, a lobed brass pommel and a silk tassel that swings as you move. Its scabbard is dark red lacquer with brass mounts.
+
+**Changed**
+- Walking, running and sprinting with the sword drawn: the blade now points ahead in a normal grip instead of trailing behind, and the sword arm swings smoothly with your steps. Other sword fighters carry theirs the same way.
+- Fingers close properly round the hilt.
+
+**Fixed**
+- Characters with a strong body no longer use the sprint animation for ordinary running.
+- With the sword on your back, your hand no longer stays closed around a hilt that isn't there.
+- The new Android build is `APK-BUILD-8`.
+
 ## 27 December 2026, second update: Renown scaling
 
 **Changed**

@@ -35,6 +35,7 @@ static func build_library() -> void:
 			else: root_motion.erase(n)
 			if library.has_animation(n): library.remove_animation(n)
 			library.add_animation(n, a)
+	Carry.apply(library)
 
 ## A new loop: the legs (and hips) of `legs`, the upper body held in the final pose of `upper`.
 ## Guarding while moving steps with real footwork instead of gliding in a static pose.
@@ -118,6 +119,7 @@ const EYE_Z := 0.098
 const MOCAP := "res://assets/chars/mocap.res"
 const GuardSteps := preload("res://scripts/actors/guard_steps.gd")
 const Travel := preload("res://scripts/actors/travel.gd")
+const Carry := preload("res://scripts/actors/carry.gd")
 static var _travel := {}
 const BladeForms := preload("res://scripts/actors/blade_forms.gd")
 const BladeTrail := preload("res://scripts/fx/blade_trail.gd")
@@ -307,12 +309,14 @@ func _dress_head(l: Dictionary, hm: Material, hair: Color, trim: Color) -> void:
 	if weapon and l.get("back_weapon", false):
 		# the same blade in a scabbard across the back: hilt over the right shoulder, tip at the left hip
 		var bw := Rig.jian() if l.get("sword", false) else Rig.saber(l.get("blade_scale", 1.0))
-		var sc := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.026; cm.bottom_radius = 0.032; cm.height = 0.8; cm.radial_segments = 6
-		sc.mesh = cm; sc.material_override = Mats.plain(Color("2a1a14"), 0.7); sc.position.y = 0.53
-		for k in 2:   # bronze fittings
-			var f := MeshInstance3D.new(); var fm := CylinderMesh.new(); fm.top_radius = 0.036; fm.bottom_radius = 0.036; fm.height = 0.04; fm.radial_segments = 6
-			f.mesh = fm; f.material_override = Mats.gold(); f.position.y = 0.17 + 0.7 * k; bw.add_child(f)
-		bw.add_child(sc)
+		if l.get("sword", false): bw.add_child(Blades.scabbard())
+		else:
+			var sc := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.026; cm.bottom_radius = 0.032; cm.height = 0.8; cm.radial_segments = 6
+			sc.mesh = cm; sc.material_override = Mats.plain(Color("2a1a14"), 0.7); sc.position.y = 0.53
+			for k in 2:   # bronze fittings
+				var f := MeshInstance3D.new(); var fm := CylinderMesh.new(); fm.top_radius = 0.036; fm.bottom_radius = 0.036; fm.height = 0.04; fm.radial_segments = 6
+				f.mesh = fm; f.material_override = Mats.gold(); f.position.y = 0.17 + 0.7 * k; bw.add_child(f)
+			bw.add_child(sc)
 		bw.get_node("Blade").visible = false
 		var chest_bone := "UpperChest" if skel.find_bone("UpperChest") >= 0 else "Chest"
 		var back_z := -0.17
@@ -328,6 +332,15 @@ func _dress_head(l: Dictionary, hm: Material, hair: Color, trim: Color) -> void:
 func set_sheathed(on: bool) -> void:
 	if weapon: weapon.visible = not on
 	if back_sword: back_sword.visible = on
+	if on == empty_hand: return
+	empty_hand = on
+	if cur != "" and anim.has_animation(cur + "_Empty"):   # let go of a hilt that is no longer there (or take it again)
+		var at := pos(); var k := anim.speed_scale
+		anim.play(_clip(cur), 0.25); anim.seek(at, true); anim.speed_scale = k
+var empty_hand := false
+## The clip that shows a move: some have a version for a hand without a sword.
+func _clip(n: String) -> String:
+	return n + "_Empty" if empty_hand and anim.has_animation(n + "_Empty") else n
 
 ## Where this skull sits in its Head bone's frame, relative to the mannequin's.
 func _measure_head(body: MeshInstance3D) -> Vector3:
@@ -648,8 +661,14 @@ func _mh_parts(parts: Array, body: MeshInstance3D, l: Dictionary) -> void:
 const WEAPON_BASIS := Basis(Vector3.UP, Vector3.RIGHT, Vector3.FORWARD)
 
 func _orient_weapon(w: Node3D) -> void:
-	# blade out of the thumb side of the fist, edge toward the knuckles
-	w.transform = Transform3D(WEAPON_BASIS, Vector3(0.0, 0.085, 0.025))
+	# blade out of the thumb side of the fist, edge toward the knuckles. The hilt lies in the crook of the closed fingers:
+	# just under the knuckles, a finger's thickness off the palm, whatever the size of the hand.
+	var at := Vector3(0.0, 0.085, 0.025)
+	var k := skel.find_bone("RightMiddleProximal"); var next := skel.find_bone("RightMiddleIntermediate")
+	if k >= 0 and next >= 0:
+		var knuckle := skel.get_bone_rest(k).origin
+		at = Vector3(0.0, knuckle.y + 0.1 * skel.get_bone_rest(next).origin.length(), knuckle.z + 0.55 * skel.get_bone_rest(next).origin.length())
+	w.transform = Transform3D(WEAPON_BASIS, at)
 
 func add_child_skinned(mi: MeshInstance3D) -> void:
 	skel.add_child(mi)
@@ -862,41 +881,9 @@ func _tunic(female: bool) -> MeshInstance3D:
 	return mi
 
 # ───────────── weapons ─────────────
-static var _jian: Node3D
-## Straight double-edged sword along +Y, grip at origin.
+## Straight double-edged sword along +Y, grip at origin (scripts/actors/blades.gd).
 static func jian() -> Node3D:
-	var root := Node3D.new()
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var L := 0.82; var W := 0.022; var T := 0.006
-	var prof := func(y: float) -> Vector2:
-		var t := y / L
-		var w := W * (1.0 - 0.18 * t)
-		if t > 0.92: w *= (1.0 - (t - 0.92) / 0.08)
-		return Vector2(w, T * (1.0 - t * 0.3))
-	var n := 20
-	for i in n:
-		var y0 := L * i / n; var y1 := L * (i + 1) / n
-		var a: Vector2 = prof.call(y0); var b: Vector2 = prof.call(y1)
-		var ring0 := [Vector3(a.x, y0, 0), Vector3(0, y0, a.y), Vector3(-a.x, y0, 0), Vector3(0, y0, -a.y)]
-		var ring1 := [Vector3(b.x, y1, 0), Vector3(0, y1, b.y), Vector3(-b.x, y1, 0), Vector3(0, y1, -b.y)]
-		for k in 4:
-			var k2 := (k + 1) % 4
-			for p in [ring0[k], ring1[k], ring0[k2], ring0[k2], ring1[k], ring1[k2]]: st.add_vertex(p + Vector3(0, 0.13, 0))
-	st.generate_normals()
-	var steel := StandardMaterial3D.new(); steel.albedo_color = Color("d9e2e4"); steel.metallic = 1.0; steel.roughness = 0.18
-	var blade := MeshInstance3D.new(); blade.mesh = st.commit(); blade.material_override = steel; blade.name = "Blade"
-	root.add_child(blade)
-	var guard := MeshInstance3D.new(); var gm := BoxMesh.new(); gm.size = Vector3(0.11, 0.03, 0.035); guard.mesh = gm; guard.material_override = Mats.gold(); guard.position.y = 0.12
-	root.add_child(guard)
-	var grip := MeshInstance3D.new(); var gc := CylinderMesh.new(); gc.top_radius = 0.016; gc.bottom_radius = 0.018; gc.height = 0.17; grip.mesh = gc
-	grip.material_override = Mats.plain(Color("6b1f17"), 0.8); grip.position.y = 0.03
-	root.add_child(grip)
-	var pom := MeshInstance3D.new(); var pm := SphereMesh.new(); pm.radius = 0.022; pm.height = 0.04; pom.mesh = pm; pom.material_override = Mats.gold(); pom.position.y = -0.06
-	root.add_child(pom)
-	var tas := MeshInstance3D.new(); var tm := CylinderMesh.new(); tm.top_radius = 0.008; tm.bottom_radius = 0.025; tm.height = 0.16; tas.mesh = tm
-	tas.material_override = Mats.plain(Color("c93a22"), 0.9); tas.position = Vector3(0, -0.15, 0)
-	root.add_child(tas)
-	return root
+	return Blades.jian()
 
 static func saber(s := 1.0) -> Node3D:
 	var root := Node3D.new()
@@ -942,7 +929,7 @@ func play(n: String, blend := 0.15, speed := 1.0, restart := false) -> void:
 		_grip_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 		_grip_tween.tween_property(weapon, "quaternion", grip.get_rotation_quaternion(), blend)
 	anim.speed_scale = speed
-	anim.play(n, blend)
+	anim.play(_clip(n), blend)
 	if restart: anim.seek(0.0, true)
 	cur = n
 	_last_rm = Vector2.ZERO
@@ -963,18 +950,20 @@ const CADENCE := {
 	"mc_demonic": [0.94, 0.885, 0.94],
 	"mc_demonic_f": [0.925, 0.905, 0.9],
 }
+## A trained body runs faster than most people sprint, but it still runs: `sprinting` false keeps to the run at any speed.
+const RUN_FASTEST := 1.65
 var _gait := -1
-func gait(speed: float, armed := false, blend := 0.2) -> void:
+func gait(speed: float, armed := false, blend := 0.2, sprinting := true) -> void:
 	var v := speed / maxf(scale.x, 0.1)
 	var g := 0
 	for i in GAITS.size():
-		if v >= GAITS[i][1] * (0.9 if i == _gait else 1.0): g = i   # a little stickiness at the borders
+		if v >= GAITS[i][1] * (0.9 if i == _gait else 1.0) and (sprinting or GAITS[i][0] != "Sprint"): g = i   # a little stickiness at the borders
 	var n: String = GAITS[g][0]
 	if armed and anim.has_animation(n.trim_suffix("_Fwd") + "_Sword"): n = n.trim_suffix("_Fwd") + "_Sword"
 	n = own(n)
 	if not anim.has_animation(n): return
 	var a := anim.get_animation(n)
-	var k := clampf(v / float(a.get_meta("speed", 5.6)), GAITS[g][2], GAITS[g][3])
+	var k := clampf(v / float(a.get_meta("speed", 5.6)), GAITS[g][2], GAITS[g][3] if sprinting or GAITS[g][0] != "Jog_Fwd" else RUN_FASTEST)
 	if not _cadence.is_empty() and a.has_meta("speed"): k *= _cadence[g]
 	if n != cur:
 		var same_step := _gait >= 0 and cur != "" and anim.has_animation(cur) and anim.get_animation(cur).has_meta("speed")
