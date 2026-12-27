@@ -559,7 +559,7 @@ func strike() -> void:
 ## The whistle of the blow comes just before it lands, however long the wind-up is.
 func _swing_sound() -> void:
 	_swung = true
-	if G.sheathed: Sfx.play("swing", -8.0 if blow.get("low", false) or "Foot" in blow.limb[0] or blow.get("heavy", false) else -11.0, 0.95 if blow.get("low", false) or "Foot" in blow.limb[0] else (1.1 if blow.get("heavy", false) else 1.3 + 0.06 * (atk % 3)))
+	if blow.has("limb"): Sfx.play("swing", -8.0 if blow.get("low", false) or "Foot" in blow.limb[0] or blow.get("heavy", false) else -11.0, 0.95 if blow.get("low", false) or "Foot" in blow.limb[0] else (1.1 if blow.get("heavy", false) else 1.3 + 0.06 * (atk % 3)))
 	elif G.weapon == "dao": Sfx.play("swing", -5.0, 0.68 if blow.get("heavy", false) else 0.78)
 	else: Sfx.play("swing", -7.0, 0.92 if blow.get("heavy", false) else 1.04 + 0.07 * (atk % 3))
 
@@ -765,10 +765,10 @@ func _physics_process(dt: float) -> void:
 				if rig.cur == "Sword_Idle" and rig.done(): rig.play("Sword_Idle", 0.2, 1.0, true)
 			qi = minf(Q, qi + 2.2 * G.qi_k() * dt)
 		"atk":
-			var c := blow
+			var c := blow; var bare: bool = c.has("limb")   # the blow knows: the sword may be put away or drawn while it runs
 			var at := t * aspd()
 			yaw = lerp_angle(yaw, _aim, 1.0 - exp(-26.0 * dt))
-			if not _swung and at > c.hit - (0.1 if G.sheathed else 0.13): _swing_sound()
+			if not _swung and at > c.hit - (0.1 if bare else 0.13): _swing_sound()
 			var wp: Dictionary = G.WEAPONS[G.cur_weapon()]
 			grip = 40.0
 			if at < c.hit: want = fwd() * rush
@@ -776,8 +776,8 @@ func _physics_process(dt: float) -> void:
 			if not did and at >= c.hit:
 				did = true
 				var col: Color = G.realm_data().aura
-				var reach: float = c.reach * (wp.reach if not G.sheathed else 1.0)
-				if G.sheathed:
+				var reach: float = c.reach * (wp.reach if not bare else 1.0)
+				if bare:
 					var at_limb := Vector3.ZERO
 					for bone: String in c.limb: at_limb += rig.skel.global_transform * rig.skel.get_bone_global_pose(rig.skel.find_bone(bone)).origin / c.limb.size()
 					Fx.burst(at_limb + fwd() * 0.12, col.lerp(Color.WHITE, 0.5), int(6 + c.mul * 9.0), 3.0 + c.mul * 2.2, 0.09, 0.22, 0.0)
@@ -786,7 +786,7 @@ func _physics_process(dt: float) -> void:
 				var n: int = Main.I.director.melee(self, reach, c.mul * G.strike_mult(), c.kb, c.get("heavy", false), c.get("cone", 0.25))
 				if n > 0:
 					G.add_mast(wp.mast, float(n) * c.mul * 0.95)
-					if not G.sheathed: qi = minf(Q, qi + n * c.chain * 1.8)   # fewer, weightier blows bring in as much qi
+					if not bare: qi = minf(Q, qi + n * c.chain * 1.8)   # fewer, weightier blows bring in as much qi
 				if c.get("dust", false) and is_on_floor():
 					Fx.burst(global_position + fwd() * 1.3 + Vector3(0, 0.1, 0), Color("a89878"), 16, 4.5, 0.55, 0.7, 4.0, 1.2, true); Fx.kick(0.16)
 			if at > c.end or (guard_held and _spent()):
