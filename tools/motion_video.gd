@@ -17,11 +17,11 @@ func _init() -> void:
 	await run("Standing", 0.0, 1.5)
 	await run("Walk", 1.7, 2.6); await run("Run", 7.0, 3.0); await run("Sprint", 11.0, 2.5); await run("Run", 7.0, 0.8)
 	await hit("Sword combo", [["Sword_Idle", 0.8, 1.0]])
-	var player = load("res://scripts/actors/player.gd")
-	for c in player.COMBO:
-		for r in rigs: r.blade_strike(c, player.ATK_SPEED, Color("71e4df"))
-		var duration: float = rigs[0].length() if c == player.COMBO.back() else c.chain
-		for i in ceili(duration * 30 / player.ATK_SPEED): await frame(0.0)
+	var speed: float = load("res://scripts/actors/player.gd").ATK_SPEED; var forms = load("res://scripts/actors/blade_forms.gd")
+	var moves: Array = [forms.opening(0)] + forms.combo(0).slice(1) + forms.combo(0)
+	for c in moves:
+		for r in rigs: r.blade_strike(c, speed, Color("71e4df"))
+		for i in roundi((rigs[0].length() if is_same(c, moves.back()) else c.chain) * 30 / speed): await frame(0.0)
 	await hit("Sword combo", [["Sword_Idle", 0.5, 1.0]])
 	await hit("Lunge and overhead cut", [["Sword_Dash_RM", 0.7, 1.6], ["Sword_Attack", 0.85, 1.25], ["Sword_Idle", 0.5, 1.0]])
 	await hit("Guard", [["Sword_Block", 0.16, 2.0], ["Guard_Walk", 1.4, 1.3]])

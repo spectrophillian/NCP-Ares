@@ -45,7 +45,7 @@ const PAGES := [
 		"A seal turns beneath you while you cultivate: qi seals for meditation, body seals for training. It gains a ring and grows with every realm. Scroll out to see it whole.",
 		"Flying from a tribulation (on the sword, or hanging high in the air) brings Heaven's Wrath: twice the strikes, twice as fast, twice as wide, three times the bolts."]],
 	["combat", "Combat", [
-		"Left mouse attacks (combos), right mouse guards. Guarding just before a hit parries it and reflects bolts.",
+		"Left mouse attacks, right mouse guards. Keep clicking or hold the button and the blows run on into each other. Guarding just before a hit parries it and reflects bolts.",
 		"Shift dodges; hold it to sprint. Hold Left Alt to walk; with a foe locked you back away facing them. F (or middle mouse) locks on.",
 		"Arts cost qi: Qi Palm (Q), Mountain Fall (E, from Qi Condensation) and Flying Swords (R, from Foundation).",
 		"Foes match your Qi level plus their zone's offset. Their label shows their Qi and Body realm: red means above you.",
@@ -63,6 +63,7 @@ const PAGES := [
 		"Tab → Techniques lists every movement art and when it opens."]],
 	["mast", "Weapons and masteries", [
 		"Two blades: the Jian (balanced, quick) and the Dao (slower, wider cuts that bite deeper), sold by Forge-master Bo. Switch in Tab → Masteries.",
+		"The Jian form has six moves, the Dao form five, and each runs back into its first. Turning cuts reach foes at your sides, and the last blows hit hardest.",
 		"Masteries rise with use, to level 100: Sword, Blade and Bare Hands from landing blows, Qi Gathering from meditating, Body Training from training, Alchemy from brewing.",
 		"Each level adds to what it governs: damage for weapons, qi gained, body points gained, and pill potency and success for alchemy.",
 		"Ranks: Adept 10, Expert 25, Master 50, Grandmaster 75, Perfected 100."]],

@@ -4,6 +4,7 @@ extends Node3D
 ## with root motion pulled out of the hips so the game moves the body.
 
 static var library: AnimationLibrary
+static var blade_grip := {}    # clip name -> PackedFloat32Array: how the hilt lies in the fist, radians at 60 Hz
 static var root_motion := {}   # anim name -> PackedVector2Array (x,z displacement at 60 Hz, model space +Z forward)
 const RM_RATE := 60.0
 const EXTRACT := ["Sword_Regular_A", "Sword_Regular_B", "Sword_Regular_C", "Sword_Regular_A_Rec", "Sword_Regular_B_Rec", "Sword_Regular_Combo",
@@ -125,7 +126,9 @@ const BladeForms := preload("res://scripts/actors/blade_forms.gd")
 const BladeTrail := preload("res://scripts/fx/blade_trail.gd")
 var blade_prefix := ""
 var _trail: BladeTrail
-var _grip_tween: Tween
+var _grip := 0.0         # how the hilt lies in the fist now, what is left over from the clip before, and how fast that goes
+var _grip_rest := 0.0
+var _grip_rate := 0.0
 var _guard_prefix := ""
 var _cadence: Array = []
 
@@ -161,6 +164,7 @@ func setup(l: Dictionary) -> void:
 	if blade_prefix != "":
 		if not _travel.has(blade_prefix):
 			_travel[blade_prefix] = Travel.new().build(library, skel)
+		anim.mixer_applied.connect(_hold_weapon)
 		anim.add_animation_library("", _travel[blade_prefix])
 	else:
 		anim.add_animation_library("", library)
@@ -883,30 +887,43 @@ static func saber(s := 1.0) -> Node3D:
 	return Blades.dao(s)
 
 # ───────────── playback ─────────────
-func blade_strike(c: Dictionary, speed: float, color: Color) -> void:
-	play(blade_prefix + c.anim, 0.04, speed, true)
+## One move of a sword form. `from`: how far into it the move before has already run, so the two join without a seam.
+func blade_strike(c: Dictionary, speed: float, color: Color, blend := 0.04, from := 0.0) -> void:
+	var left := take_root_motion() if anim.is_playing() else Vector3.ZERO
+	play(blade_prefix + c.anim, blend, speed, true, from)
+	_rm_left = left
 	if not weapon: return
 	if not _trail:
 		_trail = BladeTrail.new()
 		weapon.add_child(_trail)
-	_trail.start(skel, anim, c.hit, color, Blades.DAO_TIP if look.get("saber", false) else Vector3(0, Blades.TIP, 0))
+	_trail.life = 0.19 if look.get("saber", false) else 0.13
+	_trail.start(skel, anim, blade_prefix, color, Blades.DAO_TIP if look.get("saber", false) else Vector3(0, Blades.TIP, 0))
 
-func play(n: String, blend := 0.15, speed := 1.0, restart := false) -> void:
+func play(n: String, blend := 0.15, speed := 1.0, restart := false, from := 0.0) -> void:
 	if not anim.has_animation(n): return
 	if n == cur and not restart and anim.is_playing():
 		anim.speed_scale = speed
 		return
-	if weapon and blade_prefix != "" and n.begins_with(blade_prefix) != cur.begins_with(blade_prefix):
-		var angle := BladeForms.GRIP if n.begins_with(blade_prefix) else 0.0
-		var grip := Basis(Vector3.BACK, angle) * WEAPON_BASIS
-		if _grip_tween: _grip_tween.kill()
-		_grip_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-		_grip_tween.tween_property(weapon, "quaternion", grip.get_rotation_quaternion(), blend)
 	anim.speed_scale = speed
-	anim.play(_clip(n), blend)
-	if restart: anim.seek(0.0, true)
 	cur = n
-	_last_rm = Vector2.ZERO
+	_last_rm = rm_at(n, from)
+	_grip_rest = _grip - grip_at(n, from); _grip_rate = absf(_grip_rest) / maxf(blend * RM_RATE, 1.0)
+	anim.play(_clip(n), blend)
+	if restart: anim.seek(from, true)
+
+static func grip_at(n: String, t: float) -> float:
+	if not blade_grip.has(n): return 0.0
+	var s: PackedFloat32Array = blade_grip[n]; var f := clampf(t * RM_RATE, 0.0, s.size() - 1.001); var i := int(f)
+	return lerpf(s[i], s[i + 1], f - i)
+
+## The fist opens and closes on the hilt with the form; back in guard it lies straight across the palm.
+func _hold_weapon() -> void:
+	if not weapon or cur == "": return
+	_grip_rest = move_toward(_grip_rest, 0.0, _grip_rate)
+	var want := grip_at(cur, pos() if anim.is_playing() else 0.0) + _grip_rest
+	if is_equal_approx(want, _grip): return
+	_grip = want
+	weapon.basis = WEAPON_BASIS if absf(want) < 0.0001 else Basis(Vector3.BACK, want) * WEAPON_BASIS
 
 # ───────────── walking and running ─────────────
 # Each captured gait knows the speed its feet really travel at, so the stride can follow the body and the planted foot
@@ -1012,13 +1029,15 @@ func done() -> bool:
 	return cur == "" or (not anim.is_playing()) or anim.current_animation_position >= length() - 0.001
 
 ## Root-motion delta since the last call, in the rig's local frame (x right, z forward after the model flip).
+var _rm_left := Vector3.ZERO   # what the move before had yet to cover
 func take_root_motion() -> Vector3:
+	var left := _rm_left; _rm_left = Vector3.ZERO
 	if not root_motion.has(cur): return Vector3.ZERO
 	var now := rm_at(cur, pos())
 	var d := now - _last_rm
 	_last_rm = now
 	if d.length() > 1.0: return Vector3.ZERO  # looped or restarted
-	return Vector3(-d.x, 0, -d.y) * scale.x
+	return Vector3(-d.x, 0, -d.y) * scale.x + left
 
 ## Animate every `k`th physics tick: far bodies are a few pixels tall, yet each pose moves ~200 bones and re-skins a dozen meshes.
 var _rate := 1

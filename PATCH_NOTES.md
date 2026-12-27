@@ -2,6 +2,22 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 27 December 2026, fifth update: New sword forms
+
+**New**
+- The jian fights with a new form of six moves after old Chinese sword manuals: a diagonal cleave, a whirling sweep, a backhand wipe, a rising cut on one leg, a lunging thrust and a turning cut with both arms spread like wings. The free hand makes the "sword fingers" of the old styles.
+- The dao has its own form of five slow, heavy moves after the old single-saber manuals: the blade wraps round the head into a chop, cuts across the waist, scoops up from the ground onto one leg, comes down with both hands in a split, and ends in a full turning sweep.
+- Each form is one unbroken loop: keep attacking and the last move flows into the first.
+- You can now hold the attack button to keep the form going.
+
+**Changed**
+- Feet step, pivot and lunge with every cut instead of staying in one stance, and stay planted where they land.
+- You turn smoothly toward your target when you strike instead of snapping round.
+- The light behind the blade is one flowing ribbon that brightens with the speed of the tip.
+- Blows are fewer and heavier than before. Damage, qi and mastery gained over time stay about the same.
+- Whatever you press during a blow is remembered: another attack follows as soon as the blow is through, and guarding, jumping or a technique as soon as it has landed.
+- The new Android build is `APK-BUILD-10`.
+
 ## 27 December 2026, fourth update: A new dao
 
 **New**

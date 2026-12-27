@@ -2,23 +2,12 @@ class_name Player
 extends Actor
 ## The cultivator. States: move, atk, dash, cast, call, slam, dive, hurt, dead, sit, train, breach, gather, tech, pill.
 
-# Timings in clip seconds. The hit lands as the edge crosses the target.
-# These swings are shorter than the old ones, so each hit does a little less (jian -20%, dao -5%).
-const COMBO := [
-	{anim = "Jian_Cross", hit = 0.16, chain = 0.26, end = 0.36, mul = 0.8, reach = 2.6, kb = 4.0},
-	{anim = "Jian_Rise", hit = 0.15, chain = 0.25, end = 0.35, mul = 0.92, reach = 2.6, kb = 4.0},
-	{anim = "Jian_Pierce", hit = 0.23, chain = 0.49, end = 0.55, mul = 1.6, reach = 3.2, kb = 11.0},
-]
-const COMBO_DAO := [
-	{anim = "Dao_Sweep", hit = 0.21, chain = 0.32, end = 0.42, mul = 1.05, reach = 2.5, kb = 5.0},
-	{anim = "Dao_Lift", hit = 0.20, chain = 0.34, end = 0.44, mul = 1.38, reach = 2.9, kb = 7.0},
-	{anim = "Dao_Cleave", hit = 0.27, chain = 0.53, end = 0.62, mul = 2.2, reach = 3.0, kb = 12.0},
-]
-# bare hands (blade sheathed): jab, cross, roundhouse kick
+# The sword forms and their timing are in scripts/actors/form_jian.gd and form_dao.gd.
+# Bare hands (blade sheathed): jab, cross, roundhouse kick. Timings in clip seconds; the hit lands as the fist does.
 const COMBO_FIST := [
 	{anim = "Punch_Jab", hit = 0.2, chain = 0.3, end = 0.46, mul = 0.8, reach = 2.0, kb = 2.5},
 	{anim = "Punch_Cross", hit = 0.24, chain = 0.36, end = 0.56, mul = 1.0, reach = 2.1, kb = 3.5},
-	{anim = "Kick_Round", hit = 0.22, chain = 0.34, end = 0.46, mul = 1.9, reach = 2.3, kb = 10.0},
+	{anim = "Kick_Round", hit = 0.22, chain = 0.34, end = 0.46, mul = 1.9, reach = 2.3, kb = 10.0, cone = -0.2, heavy = true},
 ]
 const ATK_SPEED := 1.25
 const SWIM_SPEED := 6.2
@@ -37,8 +26,14 @@ var inv := 0.0
 var combo := 0
 var combo_t := 0.0
 var atk := 0
+var blow := {}               # the move being struck: an entry of combo_list(), or the opening of a sword form
 var did := false
 var rush := 0.0
+var _swung := false
+var _aim := 0.0              # the way the blow goes, and at whom
+var _mark: Node3D = null
+var _blow_kind := ""
+var _atk_held := 0.0
 var follow := ""             # the clip of the last blow, while it is still following through
 var _yaw_was := 0.0
 var _hands_free := false
@@ -151,12 +146,16 @@ func _wish() -> Vector3:
 func free_to_act() -> bool:
 	match state:
 		"move", "sit", "train", "breach", "emote": return true
-		"atk": return t * aspd() > combo_list()[atk].chain
+		"atk": return t * aspd() >= blow.chain
 		"cast": return t > 0.32
 		"tech": return t > 0.6
 		"call": return t > 0.4
 		"pill": return t > 0.12
 	return false
+
+## The blow has landed and the blade is through: anything but another blow may cut the rest of it short.
+func _spent() -> bool:
+	return state == "atk" and did and t * aspd() > blow.hit + 0.09
 
 func _act() -> void:
 	if buf == "": return
@@ -199,7 +198,7 @@ func _act() -> void:
 		buf = ""
 		if not ride and state in ["move", "sit", "train", "gather"]: toggle_sheathe()
 		return
-	if not free_to_act(): return
+	if not free_to_act() and not (a != "atk" and _spent()): return
 	if swimming and a != "jump": buf = ""; return
 	buf = ""
 	match a:
@@ -252,7 +251,7 @@ func toggle_sheathe() -> void:
 	G.changed.emit()
 
 func combo_list() -> Array:
-	return COMBO_FIST if G.sheathed else (COMBO_DAO if G.weapon == "dao" else COMBO)
+	return COMBO_FIST if G.sheathed else Rig.BladeForms.combo(1 if G.weapon == "dao" else 0)
 func aspd() -> float:
 	return ATK_SPEED * G.strike_speed()
 
@@ -536,15 +535,32 @@ func strike() -> void:
 		rush = clampf(flat_dist(e) * 3.0, 6.0, 15.0) if e else 10.0
 		rig.play("Sword_Regular_C", 0.06, 2.2, true); Sfx.play("dash", -4.0)
 		return
-	atk = combo; combo = (combo + 1) % 3; combo_t = 1.0
-	state = "atk"; t = 0.0; did = false
-	if e: yaw = atan2(dir_to(e).x, dir_to(e).z)
-	elif wish.length() > 0.1: yaw = atan2(wish.x, wish.z)
-	var c: Dictionary = combo_list()[atk]
-	rush = clampf(flat_dist(e) - 1.4, 0.0, 3.4) / (c.hit / aspd()) if e else 0.0
-	if G.sheathed: rig.play(c.anim, 0.06, aspd(), true)
-	else: rig.blade_strike(c, aspd(), G.realm_data().aura)
-	Sfx.play("swing", -6.0 if not G.sheathed else -10.0, (1.0 + atk * 0.08) * (1.25 if G.sheathed else (0.85 if G.weapon == "dao" else 1.0)))
+	var kind: String = "fist" if G.sheathed else G.weapon
+	var list := combo_list()
+	if kind != _blow_kind or combo >= list.size(): combo = 0; combo_t = 0.0
+	_blow_kind = kind
+	# how long the last blow has been over: the form runs on through it, or picks up again from where it came to rest
+	var running: bool = not G.sheathed and rig.cur == rig.blade_prefix + blow.get("anim", "?") and rig.anim.is_playing()
+	var over: float = rig.pos() - blow.chain if running else 1.0
+	var fresh := combo_t <= 0.0 or (combo == 0 and not running)
+	atk = combo; combo = (combo + 1) % list.size()
+	blow = Rig.BladeForms.opening(1 if kind == "dao" else 0) if fresh and not G.sheathed else list[atk]
+	combo_t = maxf(1.0, blow.chain / aspd() + 0.55)
+	var from := clampf(over, 0.0, 0.05) if over < 0.08 else 0.0
+	state = "atk"; t = from / aspd(); did = false; _swung = false; _mark = e
+	_aim = yaw
+	if e: _aim = atan2(dir_to(e).x, dir_to(e).z)
+	elif wish.length() > 0.1: _aim = atan2(wish.x, wish.z)
+	rush = minf(clampf(flat_dist(e) - 1.4, 0.0, 3.4) / (blow.hit / aspd()), 18.0) if e else 0.0
+	if G.sheathed: rig.play(blow.anim, 0.06, aspd(), true)
+	else: rig.blade_strike(blow, aspd(), G.realm_data().aura, 0.08 if fresh else (0.03 if from > 0.0 else 0.13), from)
+
+## The whistle of the blow comes just before it lands, however long the wind-up is.
+func _swing_sound() -> void:
+	_swung = true
+	if G.sheathed: Sfx.play("swing", -10.0, (1.0 + atk * 0.08) * 1.25)
+	elif G.weapon == "dao": Sfx.play("swing", -5.0, 0.68 if blow.get("heavy", false) else 0.78)
+	else: Sfx.play("swing", -7.0, 0.92 if blow.get("heavy", false) else 1.04 + 0.07 * (atk % 3))
 
 # ───────────── damage ─────────────
 ## Returns false (ignored/parried), true (took the hit) or "reflect" (parried a projectile).
@@ -676,10 +692,13 @@ func _physics_process(dt: float) -> void:
 	if combo_t < 0.0: combo = 0
 	for k in cd: cd[k] = maxf(0.0, cd[k] - dt)
 	if buf != "":
-		buf_t -= dt
+		if state != "atk": buf_t -= dt     # what is asked for during a blow waits its turn
 		if buf_t < 0.0: buf = ""
 	wish = _wish()
 	if lock and (not is_instance_valid(lock) or lock.dead or flat_dist(lock) > 34.0): lock = null
+	# holding the button keeps the form going
+	_atk_held = _atk_held + dt if Input.is_action_pressed("atk") else 0.0
+	if _atk_held > 0.2 and buf == "" and (state == "atk" or (state == "move" and not air and not ride)) and free_to_act(): press("atk")
 	if state != "dead": _act()
 	var H := max_hp(); var Q := max_qi()
 	var want := Vector3.ZERO; var grip := 14.0
@@ -745,8 +764,10 @@ func _physics_process(dt: float) -> void:
 				if rig.cur == "Sword_Idle" and rig.done(): rig.play("Sword_Idle", 0.2, 1.0, true)
 			qi = minf(Q, qi + 2.2 * G.qi_k() * dt)
 		"atk":
-			var c: Dictionary = combo_list()[atk]
+			var c := blow
 			var at := t * aspd()
+			yaw = lerp_angle(yaw, _aim, 1.0 - exp(-26.0 * dt))
+			if not _swung and (G.sheathed or at > c.hit - 0.13): _swing_sound()
 			var wp: Dictionary = G.WEAPONS[G.cur_weapon()]
 			grip = 40.0
 			if at < c.hit: want = fwd() * rush
@@ -757,9 +778,13 @@ func _physics_process(dt: float) -> void:
 				var reach: float = c.reach * (wp.reach if not G.sheathed else 1.0)
 				if G.sheathed: Fx.burst(chest(1.25) + fwd() * 1.1, col.lerp(Color.WHITE, 0.5), 8 + atk * 6, 4.0 + atk * 2.0, 0.09, 0.22, 0.0)
 				elif c.anim == "Jian_Pierce": Fx.burst(chest(1.15) + fwd() * 2.0, col, 10, 3.0, 0.1, 0.15, 0.0)
-				var n: int = Main.I.director.melee(self, reach, c.mul * G.strike_mult(), c.kb, atk == 2, -0.2 if atk == 2 else 0.25)
-				if n > 0: G.add_mast(wp.mast, float(n) * (1.5 if atk == 2 else 1.0))
-			if at > c.end:
+				var n: int = Main.I.director.melee(self, reach, c.mul * G.strike_mult(), c.kb, c.get("heavy", false), c.get("cone", 0.25))
+				if n > 0:
+					G.add_mast(wp.mast, float(n) * c.mul * 0.95)
+					if not G.sheathed: qi = minf(Q, qi + n * c.chain * 1.8)   # fewer, weightier blows bring in as much qi
+				if c.get("dust", false) and is_on_floor():
+					Fx.burst(global_position + fwd() * 1.3 + Vector3(0, 0.1, 0), Color("a89878"), 16, 4.5, 0.55, 0.7, 4.0, 1.2, true); Fx.kick(0.16)
+			if at > c.end or (guard_held and _spent()):
 				state = "move"; t = 0.0
 				follow = rig.cur
 		"dash":
@@ -918,7 +943,9 @@ func _physics_process(dt: float) -> void:
 	# root motion from attacks and reactions, on top of the steering velocity
 	var rm := rig.take_root_motion()
 	if rm != Vector3.ZERO and (state in ["atk", "hurt", "dead", "slam", "dive", "emote"] or (state == "move" and follow != "" and rig.cur == follow and wish.length() < 0.1)) and dt > 0.0:
-		want += rig.global_basis * rm / dt * (1.0 if state == "emote" else 0.6)
+		var form := not rig.blade_prefix.is_empty() and rig.cur.begins_with(rig.blade_prefix)   # its feet are planted: they must not slide
+		if form and is_instance_valid(_mark) and flat_dist(_mark) < 1.15 and rm.z < 0.0: rm.z *= 0.1   # not through the foe
+		want += rig.global_basis * rm / dt * (1.0 if state == "emote" or form else 0.6)
 	var k := 1.0 - exp(-grip * dt)
 	var ahead := velocity.dot(fwd())
 	velocity.x += (want.x - velocity.x) * k

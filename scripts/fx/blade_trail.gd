@@ -1,15 +1,16 @@
 extends MeshInstance3D
-## A short ribbon between successive positions of the blade in world space.
-## Sample after the animation tick so consecutive cuts never share a trail.
-const LIFE := 0.105
+## The ribbon a blade draws through the air: one unbroken sheet for as long as blows follow each other, bright where
+## the tip is fast and gone where it lingers. Sampled after the animation tick, so its edge stays on the steel.
+const STEPS := 5            # pieces between two ticks
+var life := 0.12            # seconds a piece hangs in the air
 var _ribbon := ImmediateMesh.new()
 var _blade: Node3D
 var _skel: Skeleton3D
 var _hand: int
 var _anim: AnimationPlayer
-var _clip: String
-var _hit: float
+var _forms: String
 var _tip: Vector3
+var _was := Vector3.INF
 var _samples := []
 var _time := 0.0
 
@@ -28,33 +29,29 @@ func _ready() -> void:
 	process_physics_priority = 1
 	set_physics_process(false)
 
-func start(skel: Skeleton3D, anim: AnimationPlayer, hit: float, color: Color, tip: Vector3) -> void:
-	_blade = get_parent()
-	_skel = skel
+## `forms`: what the names of the clips begin with that leave a trail.
+func start(skel: Skeleton3D, anim: AnimationPlayer, forms: String, color: Color, tip: Vector3) -> void:
+	_blade = get_parent(); _skel = skel; _anim = anim; _forms = forms; _tip = tip
 	_hand = skel.find_bone("RightHand")
-	_anim = anim
-	_clip = anim.current_animation
-	_hit = hit
-	_tip = tip
 	(material_override as StandardMaterial3D).albedo_color = Color(color * 1.25, 1)
-	_samples.clear()
-	_ribbon.clear_surfaces()
-	_time = 0.0
+	if is_physics_processing(): return
+	_samples.clear(); _was = Vector3.INF
 	set_physics_process(true)
 
 func _physics_process(dt: float) -> void:
 	_time += dt
-	while _samples.size() and _time - _samples[0].time > LIFE: _samples.pop_front()
-	var active := _anim.current_animation == _clip and _blade.is_visible_in_tree()
-	var phase := _anim.current_animation_position - _hit if active else INF
-	if absf(phase) <= 0.11:
-		# BoneAttachment3D updates later. Read the current wrist directly so the
-		# bright edge stays on the steel even during a very fast change of direction.
-		var xf := _skel.global_transform * _skel.get_bone_global_pose(_hand) * _blade.transform
-		var strength := 1.0 - smoothstep(0.065, 0.11, absf(phase))
-		_samples.append({time = _time, tip = xf * _tip, base = xf * (_tip * 0.48), alpha = strength})
+	while _samples.size() and _time - _samples[0].time > life: _samples.pop_front()
+	var active := _anim.is_playing() and _anim.current_animation.begins_with(_forms) and _blade.is_visible_in_tree()
+	if active:
+		# BoneAttachment3D updates later: read the wrist itself. Speed is measured on the body, so a dash draws nothing.
+		var held := _skel.get_bone_global_pose(_hand) * _blade.transform; var tip := held * _tip
+		var speed := tip.distance_to(_was) / dt if _was != Vector3.INF else 0.0
+		_was = tip
+		var xf := _skel.global_transform * held
+		_samples.append({time = _time, tip = xf * _tip, base = xf * (_tip * 0.48), alpha = smoothstep(7.0, 19.0, speed)})
+	else: _was = Vector3.INF
 	_ribbon.clear_surfaces()
-	if _samples.is_empty() and phase > 0.11: set_physics_process(false)
+	if _samples.is_empty() and not active: set_physics_process(false)
 	if _samples.size() < 2: return
 	_ribbon.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in _samples.size():
@@ -62,11 +59,11 @@ func _physics_process(dt: float) -> void:
 		var b: Dictionary = _samples[mini(i + 1, _samples.size() - 1)]
 		var prev: Dictionary = _samples[maxi(0, i - 1)]
 		var after: Dictionary = _samples[mini(i + 2, _samples.size() - 1)]
-		for j in (1 if i == _samples.size() - 1 else 3):
-			var k := j / 3.0
+		for j in (1 if i == _samples.size() - 1 else STEPS):
+			var k := float(j) / STEPS
 			var tip: Vector3 = a.tip.cubic_interpolate(b.tip, prev.tip, after.tip, k)
-			var base: Vector3 = a.base.lerp(b.base, k)
-			var fade := 1.0 - (_time - lerpf(a.time, b.time, k)) / LIFE
+			var base: Vector3 = a.base.cubic_interpolate(b.base, prev.base, after.base, k)
+			var fade := 1.0 - (_time - lerpf(a.time, b.time, k)) / life
 			var strength := fade * lerpf(a.alpha, b.alpha, k)
 			_ribbon.surface_set_color(Color(1, 1, 1, strength * 0.84))
 			_ribbon.surface_add_vertex(tip)

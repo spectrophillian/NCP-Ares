@@ -850,8 +850,9 @@ func _ready() -> void:
 	for wk in ["jian", "dao"]:
 		G.weapon = wk; p.dress(); await wait(0.3)
 		var played := []
-		for si in 3:
-			p.state = "move"; p.strike(); await wait(0.12); played.append(p.rig.cur); await wait(0.45)
+		p.combo = 0; p.combo_t = 0.0
+		for si in p.combo_list().size() + 1:   # the whole form and round again
+			p.state = "move"; p.strike(); await wait(0.12); played.append(p.rig.cur.trim_prefix(p.rig.blade_prefix)); await wait(0.3)
 		print("%s combo: %s" % [wk, played])
 	G.weapon = wpn_was; G.sheathed = sh_was; p.dress()
 	print("vistas: ", Vistas.list().map(func(v): return "%s @ (%d, %d)" % [v.n, int(v.pos.x), int(v.pos.y)]))

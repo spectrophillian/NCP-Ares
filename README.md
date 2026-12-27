@@ -92,7 +92,7 @@ Open from Qi Condensation, the second realm. Each has its own hall, clothes and 
 - **Demonic:** more health and damage, blood stones, and an evil reputation.
 
 ### Fighting
-- **Two blades:** the quick jian and the heavy dao, each with its own combo. Or sheathe your blade and use your fists.
+- **Two blades:** the jian, six fast cuts and thrusts that flow like a sword dance, and the dao, five slow and heavy ones. Keep attacking (or hold the button) and the form runs round and round. Or sheathe your blade and use your fists.
 - **Every hunting ground has fixed foe levels**, shown on the map. Red names are above you.
 - **Bosses** guard the hunting grounds. The Crimson Elder is far beyond all of them.
 - **Technique manuals** drop from particular foes or lie in chests.
