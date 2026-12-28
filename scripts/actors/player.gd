@@ -46,7 +46,6 @@ var guard_held := false
 var lock: Node3D = null
 var sprint := false
 var dash_dir := Vector3.FORWARD
-var draw_t := 0.0
 var heal_t := 0.0
 var _bt_fx := 0.0       # breakthrough effects timer
 var lift := 0.0         # how far the body floats while breaking through on the qi ladder
@@ -259,7 +258,7 @@ func aspd() -> float:
 func _toggle_sit() -> void:
 	if state == "sit": _stand(); return
 	if air or Main.I.director.trib: return
-	state = "sit"; t = 0.0; G.sat = true; draw_t = 0.0; velocity = Vector3.ZERO
+	state = "sit"; t = 0.0; G.sat = true; velocity = Vector3.ZERO
 	rig.play("Sitting_Idle", 0.4)
 	Sfx.play("gong", -18.0, 2.0, 0.0)
 
@@ -270,7 +269,7 @@ func _toggle_train() -> void:
 		if rig.cur in [rig.own("Pushup_In"), rig.own("Pushup")]: rig.play(rig.own("Pushup_Out"), 0.25, 1.5, true); follow = rig.cur   # get up again
 		return
 	if air or swimming or ride or Main.I.director.trib: return
-	state = "train"; t = 0.0; punch = 0; velocity = Vector3.ZERO; draw_t = 0.0
+	state = "train"; t = 0.0; punch = 0; velocity = Vector3.ZERO
 	_train_pose(0.2)
 
 ## The body is trained with push-ups (or blows at the air, should the clip be missing).
@@ -378,8 +377,8 @@ func _stand() -> void:
 ## After a breakthrough: back to meditating or training, whichever you were doing.
 func _resume() -> void:
 	match breach_from:
-		"train": state = "train"; t = 0.0; punch = 0; draw_t = 0.0; _train_pose(0.25)
-		"sit": state = "sit"; t = 0.0; draw_t = 0.0; rig.play("Sitting_Idle", 0.3)
+		"train": state = "train"; t = 0.0; punch = 0; _train_pose(0.25)
+		"sit": state = "sit"; t = 0.0; rig.play("Sitting_Idle", 0.3)
 		_: _stand(); rig.play("Idle", 0.3)
 
 func _start_dash() -> void:
@@ -860,11 +859,6 @@ func _physics_process(dt: float) -> void:
 				var a := randf() * TAU; var r := randf_range(1.6, 3.6)
 				Fx.motes(global_position + Vector3(sin(a) * r, randf_range(0.2, 2.2), cos(a) * r), G.realm_data().aura, 1, 0.12, 0.9, 0.3)
 			if wish.length() > 0.3 or guard_held: _stand()
-			if G.lvl < G.LAST:
-				draw_t += dt
-				if draw_t > 14.0:
-					draw_t = 0.0
-					if Main.I.director.draw_challenger(global_position): Fx.say(chest(2.3), "Your qi draws a challenger", Color("f6eddb"), 20)
 		"emote":
 			var looping: bool = Rig.library.get_animation(rig.cur).loop_mode != Animation.LOOP_NONE   # a dance goes on until you move
 			if wish.length() > 0.3 or guard_held or (rig.done() and not looping): _stand()
@@ -889,10 +883,6 @@ func _physics_process(dt: float) -> void:
 				G.add_mast("body", dt * (1.0 + 0.25 * log(z.mult) / log(2.0)))
 				G.add_mast("fist", dt * 0.25)
 			if wish.length() > 0.3 or guard_held: _stand()
-			draw_t += dt
-			if draw_t > 18.0:
-				draw_t = 0.0
-				if Main.I.director.draw_challenger(global_position): Fx.say(chest(2.3), "Your training draws a challenger", Color("f6eddb"), 20)
 		"gather":
 			if not is_instance_valid(gather_node) or not gather_node.available() or wish.length() > 0.3 or guard_held:
 				state = "move"

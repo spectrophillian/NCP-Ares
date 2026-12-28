@@ -2,6 +2,13 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 28 December 2026: Cultivate in peace
+
+**Changed**
+- Meditating and training no longer draw foes to you. Until now, every 14 seconds of meditation or 18 seconds of training sent the nearest foe within 80 m after you.
+- A foe you have left more than 48 m behind now gives up while you meditate too, as it already did the rest of the time.
+- Foes near you when you sit down, and those already after you, can still attack.
+
 ## 27 December 2026, seventh update: A new cast
 
 **New**

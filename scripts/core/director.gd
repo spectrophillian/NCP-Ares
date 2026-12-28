@@ -62,8 +62,8 @@ func populate() -> void:
 	for z in world().spawn_zones:
 		for i in z.max: _spawn_in(z)
 
-## True when a spot lies in or near a qi zone or training ground: nothing spawns there on its own
-## (only foes drawn by cultivation qi come close).
+## True when a spot lies in or near a qi zone or training ground: nothing spawns there, and
+## cultivating draws no foe to you.
 func near_cultivation(x: float, z: float) -> bool:
 	var w := world()
 	for a in w.arrays:
@@ -155,15 +155,6 @@ func engage_boss() -> void:
 	boss_engaged = true
 	Main.I.hud.banner("The Crimson Elder", "He has come for your core.", 3.4)
 	Sfx.play("gong", -2.0, 0.8, 0.0)
-
-func draw_challenger(at: Vector3) -> bool:
-	var best: Foe = null; var bd := 80.0
-	for e in foes:
-		if is_instance_valid(e) and e.alive() and not e.awake and e.type != "boss" and not e.stats.get("calm", false):
-			var d := e.global_position.distance_to(at)
-			if d < bd: bd = d; best = e
-	if best: best.awake = true; best.s = "chase"
-	return best != null
 
 func calm_foes() -> void:
 	for e in foes:

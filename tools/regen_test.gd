@@ -1,5 +1,5 @@
 extends Node
-## Renown from kills, slow regeneration, and training that heals. godot --path . -- run=regen_test part=kills|0|50|100   (throwaway slot; no part = all)
+## Renown from kills, slow regeneration, training that heals, and cultivating in peace. godot --path . -- run=regen_test part=kills|quiet|0|50|100   (throwaway slot; no part = all)
 var bad := 0
 func check(what: String, ok: bool, info = "") -> void:
 	if not ok: bad += 1
@@ -13,10 +13,26 @@ func _ready() -> void:
 	var part := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("part="): part = a.substr(5)
 	if part in ["", "kills"]: await kills(p, d)
-	if part != "kills": await regen(p, [int(part)] if part != "" else [0, 50, 100])
+	if part in ["", "quiet"]: await quiet(p, d)
+	if not part in ["kills", "quiet"]: await regen(p, [int(part)] if part != "" else [0, 50, 100])
 	print("regen_test: %d failed" % bad)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://saves/zz_autotest.json"))
 	get_tree().quit()
+
+## Meditating and training wake no foe, and one you left far behind gives up while you sit.
+func quiet(p: Player, d: Node) -> void:
+	Main.I.world.spawn_zones.clear()
+	for f in d.foes.duplicate(): f.queue_free()
+	d.foes.clear(); d.boss = null
+	var at := p.global_position; var e: Foe = d.spawn("bandit", at + Vector3(30, 0.5, 0), 0, ""); e.hp = 1e9; e.max_hp = 1e9
+	for st: String in ["sit", "train"]:
+		e.global_position = at + Vector3(30, 0.5, 0); e.home = e.global_position; e.goal = e.home; e.awake = false; e.s = "idle"
+		p.state = st; p.t = 0.0; var woke := false
+		for i in 50: await wait(0.5); woke = woke or e.awake
+		check("%s for 25 s wakes nobody" % st, p.state == st and is_instance_valid(e) and not woke, "%s, foe %s" % [p.state, e.s])
+	p.state = "sit"; p.t = 0.0; e.global_position = at + Vector3(60, 0.5, 0); e.awake = true; e.s = "chase"; await wait(1.0)
+	check("a foe 60 m behind gives up while you sit", not e.awake, e.s)
+	e.queue_free(); d.foes.erase(e)
 
 func kills(p: Player, d: Node) -> void:
 	for kind: String in Foe.TYPES:
