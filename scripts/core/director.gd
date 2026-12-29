@@ -541,7 +541,9 @@ func _new_grounds(body: bool) -> void:
 		else: names.append(z.name)
 	if t >= Isles.FIRST: names.append(Isles.title(t).get_slice(" · ", 0))
 	var more := names.size() - 2
-	Main.I.hud.toast("%s ×%s open to you: %s%s" % ["Training grounds" if body else "Spirit arrays", G.fmt(Tiers.mult(t, body)), ", ".join(names.slice(0, 2)), " and %d more" % more if more > 0 else ""], Color("ffb070") if body else Color("8fe9cb"))
+	var col := Color("ffb070") if body else Color("8fe9cb")   # (two short lines: one long one would run over the character)
+	Main.I.hud.toast("%s ×%s open to you" % ["Training grounds" if body else "Spirit arrays", G.fmt(Tiers.mult(t, body))], col)
+	Main.I.hud.toast(", ".join(names.slice(0, 2)) + (" and %d more" % more if more > 0 else ""), col)
 
 func in_combat() -> bool:
 	var p := player()

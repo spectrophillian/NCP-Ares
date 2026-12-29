@@ -41,7 +41,7 @@ func _ready() -> void:
 	for q: Array in [["beast", false, 3, "Old Claw Rock"], ["beast", true, 4, "Claw-Marked Ring"], ["", false, 11, "Palm of the Carved Sage"], ["demonic", false, 13, "Void Lord Isle"], ["demonic", false, 14, ""]]:   # a realm that opens stronger grounds names them
 		G.path = q[0]; m.hud.toasts.clear(); G.lvl = 9 * (q[2] - 1) + 8; G.blvl = G.lvl; G.cult = G.need() * 1.01; G.bpts = G.bneed() * 1.6; if q[1]: m.director.body_up()
 		else: m.director.level_up()
-		var said: Array = m.hud.toasts.map(func(x): return x.text).filter(func(x): return "open to you" in x); check("new grounds", said.size() == (1 if q[3] != "" else 0) and (q[3] == "" or q[3] in said[0]), "%s, realm %d: %s" % [q[0], q[2] + 1, said])
+		var said: Array = m.hud.toasts.map(func(x): return x.text).filter(func(x): return "open to you" in x); check("new grounds", said.size() == (1 if q[3] != "" else 0) and (q[3] == "" or m.hud.toasts.any(func(x): return q[3] in x.text)), "%s, realm %d: %s" % [q[0], q[2] + 1, said])
 	check("a disciple at a stop knows the place", "Howling Hollow, the third" in Outlands.path_talk("pathdisc_beast_s4") or "Howling Hollow, the fourth" in Outlands.path_talk("pathdisc_beast_s4"), Outlands.path_talk("pathdisc_beast_s4").left(170)); G.path = "demonic"; G.lvl = 20; G.blvl = 20; G.cult = 0.0; G.bpts = 0.0
 	G.mission = "bandits"; G.mission_n = 6; check("mission ready", m.hud.QuestLog.collect().any(func(q): return q.id == "m_bandits" and q.ready))
 	G.lvl = G.LAST; G.won = true; check("end of the ladder", not "main" in group("active") and "won" in group("done"))
