@@ -38,6 +38,18 @@ const LANDS := {
 		ways = [[[745, -146, 18.5, 20], [800, -149, 20.0, 19], [850, -150, 22.0, 23], [905, -150, 24.0, 46], [1030, -225, 31.0, 50], [1160, -150, 38.0, 48], [1170, -250, 43.0, 32], [1130, -350, 47.0, 46]]]},
 }
 
+## The settlement of each land, halfway between two stops: its name, x, z, its ground's height, and where the road to it comes from.
+const TOWNS := {
+	righteous = ["Hundred Lamps Cloister", 128, 916, 30.4, 60, 900],
+	demonic = ["Blackpetal Mere", -228, -906, 25.7, -160, -885],
+	beast = ["Packmother's Camp", 942, 222, 26.6, 885, 245],
+	blood = ["Redtithe", -970, 88, 51.3, -905, 45],
+	fang = ["Kennelforge", 967, -186, 27.6, 905, -150],
+}
+static func town(k: String) -> Vector3: var t: Array = TOWNS[k]; return Vector3(t[1], t[3], t[2])
+static func town_frame(k: String) -> Basis: var t: Array = TOWNS[k]; return Basis(Vector3.UP, atan2(float(t[4] - t[1]), float(t[5] - t[2])))
+static func town_at(k: String, x: float, z: float) -> Vector2: var v := town(k) + town_frame(k) * Vector3(x, 0, z); return Vector2(v.x, v.z)
+
 # still water: the vale's lake, and the black ring round the Heart of the Abyss (Landmarks.lakes)
 const WATERS := {vale = [Vector2(115, 1045), 29.6, 80.0], abyss = [Vector2(-150, -1035), 15.4, 104.0]}   # middle, level, reach
 const PIT := Vector2(-150, -1035)
@@ -104,6 +116,8 @@ static func survey() -> void:
 	for k: String in LANDS:
 		for q: Array in LANDS[k].stops: if Vector2(q[0], q[1]) != PIT: _flat(Vector2(q[0], q[1]), q[2], 25.0, 44.0)
 		for q: Array in LANDS[k].hunts: _flat(Vector2(q[0], q[1]), q[2], 20.0, 40.0)
+	for k: String in TOWNS: _flat(Vector2(TOWNS[k][1], TOWNS[k][2]), TOWNS[k][3], 26.0, 42.0)
+	_mound(Vector2(TOWNS.demonic[1], TOWNS.demonic[2]), -0.75, 18.5, 21.4)   # the mere under its village
 	_mound(_at("righteous", 5, 0.0, -13.0), 6.0, 9.5, 22.0)       # the hill the White Crane Steps climb
 	_mound(_at("beast", 4, 0.0, -2.0), -4.6, 8.4, 17.0)           # the Howling Hollow
 	feats.append([PIT.y - RIM_R, PIT.y + RIM_R, 4])

@@ -32,6 +32,7 @@ func _init() -> void:
 	for k in Gr.spots: places.grounds[k] = [Gr.spots[k].x, Gr.spots[k].y]
 	for v in Vi.list(): places.vistas[v.kind] = [v.pos.x, v.pos.y]
 	for t in Ter.settlements(): places.towns[t.n] = [t.pos.x, t.pos.y]
+	places.heads = load("res://scripts/world/villages.gd").heads().map(func(w: Vector2) -> Array: return [w.x, w.y])   # the way to Willow Ford ends at its bridges
 	for k in Ter.PATH_HALLS: places.halls[k] = [Ter.PATH_HALLS[k].pos.x, Ter.PATH_HALLS[k].pos.y]
 	for k in ["blood", "fang"]: places.halls[k] = [Ter.SECT_HOMES[k].pos.x, Ter.SECT_HOMES[k].pos.y]
 	places.lands = {}; places.stream = []; places.red_bridge = []   # the lands behind the sects: per stop its way in, the round in its middle and both grounds
@@ -44,6 +45,7 @@ func _init() -> void:
 			for w: Vector2 in ([Do._at(k, i, 0.0, 94.0), Do._at(k, i, 0.0, 93.0)] if pit else [Do._at(k, i, 0.0, 24.5), Do._at(k, i, 0.0, 9.0)]) + [Do.qi_at(k, i), Do.ring_at(k, i)]: g.append([w.x, w.y])
 			l.stops.append(g)
 		for w in Do.LANDS[k].hunts: l.hunts.append([w[0], w[1]])
+		l.town = [[Do.TOWNS[k][1], Do.TOWNS[k][2]]]; for z: float in [29.0, -29.0]: var w: Vector2 = Do.town_at(k, 0.0, z); l.town.append([w.x, w.y])
 		places.lands[k] = l
 	var names := []; for b in free: names.append(b)
 	places.free = names.size(); f = FileAccess.open(out + "/places.json", FileAccess.WRITE); f.store_string(JSON.stringify(places, " ")); f.close(); quit()

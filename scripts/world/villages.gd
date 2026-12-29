@@ -15,6 +15,12 @@ static func shore(x: float, z: float) -> float:
 	var q := Vector2(x - LAKE.x, z - LAKE.y); var a := q.angle(); var s := q.length() - LAKE.z * (1.0 + 0.045 * sin(a * 3.0 + 0.4) + 0.03 * sin(a * 5.0 + 2.0))
 	for i: Vector4 in ISLES: s = maxf(s, (1.0 + 0.05 * sin(atan2(z - i.y, x - i.x) * 4.0 + i.x) - Vector2((x - i.x) / i.z, (z - i.y) / i.w).length()) * minf(i.z, i.w))
 	return s
+## Where a bridge that starts at (x, z) and runs along (dx, dz) comes to level ground.
+static func _ashore(x: float, z: float, dx: float, dz: float) -> Vector2:
+	var p := Vector2(x, z); while shore(p.x, p.y) < 3.0: p += Vector2(dx, dz) * 0.5
+	return p
+## The ends of the two bridges on the lake's shore, east and south: a road comes to these, not to the island.
+static func heads() -> Array: var t: Vector2 = Terrain.settlements()[0].pos; return [t + _ashore(40.0, 0.0, 1.0, 0.0), t + _ashore(0.0, 62.0, 0.0, 1.0)]
 static func on_isle(q: Vector2) -> bool:
 	for i: Vector4 in ISLES: if Vector2((q.x - i.x) / i.z, (q.y - i.y) / i.w).length() < 1.12: return true
 	return false
@@ -53,7 +59,7 @@ static func _willow(f: Dictionary) -> void:
 	var at := func(x: float, z: float) -> Vector3: return Vector3(c.x + x, level, c.z + z)   # a place on the water
 	# the bridges: to the eastern shore, to the pool on its islet, and on from there to the south
 	var gone := func(x: float, z: float, dx: float, dz: float) -> Vector3:   # from the water on: where the bank is level again
-		var p := Vector2(x, z); while shore(p.x, p.y) < 3.0: p += Vector2(dx, dz) * 0.5
+		var p := _ashore(x, z, dx, dz)
 		return Vector3(c.x + p.x, Terrain.h(c.x + p.x, c.z + p.y) + 0.07, c.z + p.y)
 	var o := {wood = grey, post = post, lamp = lamp}
 	Homestead.pier(b, d, Vector3(c.x + 27.5, top, c.z), gone.call(40.0, 0.0, 1.0, 0.0), 3.4, o)

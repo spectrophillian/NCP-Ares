@@ -24,6 +24,8 @@ var _btns := {}
 var _kept := []
 var _next := 0.0
 
+const CROWD := 3.5 * GROWN            # and from here on each villager, disciple and patrol has a mark
+
 const PLACES := [
 	["宗", "Azure Cloud Sect", Vector2(0, -175), Color("f6eddb")],
 	["寨", "Black Ridge Camp", Vector2(-205, 105), Color("e5a07a")],
@@ -242,6 +244,10 @@ func _marks() -> Array:
 				var c := Domains.stop(k, i); var qr: int = Tiers.QI_AT[i]; var br: int = Tiers.BODY_AT[i]; var mine := G.path == k; var open := mine and (G.realm() >= qr or G.brealm() >= br); var col: Color = Domains.LANDS[k].col
 				out.append(["◎", Domains.stop_name(k, i), Vector2(c.x, c.z), col if open else Color(col.lerp(Color.GRAY, 0.5), 0.8),
 					"Ground of the %s\nQi pool from %s\nTraining ground from %s%s" % [G.PATHS[k].n, G.qname(qr), G.bname(br), "" if mine else "\nOnly its own walkers can draw on them"], 26])
+	if Domains.on():
+		for k: String in Domains.TOWNS:
+			var tn: Array = Domains.TOWNS[k]; var rival: bool = SectTowns.GUARDS.has(k)
+			out.append(["村", tn[0], Vector2(tn[1], tn[2]), Domains.LANDS[k].col, "Settlement in %s%s" % [Domains.LANDS[k].n.replace("The ", "the "), "\nIts people are peaceful. The guards at its gates are not" if rival else "\nEveryone is welcome"], 26])
 	for v in Vistas.list(): out.append([v.g, v.n, v.pos, Color("e8dcc0"), "Vista  ·  a sight of the outer lands%s" % _vista_realms(v), 28])
 	for i in 4: out.append(["关", "Mountain Pass", Terrain.PASSES[i] * 470.0, Color("c8c0b0"), "A way through the wall to the outer lands", 22])
 	for z in w.spawn_zones:   # hunting grounds with their fixed foe levels
@@ -261,8 +267,10 @@ func _marks() -> Array:
 		out.append(["练", z.name, Vector2(z.pos.x, z.pos.z), Color("ffb070") if ok else Color(1, 1, 1, 0.4),
 			"Training ground  ·  body ×%s%s" % [G.fmt(z.mult), "" if ok else ("  ·  needs %s (it only hurts below that)" % G.at_name(z.at, true) if ours else "  ·  only for the %s" % G.PATHS[z.path].n)], 26])
 	for n in Main.I.npcs:
-		if not is_instance_valid(n) or n.title == "" or n.up or (not near and n.id.begins_with("pathdisc_") and "_s" in n.id): continue
-		out.append(["人", n.title, Vector2(n.global_position.x, n.global_position.z), hud.PAPER, "Speak with them (F)", 20])
+		if not is_instance_valid(n) or n.title == "" or n.up: continue
+		var many: bool = n.id.begins_with("folk_") or n.id.begins_with("townfolk_") or n.id.begins_with("walker_") or (n.id.begins_with("pathdisc_") and "_s" in n.id)
+		if many and zoom < CROWD: continue   # their settlement or stop stands for them
+		out.append(["人", n.title, Vector2(n.global_position.x, n.global_position.z), hud.PAPER, "Speak with them (F)", 18 if many else 20])
 	for d in w.dummies:
 		if is_instance_valid(d): out.append(["靶", "Training dummies", Vector2(d.global_position.x, d.global_position.z), Color("d0b090"), "Practise strikes", 16]); break
 	for p in w.pickups:
@@ -311,10 +319,10 @@ func _draw_map() -> void:
 		var sz: int = mk[5]
 		if mk[0] == "◎":   # a path's stop
 			c.draw_circle(p, 9.0, Color(0.05, 0.05, 0.06, 0.8)); c.draw_arc(p, 9.0, 0.0, TAU, 24, mk[3], 2.0); c.draw_circle(p, 3.5, Color(mk[3].lerp(hud.PAPER, 0.3), mk[3].a))
-		else: hud._txt(c, hud.brush if sz >= 20 else hud.sans_b, p + Vector2(0, sz * 0.35), mk[0], sz, mk[3], HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
-		if sz >= 30 or (zoom >= 2.4 * GROWN and sz >= 26) or (zoom >= 3.5 * GROWN and sz >= 20) or (mk[0] == "✦" and zoom >= 1.6 * GROWN):   # herbs: named once zoomed in a little
-			for drop: float in [22.0, 40.0]:   # a name that would land on another goes a line lower, or is left to the pointer
-				var at := p + Vector2(0, sz * 0.35 + drop); var box := Rect2(at - Vector2(mk[1].length() * 4.6, 13), Vector2(mk[1].length() * 9.2, 15))
+		else: hud._txt(c, hud.brush if sz >= 18 else hud.sans_b, p + Vector2(0, sz * 0.35), mk[0], sz, mk[3], HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
+		if sz >= 30 or (zoom >= 2.4 * GROWN and sz >= 26) or (zoom >= CROWD and sz >= 20) or (zoom >= 6.0 * GROWN and sz >= 18) or (mk[0] == "✦" and zoom >= 1.6 * GROWN):   # herbs: named once zoomed in a little
+			for drop: float in [22.0, 42.0]:   # a name that would land on another goes a line lower, or is left to the pointer
+				var at := p + Vector2(0, sz * 0.35 + drop); var box := Rect2(at - Vector2(mk[1].length() * 4.6, 13), Vector2(mk[1].length() * 9.2, 19))
 				if taken.any(func(o: Rect2) -> bool: return o.intersects(box)): continue
 				taken.append(box); hud._txt(c, hud.sans, at, mk[1], 15, Color(mk[3], minf(1.0, mk[3].a + 0.2)), HORIZONTAL_ALIGNMENT_CENTER, -1, 4); break
 	# the realm filter: pulsing gold rings round the best grounds for the chosen realm

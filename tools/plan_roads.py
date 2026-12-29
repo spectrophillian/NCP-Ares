@@ -36,10 +36,14 @@ for k in OWN: shut(P["grounds"][k], 13.5)
 for k, p in P["halls"].items(): shut(p, 42.0)
 stops = {}
 for k, p in P["towns"].items(): stops[k] = (p, 9.0)
+stops.pop("Willow Ford"); HEADS = P["heads"]   # an island: the road comes to the ends of its bridges
+for n, p in zip(("east", "south"), HEADS):
+    stops["Willow Ford " + n] = (p, 5.0); m = np.hypot(X - p[0], Z - p[1]) < 7.0; cost[m & ~np.isfinite(cost)] = 1.0
+P["towns"]["Willow Ford"] = HEADS[0]
 for k, p in P["halls"].items(): stops[k + " gate"] = (local(p, 45.0), 5.0)
 GATE = {"hanging": 52.0, "terraces": 52.0, "pagoda": 50.0, "wall": 30.0, "colossus": 30.0}
 for k, z in GATE.items(): stops[k] = (local(P["vistas"][k], z), 7.0)
-for k in OWN: stops["ground " + k] = (P["grounds"][k], 18.0)
+for k in OWN[1:]: stops["ground " + k] = (P["grounds"][k], 18.0)   # (the first lies in the lake)
 stops["ridge shrine"] = ((-223.0, 279.0), 24.0)
 HAND = [[(0, -38), (0, -18), (0, 6), (4, 40), (0, 70)], [(0, 70), (-60, 82), (-120, 98), (-165, 104), (-205, 105)], [(0, 70), (60, 60), (120, 30)],
         [(120, 30), (150, 80), (172, 125), (190, 135)], [(0, 70), (10, 140), (20, 200), (70, 206), (112, 210), (80, 238), (52, 266), (70, 284), (92, 292), (66, 333), (36, 330)]]
@@ -117,7 +121,16 @@ cost = np.where(LAND & far, whole, cost); cost[RED < 6.5] = np.inf
 for k, p in P["halls"].items(): shut(p, 42.0)
 for s in np.linspace(0, 1, 30): cost[cell((RB[0][0] + (RB[1][0] - RB[0][0]) * s, RB[0][1] + (RB[1][1] - RB[0][1]) * s))] = 1.0
 new_stops = {}
+def through(k, l):
+    """To a settlement's gate, down its street, and on from its other gate."""
+    c, a, z = l["town"]; d, line = search(net, {cell(a): 1})
+    if not line: print("NOT REACHED town of", k); return
+    join(line); new_stops[k + " town"] = (a, 4.0); print("%-16s %6.0f" % (k + " town", d)); net.add(cell(z))
+    if k == "demonic": return   # a boardwalk over its mere, no road
+    roads.append([[a, c, z], True]); lay([a, c, z]); [net.add(cell((a[0] + (z[0] - a[0]) * s, a[1] + (z[1] - a[1]) * s))) for s in np.linspace(0, 1, 40)]
+    if l["stops"] and math.dist(z, l["stops"][1][0]) < 16: roads.append([[z, l["stops"][1][0]], True]); lay([z, l["stops"][1][0]])   # the next stop lies at its gate
 for k, l in P["lands"].items():
+    shut(l["town"][0], 26.0)
     for i, (door, hub, qi, ring) in enumerate(l["stops"]):
         pit = k == "demonic" and i == 5; shut(qi, 8.6); shut(ring, 9.4)
         if pit: continue
@@ -131,13 +144,16 @@ for k, l in P["lands"].items():
         join(line); new_stops["%s %d" % (k, i + 2)] = (door, 4.0); print("%-16s %6.0f" % ("%s %d" % (k, i + 2), d)); a = door
         if not (k == "demonic" and i == 5):
             for s in np.linspace(0, 1, 30): net.add(cell((door[0] + (hub[0] - door[0]) * s, door[1] + (hub[1] - door[1]) * s)))
+        if i == 0: through(k, l)
+    first = not l["stops"]
     while todo:
         goals = {}
-        for t, (p, r) in todo.items():
+        for t, (p, r) in ([("%s hunt 0" % k, todo["%s hunt 0" % k])] if first else todo.items()):
             for c in cells_near(p, r): goals.setdefault(c, t)
         d, line = search(net, goals)
         if not line: print("NOT REACHED", list(todo)); break
         t = goals[line[0]]; new_stops[t] = todo.pop(t); join(line); print("%-16s %6.0f" % (t, d))
+        if first: through(k, l); first = False
 stops.update(new_stops)
 def cut(l):
     """Without the piece over the red stream: a bridge of its own stands there."""
@@ -206,7 +222,7 @@ for no, (l, hand) in enumerate(roads):
         elif cur: cur.append(p); runs.append(cur); cur = []
     if cur: runs.append(cur)
     for r in runs:
-        if len(r) < 3 or sum(math.dist(a, b) for a, b in zip(r, r[1:])) < 14: continue
+        if len(r) < 3 or sum(math.dist(a, b) for a, b in zip(r, r[1:])) < (14 if no < old else 7): continue
         # both ends run right into the road they leave
         for e in (0, -1):
             pts = [q for o in out for a, b in zip(o, o[1:]) for q in [(a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s) for s in np.linspace(0, 1, int(math.dist(a, b) / 2) + 2)]]

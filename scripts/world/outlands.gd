@@ -288,7 +288,7 @@ static func path_folk(world: World) -> Array:
 			var look := Cast.look(k + ("_f" if rng.randf() < 0.5 else "_m"))
 			out.append({id = "pathdisc_%s_%d" % [k, j], xf = Transform3D(Basis(Vector3.UP, rng.randf() * TAU), p), look = look,
 				name = "%s Disciple %s" % [G.PATHS[k].n.replace(" Path", ""), SURNAMES[rng.randi() % SURNAMES.size()]], anim = ["Idle", "Idle_FoldArms", "Idle_Talking"][j % 3]})
-	return out + LandSites.folk()
+	return out + LandSites.folk() + SectTowns.folk(world)
 
 static func path_talk(id: String) -> String:
 	var k := id.get_slice("_", 1)

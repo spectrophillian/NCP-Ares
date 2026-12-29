@@ -546,7 +546,7 @@ static func herbs() -> Array:
 		[Domains._at("righteous", 2, -44.0, -8.0), 22.0, ["ginseng", "moonpetal", "jadeleaf", "sunpeach"], 4, 1], [Vector2(150, 1092), 18.0, ["skyreed", "moonpetal", "jadeleaf"], 4, 2], [Domains._at("righteous", 7, 40.0, -6.0), 20.0, ["sunpeach", "starberry", "cloudorchid"], 4, 3],
 		[Domains._at("demonic", 2, 40.0, 6.0), 22.0, ["ghostgrass", "nightbloom", "bloodlotus"], 4, 1], [Domains._at("demonic", 4, 40.0, -14.0), 20.0, ["nightbloom", "ghostgrass", "moonpetal"], 4, 2], [Domains._at("demonic", 6, 40.0, 4.0), 20.0, ["nightbloom", "bloodlotus", "dragonmoss"], 4, 3],
 		[Domains._at("beast", 2, 42.0, 2.0), 22.0, ["stoneroot", "ginseng", "lingzhi"], 4, 1], [Domains._at("beast", 4, 42.0, -20.0), 20.0, ["stoneroot", "starberry", "embercap"], 4, 2], [Domains._at("beast", 6, 42.0, 10.0), 20.0, ["dragonmoss", "lingzhi", "starberry"], 4, 3],
-		[Vector2(-985, 70), 26.0, ["bloodlotus", "flameorchid", "nightbloom"], 5, 3], [Vector2(-1120, 90), 24.0, ["bloodlotus", "embercap", "dragonmoss"], 4, 3], [Vector2(968, -190), 24.0, ["stoneroot", "embercap", "lingzhi"], 5, 3], [Vector2(1165, -240), 22.0, ["embercap", "dragonmoss", "flameorchid"], 4, 3]]
+		[Vector2(-926, 106), 18.0, ["bloodlotus", "flameorchid", "nightbloom"], 5, 3], [Vector2(-1120, 90), 24.0, ["bloodlotus", "embercap", "dragonmoss"], 4, 3], [Vector2(1016, -172), 18.0, ["stoneroot", "embercap", "lingzhi"], 5, 3], [Vector2(1165, -240), 22.0, ["embercap", "dragonmoss", "flameorchid"], 4, 3]]
 
 ## One walker of the path at every stop, further along than those in the hall.
 static func folk() -> Array:

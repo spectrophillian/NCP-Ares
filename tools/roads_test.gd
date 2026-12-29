@@ -32,12 +32,14 @@ func _init() -> void:
 			for p: PackedVector2Array in terrain.paths: for i in p.size() - 1: best = minf(best, q.distance_to(Geometry2D.get_closest_point_to_segment(q, p[i], p[i + 1])))
 			return best
 		var places := []
-		for t in terrain.settlements(): places.append([t.n, t.pos, 16.0])
+		for t in terrain.settlements(): if t.id != "town0": places.append([t.n, t.pos, 16.0])
+		for q in load("res://scripts/world/villages.gd").heads(): places.append(["Willow Ford's bridge", q, 9.0])   # an island
 		for k in terrain.PATH_HALLS: places.append([k + " hall", terrain.PATH_HALLS[k].pos, 52.0])
 		for k in ["blood", "fang"]: places.append([k + " sect", terrain.SECT_HOMES[k].pos, 52.0])
 		for v in load("res://scripts/world/vistas.gd").list(): places.append([v.n, v.pos, 62.0])
-		for k in Gr.spots: if not k in ["terraces", "pagoda", "colossus", "hanging", "wall"]: places.append(["ground " + k, Gr.spots[k], 32.0])
+		for k in Gr.spots: if not k in ["willow", "terraces", "pagoda", "colossus", "hanging", "wall"]: places.append(["ground " + k, Gr.spots[k], 32.0])
 		var Do = load("res://scripts/world/domains.gd")
+		for k in Do.TOWNS: for z in [29.0, -29.0]: places.append([Do.TOWNS[k][0] + "'s gate", Do.town_at(k, 0.0, z), 6.0])
 		for k in Do.LANDS:
 			for i in Do.LANDS[k].stops.size(): var e: Vector2 = Do._at(k, i + 2, 0.0, 94.0 if k == "demonic" and i == 5 else 24.5); places.append([Do.stop_name(k, i + 2), e, 8.0])
 			for q in Do.LANDS[k].hunts: places.append([q[4], Vector2(q[0], q[1]), 26.0])
