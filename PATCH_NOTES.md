@@ -2,6 +2,31 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 29 December 2026, second update: Settlements, falls and guards
+
+**New**
+- Every land behind a sect has a settlement in that sect's style: Hundred Lamps Cloister (Righteous), the stilt village Blackpetal Mere (Demonic), Packmother's Camp with its tame foxes (Beast), Redtithe (Blood River) and Kennelforge (Iron Fang). A gate marks where each land begins, and shrines, lamps, banners and totems stand along its roads.
+- About a hundred people live there: craftsmen and pilgrims with lines of their own, patrols that walk the roads, and disciples who meditate and train at every stop.
+- In the two rival lands the workers are peaceful and will talk to you, but the guards at the gates and on the road attack anyone who comes near.
+- Five settlements of the outer lands are rebuilt to fit the ground beside them. Willow Ford is now a village on islands in the middle of a large lake, reached by two bridges. Ashen Hamlet is a potters' village on burnt ground, Fangroot is built under giant roots, Misty Hollow has bath houses over hot springs, and Pine Crossing is a woodcutters' camp. Their people work at their trades and stop when you come up to them.
+- 21 archers stand guard on top of the Long Wall.
+- The alchemy furnace in the sect is new: a bronze pill furnace with its own fire.
+- The Tribulation Crossing Isle is a storm isle of dark rock, lightning and copper masts now, and hangs across the valley from the first one, in the north-west. Later isles come in four different looks.
+- The blood river starts from a small temple in the mountain.
+
+**Changed**
+- No two open grounds are equally strong any more. In the first eight steps they open one after another, some of them in the middle of a realm, so the first 14 realms go somewhat faster. Your path's own grounds are still as strong as the public ones of their step.
+- Waterfalls are made anew. Pond, brook and fall are one flow, the water thins out at its sides and ends in spray and foam. The river now comes out of a cave in the mountain, and the blood stream runs over its edge without a gap.
+- The light on the Righteous tower shines on the tower and the court below it, and no longer glares from far away.
+- The stops of a path have no numbers on the map any more. The map marks the new settlements, and shows single villagers and disciples only when you zoom in.
+- The roads are laid anew round the lake and through the new settlements.
+- Only the Demonic sect uses the word "demon" now. The boss of the Sunken Shrine has a new name.
+
+**Fixed**
+- The guards of the Long Wall come back 45 seconds after they fall.
+- Training your body in the Azure Cloud Sect no longer shakes the training dummies.
+- The blood pool of the Crimson Headwaters no longer cuts into the slope: it stands in a stone kerb.
+
 ## 29 December 2026: Three hundred realms and five new lands
 
 **New**

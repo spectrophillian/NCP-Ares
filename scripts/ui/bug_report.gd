@@ -28,7 +28,7 @@ static func save(note: String, shot: Image, category: String) -> String:
 	var first := note.strip_edges().split("\n")[0].left(100) if note.strip_edges() != "" else "(no description)"
 	lines += "- [ ] `%s` [%s] %s\n" % [id, category, first]
 	f = FileAccess.open(index, FileAccess.WRITE); f.store_string(lines); f.close()
-	print("bug report saved: ", ProjectSettings.globalize_path(path))
+	print("bug report saved: ", path)   # (not the full path: reports are passed on, and it holds the name of whoever sent them)
 	return id
 
 static func _v(v: Vector3) -> String:

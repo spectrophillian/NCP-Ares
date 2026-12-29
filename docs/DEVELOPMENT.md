@@ -23,8 +23,10 @@ For playing, see the [README](../README.md). The project needs Godot 4.8; the fi
 | Red Lantern Market | `scripts/world/lantern_town.gd` |
 | The five outer sects | `scripts/world/sects.gd` |
 | Cultivation and training grounds | `scripts/world/grounds.gd`; how strong each step is: `scripts/core/tiers.gd` |
-| The lands behind the sects | `scripts/world/domains.gd` (where: valleys, stops, hunting grounds, water, names), `land_sites.gd` (what stands there) |
-| Floating isles | `scripts/world/isles.gd`, `sky_isle.gd` |
+| The lands behind the sects | `scripts/world/domains.gd` (where: valleys, stops, hunting grounds, water, names), `land_sites.gd` (what stands there), `sect_towns.gd` (their settlements, gates, people, patrols and what stands beside the roads) |
+| The outer settlements | `scripts/world/villages.gd` (the five villages and their people), `homestead.gd` (cottages, piers, kilns and other parts) |
+| Falling water | `scripts/world/cataract.gd` with `shaders/cataract.gdshader`: ponds, falls, foam and spray |
+| Floating isles | `scripts/world/isles.gd`, `sky_isle.gd`, `storm_isle.gd` |
 | Shared building parts | `scripts/world/site_kit.gd`, `builder.gd` |
 | Cultivation circles | `scripts/fx/taiji.gd` (the inner ten metres, realms 1 to 12), `seal_crown.gd` (the rings of realms 13 to 300), drawn by `seal_art.gd` and `path_seals.gd` |
 | HUD and menus | `scripts/ui/hud.gd`; touch: `touch.gd`; guidebook text: `guide.gd` |
@@ -35,7 +37,7 @@ For playing, see the [README](../README.md). The project needs Godot 4.8; the fi
 ## Rules worth knowing
 
 - **Requirements:** Max Qi 61 to leave Mortal I, ×1.378 a stage and ×49 a realm; Max Health 50, ×1.118 a stage and ×5.66 a realm. From the 13th realm on the qi grows ×1.3 a stage and ×9.2 a realm. 300 realms (`NREALMS`), and their names end with `LAST_QI` and `LAST_BODY`.
-- **Grounds** come in 45 steps (`scripts/core/tiers.gd`): which realm opens a step, and how strong it is. Two grounds of one step are always equal. After a change run `pace_test`.
+- **Grounds** come in 45 steps (`scripts/core/tiers.gd`): which realm opens a step, and how strong it is. In the first eight steps every open ground has a strength and a stage of its own (`Tiers.SHARED`); a path's own ground is as strong as its step begins. After a change run `pace_test` and `grounds_test`.
 - **Pace:** `target_secs` says how long a stage takes at the best open grounds with a ×2 method: some 6 hours for the first twelve realms, about 100 minutes for each one after, 500 hours a ladder.
 - **Old saves** are carried over from the ladder of 1,012 realms on loading (`_old_need`).
 - **Leaps:** `G.leap_need` sets the surplus, `LEAP_MAX` the most stages. Past a requirement gathering runs at `OVERFLOW` (20%).
@@ -70,7 +72,7 @@ Add `--headless --audio-driver Dummy --fixed-fps 60 --path .` to the first two k
 | Start with | Tests |
 |---|---|
 | `-s tools/<name>.gd` | `leap_test`, `valley_test`, `sights_test` (parts `sights`, `sects`, `ground`), `roads_test` (parts `walk`, `rest`), `wall_test` (the Long Wall walked end to end, the market's streets), `grounds_test`, `lands_test` (the lands behind the sects), `azure_sect_test`, `isles_window`, `gait_test`, `hero_test` |
-| `-- run=<name>` | `body_test`, `seal_test`, `regen_test` (add `part=kills`, `part=quiet`, `part=0`, `part=50` or `part=100` to run its parts side by side), `quest_test`, `travel_test`, `blade_test`, `lake_test`, `valley_fight` |
+| `-- run=<name>` | `body_test`, `seal_test`, `regen_test` (add `part=kills`, `part=quiet`, `part=0`, `part=50` or `part=100` to run its parts side by side), `quest_test`, `travel_test`, `blade_test`, `lake_test`, `valley_fight`, `towns_test` (every settlement: people stand free, patrols walk, guards attack where they should) |
 | `-- run=<name>`, needs a display | `cast_test`, `garrison_test`, `moves_test`, `bug_test`; `perf` (frame times per place), `draw_census` (what is drawn, by distance), `place_shot`, `vista_shot`, `map_shot`, `sword_shot`, `seal_shot` (pictures) |
 | `-- autotest fast`, needs a display | a scripted play-through, pictures in `shots/play_*.png` |
 

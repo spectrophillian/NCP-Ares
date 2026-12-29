@@ -110,8 +110,8 @@ Open from Qi Condensation, the second realm. Each has its own hall and clothes, 
 
 ### The world
 - **The valley:** the sect, the tea house, the Sunken Shrine, the Frost Pass and the summit.
-- **The outer lands:** six settlements (Red Lantern Market is the biggest: shops, an inn and a gambling table), five other sects and six great landmarks. The Long Wall can be walked from one mountain range to the other, and its garrison takes up arms against demonic cultivators. One road network reaches them all: a ring road, and a road through each of the four passes.
-- **The lands behind the sects:** the Vale of Clear Light (Righteous, south), the Drowned Garden (Demonic, north), the Roaring Wilds (Beast, east), and the hunting lands of the two rival sects, the Crimson Headwaters (west) and the Iron Marches (east).
+- **The outer lands:** six settlements, each built after the ground beside it (Red Lantern Market is the biggest, with shops, an inn and a gambling table; Willow Ford lies on islands in a lake), five other sects and six great landmarks. The Long Wall can be walked from one mountain range to the other, and its garrison takes up arms against demonic cultivators. One road network reaches them all: a ring road, and a road through each of the four passes.
+- **The lands behind the sects:** the Vale of Clear Light (Righteous, south), the Drowned Garden (Demonic, north), the Roaring Wilds (Beast, east), and the hunting lands of the two rival sects, the Crimson Headwaters (west) and the Iron Marches (east). Each has a gate, a settlement in the style of its sect, and people on its roads. In the rival lands the guards attack; the villagers do not.
 - **Waystones** take you between places you have already touched.
 - Day, night and weather change as you play.
 
