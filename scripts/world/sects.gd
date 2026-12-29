@@ -113,7 +113,8 @@ static func _radiant(b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> void:
 	# the tower of light
 	var t := L.call(0, 0, -50.0) as Vector3; t.y = Terrain.h(t.x, t.z) - 0.2; var y := Landmarks.pagoda(b, t, yaw + PI / 8.0, 6, 5.6, 5.0, Mats.glow(Color("ffe8b0"), 1.0, 1.0, false), 0.88, 1.0); var top := t + Vector3(0, y + 5.4, 0)
 	SkyIsle.hoop(b, top, B, 2.6, 0.3, gold, 28); SkyIsle.hoop(b, top, B * Basis(Vector3.UP, PI * 0.5), 2.2, 0.2, gold, 26); b.turn(top - Vector3(0, 1.1, 0), [[0.0, 0.05], [0.4, 0.75], [1.1, 1.1], [1.8, 0.75], [2.2, 0.05]], Mats.glow(Color("fff4d0"), 2.4, 1.0, false), 12)
-	b.glow_at(top, Color("fff0b8"), 13.0); b.glow_at(top, Color("ffffff"), 5.0)
+	b.glow_at(top, Color("fff0b8", 0.0), 4.6)   # as bright from below as from across the valley
+	for q: Array in [[top, 7.0, 90.0], [t + B * Vector3(0, 9.0, 13.0), 1.4, 26.0]]: var o2 := b.lamp(q[0], Color("ffeec0"), q[1], q[2]); o2.distance_fade_begin = 260.0; o2.distance_fade_length = 80.0
 	b.lamp(L.call(0, 8, -22), Color("ffe8b8"), 1.0, 22.0); b.lamp(L.call(0, 5, 10), Color("ffe8b8"), 0.7, 18.0)
 	Landmarks._keep("righteous", [[0, 32, 17]], false); Landmarks._keep("righteous", [[0, 4, 24], [-26, 4, 15], [26, 4, 15], [0, -27, 25], [0, -50, 10]])
 
@@ -408,7 +409,13 @@ static func _blood(b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> void:
 	for s: float in [-1.0, 1.0]: run.call(L.call(s * 10.2, 0, 8.0), L.call(s * 26.0, 0, 8.0), 2.2); b.turn(L.call(s * 28.6, 0, 8.0), [[-0.3, 3.2], [0.04, 3.1]], gore, 20); b.ring(L.call(s * 28.6, 0.07, 8.0), 3.0, 3.6, black, 0.2, 24)
 	# the fall
 	var zt := Landmarks.face(f, 0.0, 25.0, -36.0); var zb := Landmarks.face(f, 0.0, 1.5, -36.0); if zt < -98.0: zt = zb - 9.0
-	Landmarks.fall(b, L.call(0, 25.5, zt + 1.4), yaw, 5.4, 25.5, atan2(zb - zt, 24.0) * 0.96, Color("4a0408"), Color("b81820"), 0.94); b.turn(L.call(0, 0, zb + 3.2), [[-0.4, 5.2], [0.05, 5.0]], gore, 22); for i in 11: var a := i * TAU / 11.0; if sin(a) < 0.75: b.lump(L.call(cos(a) * 5.3, 0.2, zb + 3.2 + sin(a) * 5.3), Vector3(2.2, 2.0, 1.9), 40 + i, wall, null, 8, true)
+	var line := []; var half := []   # the stream itself, over the edge and down the rock
+	for q: Vector3 in [Vector3(-794.0, 45.38, 74.4), Vector3(-788.0, 45.16, 74.9), Vector3(-784.5, 45.0, 74.7)]: line.append(q); half.append(Domains.STREAM_W + 0.4)
+	line.append(L.call(0, 25.05, zt + 0.1)); half.append(3.0); var reach := zt + 0.5
+	for i in 13: var y := lerpf(24.2, 0.2, i / 12.0); reach = maxf(reach, Landmarks.face(f, 0.0, maxf(y, 0.6), -36.0) + 0.55); line.append(L.call(0, y, reach)); half.append(lerpf(2.75, 3.3, i / 12.0))
+	Cataract.pour(b.root, line, half, Cataract.BLOOD, {from = 7.0, fray = 0.06, lift = 0.05}); Cataract.splash(b.root, L.call(0, 0.08, reach + 0.6), 4.2, Cataract.BLOOD, 1.2, {far = 260.0})
+	for s: float in [-1.0, 1.0]: for q: Array in [[4.4, 24.7, -1.2, 3.0], [5.2, 25.0, -4.6, 2.6]]: b.lump(L.call(s * q[0], q[1], minf(zt + q[2], Landmarks.face(f, s * q[0], minf(q[1], 25.0), -36.0) + 0.8)), Vector3(q[3], q[3] * 0.95, q[3] * 1.1), 60 + int(q[1]) + int(s), Landmarks.rock(Color(0.5, 0.42, 0.42), "bloodrock", 0.8), null, 9, true)
+	b.turn(L.call(0, 0, zb + 3.2), [[-0.4, 5.2], [0.05, 5.0]], gore, 22); for i in 11: var a := i * TAU / 11.0; if sin(a) < 0.75: b.lump(L.call(cos(a) * 5.3, 0.2, zb + 3.2 + sin(a) * 5.3), Vector3(2.2, 2.0, 1.9), 40 + i, wall, null, 8, true)
 	for q: Array in [[-9.6, 0.0, 10.0, 1.9], [10.0, 0.4, 11.5, 2.0], [-13.8, 1.0, 14.0, 2.2], [14.2, 0.8, 13.0, 2.1]]: Landmarks.needle(b, L.call(q[0], -1.5, zb + q[1]), q[3], q[2], yaw + q[0], int(q[2]) * 3, Landmarks.rock(Color(0.5, 0.42, 0.42), "bloodrock", 0.8), null, 10, 0.7)
 	# the hall over the river
 	var T := 3.6

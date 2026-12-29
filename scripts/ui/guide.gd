@@ -13,12 +13,12 @@ const PAGES := [
 	["map", "The map", [
 		"Press M for the map of the valley. It marks the sect, landmarks and the people you can speak to.",
 		"气 marks qi pools to meditate in and 练 marks training grounds; faded ones need a higher realm. Hover a mark to read it.",
-		"The numbers in rings are the stops of the three paths, in the order they open; the first lies in each path's own hall. Zoom in to see the two grounds of a stop.",
+		"The rings are the stops of the three paths; the first lies in each path's own hall. Zoom in to see the two grounds of a stop.",
 		"Press 1 to show herb patches and 2 to show foes (red ones are awake). Press 3 to ring the best grounds for your realm. The gold circle is your current goal.",
 		"Mouse wheel or + / − zooms, drag or the arrow keys pan, C centres on you."]],
 	["qi", "Qi and realms", [
 		"Your Qi realm sets your strike and unlocks arts. There are 300 realms of 9 stages, from Mortal to True Ascendance. The first twelve grow longer one by one; from then on each takes about as long as the one before it.",
-		"Meditate (C) to gather qi. Spirit arrays multiply it, in 45 steps: ×2 in the sect's own array, ×1.0K by Golden Immortal, and far more above. Each step asks for a realm: a new one opens every realm or two at first, every ten near the top.",
+		"Meditate (C) to gather qi. Spirit arrays multiply it, in 45 steps: ×2 in the sect's own array, ×1.0K by Golden Immortal, and far more above. No two open grounds are alike: in the first realms a new, stronger one opens every few stages, near the top every ten realms.",
 		"All arrays of one step are equally strong, wherever they lie. Sit where you like it best: in the valley, in a town, or in the land of your own path.",
 		"Kills leave essence. Meditating also refines that essence into qi.",
 		"When the bar is full, hold still and break through (B). It takes a few seconds; moving abandons it."]],
@@ -178,20 +178,20 @@ func _show(id: String) -> void:
 	for kk in buttons: buttons[kk].text = ("▸ " if kk == id else "") + _title(kk)
 	Sfx.play("page", -22.0, 0.9)
 
-## The grounds open to your path, step by step, read off the world itself; the ones you may use in white, the best of them in gold.
+## The grounds open to your path, weakest first, read off the world itself; the ones you may use in white, the best of them in gold.
 func _grounds(body: bool) -> void:
-	var here := {}; var best := Tiers.of(G.brealm() if body else G.realm(), body)
+	var here := {}; var stage := G.blvl if body else G.lvl; var best := Tiers.mult(Tiers.of(stage / G.MINORS, body), body); var top := 0.0
 	for z: Dictionary in (Main.I.world.train_zones if body else Main.I.world.arrays):
 		if z.step >= Isles.FIRST and Isles.live.has(z.step) and (z == Isles.live[z.step].arr or z == Isles.live[z.step].tz): continue
 		if z.has("path") and z.path != G.path: continue
-		if not here.has(z.step): here[z.step] = []
-		here[z.step].append(z.name)
+		if not here.has(z.at): here[z.at] = [z.mult, []]
+		here[z.at][1].append(z.name); top = maxf(top, z.mult)
+		if z.at <= stage: best = maxf(best, z.mult)
 	page_box.add_child(hud._label("Training grounds" if body else "Spirit arrays", hud.serif, 24, hud.GOLD))
-	var steps := here.keys(); steps.sort()
-	for t: int in steps:
-		var r := Tiers.req(t, body)
-		page_box.add_child(hud._label("×%s   from %s:   %s" % [G.fmt(Tiers.mult(t, body)), G.bname(r) if body else G.qname(r), ", ".join(here[t])], hud.sans, 19, hud.GOLD if t == best else (hud.PAPER if t < best else hud.DIM)))
-	page_box.add_child(hud._label("From %s on also on the Floating Isles and at the sights of the outer lands; above ×%s only there." % [G.bname(Tiers.req(Isles.FIRST, true)) if body else G.qname(Tiers.req(Isles.FIRST, false)), G.fmt(Tiers.mult(steps[-1], body))], hud.sans, 19, hud.DIM))
+	var ats := here.keys(); ats.sort()
+	for l: int in ats:
+		page_box.add_child(hud._label("×%s   from %s:   %s" % [G.fmt(here[l][0]), G.at_name(l, body), ", ".join(here[l][1])], hud.sans, 19, hud.GOLD if here[l][0] == best and l <= stage else (hud.PAPER if l <= stage else hud.DIM)))
+	page_box.add_child(hud._label("From %s on also on the Floating Isles and at the sights of the outer lands; above ×%s only there." % [G.bname(Tiers.req(Isles.FIRST, true)) if body else G.qname(Tiers.req(Isles.FIRST, false)), G.fmt(top)], hud.sans, 19, hud.DIM))
 
 func _title(id: String) -> String:
 	for pg in PAGES: if pg[0] == id: return pg[1]

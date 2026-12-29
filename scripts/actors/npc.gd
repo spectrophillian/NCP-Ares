@@ -59,6 +59,7 @@ func victim_kind() -> String:
 	if id.begins_with("pathdisc_righteous"): return "righteous"
 	return ""
 var slain_t := 0.0
+var _clock := 0.0      # G.time when this last ran: out of the player's reach an Npc sleeps, but its relief is on the way all the same
 ## Cut down: gone for ten minutes, then someone else stands there.
 func slay() -> void:
 	Fx.burst(global_position + Vector3(0, 1.1, 0), Color("b01020"), 30, 4.0, 0.25, 0.8, 0.0, 6.0)
@@ -78,18 +79,20 @@ func _absent(on: bool) -> void:
 ## director's foes. When the danger has gone they go back to their post; one who falls is replaced after a while.
 const MUSTER := 62.0
 const STAND_DOWN := 80.0
-const RELIEF := 180.0
+const RELIEF := 45.0
 var duty := {}         # {kind, lv}: how they fight. Empty: they don't
 var armed: Foe = null
 var up := false        # in arms (a freed foe also equals null, so `armed` alone does not tell)
 var _fell := false
+var _fell_at := 0.0    # G.time
 func _watch(p: Player) -> bool:
 	var d := p.global_position.distance_to(global_position)
 	if not up:
 		if G.path == "demonic" and d < MUSTER: _muster()
 	elif not is_instance_valid(armed):   # the body went with it
-		up = false; armed = null; rig = null; slain_t = RELIEF if _fell else 0.01
-	elif armed.dead: _fell = true
+		up = false; armed = null; rig = null; slain_t = maxf(RELIEF - (G.time - _fell_at), 0.01) if _fell else 0.01
+	elif armed.dead:
+		if not _fell: _fell = true; _fell_at = G.time
 	elif not armed.fade and (G.path != "demonic" or (armed.s == "idle" and d > STAND_DOWN)): _disarm(p)
 	return up
 func _muster() -> void:
@@ -108,8 +111,9 @@ func _disarm(p: Player) -> void:
 func _process(dt: float) -> void:
 	var m := Main.I
 	if m == null or m.player == null: return
+	var gone := maxf(dt, G.time - _clock); _clock = G.time
 	if slain_t > 0.0:
-		slain_t -= dt
+		slain_t -= gone
 		if slain_t <= 0.0:
 			if rig == null: _embody()
 			rig.visible = true; _absent(false)

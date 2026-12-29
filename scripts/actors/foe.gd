@@ -1,6 +1,6 @@
 class_name Foe
 extends Actor
-## Bandits, spirit foxes, demonic cultivators, valley guards and the Crimson Elder.
+## Bandits, spirit foxes, heretic cultivators, valley guards and the Crimson Elder.
 ## A foe's lv is its Qi level on the player's ladder (its body matches), so its numbers come from the same formulas.
 
 const TYPES := {
@@ -10,7 +10,7 @@ const TYPES := {
 	frostfox = {n = "Rime Fox", hp = 36.0, dmg = 12.0, spd = 8.2, mv = "lunge", xp = 13.0, reach = 6.5, stones = 2, element = "ice"},
 	icewraith = {n = "Frozen Wraith", hp = 42.0, dmg = 14.0, spd = 4.2, mv = "bolt", xp = 16.0, reach = 15.0, stones = 4, element = "ice",
 		tech = [["nova", 0.0, 5.0, 0.4]]},
-	demon = {n = "Demonic Cultivator", hp = 40.0, dmg = 13.0, spd = 4.0, mv = "bolt", xp = 15.0, reach = 15.0, stones = 4},
+	demon = {n = "Heretic Cultivator", hp = 40.0, dmg = 13.0, spd = 4.0, mv = "bolt", xp = 15.0, reach = 15.0, stones = 4},
 	guard = {n = "Valley Guard", hp = 52.0, dmg = 13.0, spd = 4.8, mv = "chop", xp = 12.0, reach = 2.3, stones = 3, calm = true, hunts_demonic = true, drops = {heavy = 0.08}},
 	# the garrison of the Long Wall: talkative (see Npc), until a demonic cultivator comes near. `post`: shoots from where it stands
 	soldier = {n = "Wall Soldier", hp = 54.0, dmg = 13.5, spd = 4.8, mv = "chop", xp = 13.0, reach = 2.3, stones = 3, calm = true, hunts_demonic = true, drops = {heavy = 0.06}},
@@ -25,7 +25,7 @@ const TYPES := {
 		tech = [["slam", 4.0, 12.0, 0.45], ["burst", 0.0, 4.0, 0.5]], drops = {gear = 0.5}},
 	foxqueen = {n = "Nine-Tailed Matriarch", hp = 480.0, dmg = 15.0, spd = 8.0, mv = "lunge", xp = 90.0, reach = 7.0, stones = 28, elite = true,
 		tech = [["blink", 4.0, 16.0, 0.5], ["nova", 0.0, 5.0, 0.4]], drops = {gear = 0.5}},
-	demonlord = {n = "Shrine Demon Lord", hp = 650.0, dmg = 17.0, spd = 4.4, mv = "bolt", xp = 120.0, reach = 16.0, stones = 40, elite = true,
+	demonlord = {n = "Lord of the Sunken Shrine", hp = 650.0, dmg = 17.0, spd = 4.4, mv = "bolt", xp = 120.0, reach = 16.0, stones = 40, elite = true,
 		tech = [["fan", 7.0, 20.0, 0.45], ["nova", 0.0, 6.0, 0.5], ["blink", 4.0, 16.0, 0.3]], drops = {gear = 0.6, tier = 1}},
 	riverpatriarch = {n = "Blood River Patriarch", hp = 800.0, dmg = 18.0, spd = 5.0, mv = "chop", xp = 150.0, reach = 2.8, stones = 50, elite = true, drain = true,
 		tech = [["blink", 5.0, 16.0, 0.4], ["burst", 0.0, 4.5, 0.5], ["fan", 7.0, 18.0, 0.35]], drops = {gear = 0.8, tier = 1}},

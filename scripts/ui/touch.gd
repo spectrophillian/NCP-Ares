@@ -516,7 +516,7 @@ const PAGES := {
 		"Menu, Map, Bag and Quests are at the top right. More holds this guide, your cultivation record, sheathing and emotes. Tapping your status panel also opens the record."],
 	"map": ["Tap Map for the map of the valley. It marks the sect, landmarks and the people you can speak to.",
 		"气 marks qi pools to meditate in and 练 marks training grounds; faded ones need a higher realm. Tap a mark to read it.",
-		"The numbers in rings are the stops of the three paths, in the order they open; the first lies in each path's own hall. Zoom in to see the two grounds of a stop.",
+		"The rings are the stops of the three paths; the first lies in each path's own hall. Zoom in to see the two grounds of a stop.",
 		"The buttons beside the map show herb patches and foes (red ones are awake). The gold circle is your current goal.",
 		"Drag to move the map, pinch to zoom."],
 	"combat": ["Attack strikes: tap for each blow or hold to keep striking. Hold Guard to block. Guarding just before a hit parries it and reflects bolts.",

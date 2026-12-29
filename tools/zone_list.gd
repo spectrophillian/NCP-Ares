@@ -17,9 +17,9 @@ func _ready() -> void:
 	q.sort_custom(func(a, b): return a.mult < b.mult)
 	t.sort_custom(func(a, b): return a.mult < b.mult)
 	print("ZONES qi")
-	for a in q: print("Z|qi|%s|%s|%s|%s" % [a.name, G.fmt(a.mult), G.qname(a.req), a.get("path", "")])
+	for a in q: print("Z|qi|%s|%s|%s|%s" % [a.name, G.fmt(a.mult), G.at_name(a.at, false), a.get("path", "")])
 	print("ZONES train")
-	for z in t: print("Z|train|%s|%s|%s|%s" % [z.name, G.fmt(z.mult), G.bname(z.req), z.get("path", "")])
+	for z in t: print("Z|train|%s|%s|%s|%s" % [z.name, G.fmt(z.mult), G.at_name(z.at, true), z.get("path", "")])
 	for r in range(Isles.FIRST, Tiers.N):
 		print("Z|isle|%s|%s|%s|%s|%s" % [Isles.title(r) + ("" if Isles.on_ground(r) else " (sky)"), G.fmt(Tiers.qi_mult(r)), G.fmt(Tiers.body_mult(r)), G.qname(Tiers.req(r, false)), G.bname(Tiers.req(r, true))])
 	G.wipe()

@@ -5,6 +5,7 @@ class_name Crossbow
 static var _mesh: ArrayMesh
 static var _bolt: ArrayMesh
 static var _mat: StandardMaterial3D
+static var _quiver: ArrayMesh
 
 static func build() -> Node3D:
 	if _mesh == null:
@@ -34,6 +35,17 @@ static func quarrel() -> Node3D:
 		_box(st, Vector3(0, 0, 0.24), Vector3(0.075, 0.004, 0.11), Color("c8c0b0")); _box(st, Vector3(0, 0, 0.24), Vector3(0.004, 0.075, 0.11), Color("c8c0b0"))
 		_bolt = st.commit()
 	var n := _inst(_bolt); n.scale = Vector3.ONE * 1.35; return n
+
+## A lacquered bolt case with a dozen bolts in it, worn at the hip: mouth up, +Z the way its wearer looks.
+static func quiver() -> Node3D:
+	if _quiver == null:
+		var st := _begin(); var hide := Color("4a2f1e"); var trim := Color("8a6a34"); var shaft := Color("8a6a44"); var vane := Color("c8c0b0")
+		_box(st, Vector3(0, -0.12, 0), Vector3(0.085, 0.36, 0.15), hide); _box(st, Vector3(0, 0.05, 0), Vector3(0.097, 0.03, 0.162), trim); _box(st, Vector3(0, -0.28, 0), Vector3(0.093, 0.03, 0.158), trim); _box(st, Vector3(0, -0.12, 0.0), Vector3(0.097, 0.02, 0.162), trim)
+		for i in 8:
+			var p := Vector3(-0.022 + 0.044 * (i % 2), 0.06, -0.054 + 0.036 * (i / 2)); var top := p + Vector3(0.006 * (i % 3 - 1), 0.13 + 0.02 * (i % 3), 0.01)
+			_rod(st, p, top, 0.0055, shaft); _box(st, top - Vector3(0, 0.03, 0), Vector3(0.026, 0.06, 0.003), vane); _box(st, top - Vector3(0, 0.03, 0), Vector3(0.003, 0.06, 0.026), vane)
+		_quiver = st.commit()
+	var n := Node3D.new(); n.name = "Quiver"; n.add_child(_inst(_quiver)); return n
 
 static func _begin() -> SurfaceTool:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); return st

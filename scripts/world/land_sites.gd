@@ -209,16 +209,42 @@ static func _waters(w: World) -> void:
 	_red_stream(w, b.root)
 	var r := SiteKit.new(w, "RedBridge"); r.recolor = Sects.blood_dress(); r.far = 420.0; var p: Vector2 = Domains.RED_BRIDGE[0]; var q: Vector2 = Domains.RED_BRIDGE[1]
 	Landmarks.arch_bridge(r, w.at(p.x, p.y, 0.04), w.at(q.x, q.y, 0.04), 4.6, 1.5, Mats.stone(), Domains.stream_at((p + q) * 0.5).y, 1); r.commit()
+	_fountainhead(w)
+
+## Where the red stream begins: a low house of the sect built against the mountain, over whatever it is that the mountain bleeds.
+## The water comes out under its floor. Nobody who keeps it will say what lies behind the grating.
+static func _fountainhead(w: World) -> void:
+	var b := SiteKit.new(w, "Fountainhead"); var d := SiteKit.new(w, "FountainheadDetail"); b.far = 520.0; d.far = 170.0; b.recolor = Sects.blood_dress(); d.recolor = b.recolor
+	var s0: Array = Domains.STREAM[0]; var s1: Array = Domains.STREAM[1]; var way := Vector3(s1[0] - s0[0], 0, s1[1] - s0[1]).normalized(); var yaw := atan2(way.x, way.z); var B := Basis(Vector3.UP, yaw); var o := Vector3(s0[0], s0[2], s0[1]) - way * 1.6
+	var L := func(x: float, y: float, z: float) -> Vector3: return o + B * Vector3(x, y, z)
+	var wall := Mats.wall_stone(); var black := Mats.stone(); var iron := _s("iron"); var fire := Color("ff3a28"); var red := Mats.glow(Color("e02a20"), 1.0, 1.0, false); var T := 4.0
+	for s: float in [-1.0, 1.0]:
+		b.box(Vector3(4.6, T + 3.0, 9.6), L.call(s * 5.6, T * 0.5 - 1.52, -0.6), wall, yaw); b.box(Vector3(4.9, 0.4, 9.9), L.call(s * 5.6, 0.35, -0.6), black, yaw, false)
+		b.box(Vector3(1.0, 2.2, 7.0), L.call(s * 3.75, -0.35, 7.4), wall, yaw); b.box(Vector3(1.2, 0.2, 7.2), L.call(s * 3.75, 0.8, 7.4), black, yaw, false)   # quays: the water is held narrow for its first steps
+		var foot := L.call(s * 6.4, 0, 10.6) as Vector3; foot.y = Terrain.h(foot.x, foot.z) + 0.03; Landmarks.stair(b, foot, L.call(s * 6.4, T, 4.1), 2.8, black, 1.4)
+		for i in 5:
+			var a := lerpf(0.0, PI * 0.5, i / 5.0); var a1 := lerpf(0.0, PI * 0.5, (i + 1) / 5.0); b.beam(L.call(s * cos(a) * 3.3, 0.5 + sin(a) * 2.6, 4.25), L.call(s * cos(a1) * 3.3, 0.5 + sin(a1) * 2.6, 4.25), 0.7, black, 0.7)
+		for i in 3: b.beam(L.call(s * (0.5 + i * 0.95), -0.6, 3.2), L.call(s * (0.5 + i * 0.95), 3.4 - i * 0.35, 3.2), 0.15, iron)   # the grating
+		Sects._thorn(b, d, L.call(s * 9.8, -1.0, 0.4) as Vector3, 11.5, 1.1, 120 + int(s)); d.fire_bowl(L.call(s * 3.0, T, 3.3), fire, 0.8, false); d.standard(L.call(s * 7.5, T, 3.5), yaw, 1.2)
+		b.balustrade(L.call(s * 0.2, T, 3.95), L.call(s * 4.6, T, 3.95), 2.2); b.balustrade(L.call(s * 7.7, T, 4.0), L.call(s * 7.7, T, -5.0), 2.6)
+	b.box(Vector3(7.2, 0.9, 9.6), L.call(0, T - 0.47, -0.6), wall, yaw); b.box(Vector3(15.6, 0.1, 9.5), L.call(0, T - 0.03, -0.6), black, yaw, false); b.box(Vector3(7.0, 5.0, 0.5), L.call(0, 0.8, -3.4), Mats.plain(Color("100404"), 1.0), yaw, false)
+	b.great_hall(L.call(0, T, -1.7), yaw, Vector3(0.92, 0.9, 0.78), 4.0, 0.35, false); Grounds._text(b, L.call(0, T + 2.95, 1.35), B, "血源", Color("d8281c"), 0.8); Sects.beast_skull(b, L.call(0, 2.75, 4.75), B, 0.17, wall, Mats.glow(Color("ff3020"), 2.2, 1.0, false), Sects.bone())
+	for x: float in [-2.6, 2.6]: d.lantern(L.call(x, T + 2.9, 2.2), yaw, 0.8, fire)
+	b.lamp(L.call(0, 1.4, 1.0), Color("ff2a1c"), 1.6, 13.0); b.lamp(L.call(0, T + 2.4, 3.4), fire, 0.9, 13.0)
+	for i in 7: var s := -1.0 if i % 2 else 1.0; b.lump(L.call(s * (8.4 + (i % 3) * 1.3), 0.6, -4.6 + i * 0.5), Vector3(3.6, 4.4 - (i % 3), 3.6), 700 + i, Landmarks.rock(Color(0.5, 0.42, 0.42), "bloodrock", 0.8), null, 10, true)   # the mountain has it by the shoulders
+	Landmarks._keep("blood", []); World.mown.append([Vector2(o.x, o.z), 9.0]); b.commit(); d.commit()
 
 ## The red stream, a ribbon on the bed that Domains carves: square to the flow, mitred at every bend.
 static func _red_stream(w: World, root: Node3D) -> void:
 	var pts := []
 	for q: Array in Domains.STREAM: pts.append(Vector3(q[0], q[2], q[1]))
+	pts[0] -= ((pts[1] as Vector3) - pts[0]).normalized() * 4.8   # from inside the house it comes out of
 	var side := []
 	for i in pts.size():
 		var a: Vector3 = pts[maxi(i - 1, 0)]; var z: Vector3 = pts[mini(i + 1, pts.size() - 1)]; var p: Vector3 = pts[i]
 		var s := Vector3(-(z - a).z, 0, (z - a).x).normalized(); var one := Vector3(p.x - a.x, 0, p.z - a.z) if i > 0 else Vector3(z.x - p.x, 0, z.z - p.z)
 		side.append(s * minf(1.0 / maxf(s.dot(Vector3(-one.z, 0, one.x).normalized()), 0.5), 1.6) * (Domains.STREAM_W + 0.45))
+	side[0] = (side[0] as Vector3).normalized() * 3.2
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in pts.size() - 1:
 		var n := maxi(1, int((pts[i] as Vector3).distance_to(pts[i + 1]) / 6.0))
@@ -325,6 +351,16 @@ static func _eclipse(f: Dictionary) -> void:
 		var a := i * TAU / 9.0 + 0.15; var v: Vector3 = f.r + _dir(a) * 7.6; var T := Basis(Vector3.UP, atan2(-cos(a), -sin(a))); var Y := T * Basis(Vector3.RIGHT, PI * 0.5); b.turn(v, [[-0.2, 0.42], [0.9, 0.3], [1.0, 0.42]], st, 7); b.turn(v + Vector3(0, 1.62, 0) - T.z * 0.08, [[0, 0.58], [0.16, 0.58]], _dull(Color("020103"), "eclipse3"), 18, Y); Landmarks.post(b, v, 0.42, 2.1)
 		var full := 1.0 - absf(i - 4.0) / 4.0; if full > 0.05: b.turn(v + Vector3(0, 1.62, 0) + T.x * (0.5 * (1.0 - full)) * signf(i - 4.0) + T.z * 0.06, [[0, 0.5 * full], [0.05, 0.5 * full]], f.glow, 16, Y)
 
+## The black lake lets itself down into the shaft: out of a stone throat in the rim, into a basin on the floor.
+const INK := {deep = Color("07050c"), shallow = Color("1a1226"), lo = Color("1c162c"), hi = Color("7a6a9c"), mist = Color(0.3, 0.25, 0.42, 0.2)}
+static func _overflow(b: SiteKit, c: Vector3, a: float, R: float, top: float, st: Material) -> void:
+	var e := _dir(a); var side := e.cross(Vector3.UP); var lip := c + e * (R - 0.4); lip.y = top - 0.55; var yaw := atan2(e.x, e.z)
+	for s: float in [-1.0, 1.0]: b.box(Vector3(0.9, 2.0, 5.4), c + e * (R + 1.9) + side * s * 1.75 + Vector3(0, top - c.y - 0.4, 0), st, yaw, false)
+	b.box(Vector3(4.4, 0.6, 5.0), c + e * (R + 1.7) + Vector3(0, top - c.y + 0.75, 0), st, yaw, false); b.box(Vector3(3.0, 0.6, 5.2), c + e * (R + 1.8) + Vector3(0, top - c.y - 0.95, 0), st, yaw, false)
+	var line := [lip + e * 3.4 + Vector3(0, 0.12, 0), lip + e * 1.4 + Vector3(0, 0.06, 0), lip]; var half := [1.25, 1.25, 1.2]
+	for p: Vector3 in Cataract.leap(lip, -e, 1.6, lip.y - Domains.PIT_Y - 0.1, 12): line.append(p); half.append(1.45)
+	Cataract.pour(b.root, line, half, INK, {from = 0.0, fray = 0.1, far = 320.0}); var foot: Vector3 = line[-1]; foot.y = Domains.PIT_Y; b.turn(foot, [[-0.3, 2.9], [0.05, 2.8]], _ink(), 18); b.ring(foot + Vector3(0, 0.1, 0), 2.75, 3.2, st, 0.3, 22); Cataract.splash(b.root, foot + Vector3(0, 0.06, 0), 2.5, INK, 1.0, {far = 200.0})
+
 ## 7: the bottom of everything. A shaft in the middle of the black lake, and at its foot the oldest ground of the sect.
 static func _abyss(f: Dictionary) -> void:
 	var b: SiteKit = f.b; var d: SiteKit = f.d; var st := _black(); var level: float = Domains.WATERS.abyss[1]; var c: Vector3 = f.c; var iron := _s("iron"); var north := atan2(f.B.z.z, f.B.z.x); var R := Domains.PIT_R
@@ -338,7 +374,7 @@ static func _abyss(f: Dictionary) -> void:
 		if i > 0: Landmarks.stair(b, p, last, 3.4, st, 0.0 if t > 0.86 else 2.2); b.balustrade(last + (c - last).normalized() * Vector3(1.6, 0, 1.6), p + (c - p).normalized() * Vector3(1.6, 0, 1.6), 9.0, true, st, iron)
 		last = p
 	# the lake runs over the rim in four places
-	for j in 4: var a := north + PI + (j - 1.5) * 0.62; var v := c + _dir(a) * (R + 1.0); v.y = top + 0.1; Landmarks.fall(b, v, atan2(-cos(a), -sin(a)), 3.0, top - Domains.PIT_Y, 0.16, Color(0.1, 0.08, 0.16), Color(0.46, 0.4, 0.6)); b.turn(c + _dir(a) * (R - 2.6), [[-0.3, 2.6], [0.05, 2.5]], _ink(), 14)
+	for j in 4: var a := north + PI + (j - 1.5) * 0.62; var v := c + _dir(a) * (R + 1.0); v.y = top + 0.1; _overflow(b, c, a, R, top, st)
 	b.turn(c, [[-0.3, 9.0], [0.02, 8.8]], Mats.court_floor(), 30)
 	for i in 10:   # thorns of rock that lean in over the shaft
 		var a := north + PI * 0.2 + i * TAU / 10.0; if absf(angle_difference(a, north)) < 0.45: continue
@@ -646,11 +682,17 @@ static func _bone_kiln(f: Dictionary) -> void:   # what the river sect does with
 		f.d.skull(v + Vector3(0, 1.0, 0), 0.9, a, bone, f.glow))
 
 static func _red_spring(f: Dictionary) -> void:   # a pool that fills from below, warm the whole winter
-	var b: SiteKit = f.b; var o := _p(f, 6.0, 15.0); b.turn(o, [[-0.3, 6.4], [0.04, 6.2]], Sects.blood_water(), 24); b.ring(o + Vector3(0, 0.14, 0), 6.0, 6.9, Mats.stone(), 0.4, 28); World.mown.append([Vector2(o.x, o.z), 7.0]); f.b.lights.append([o + Vector3(0, 2.0, 0), f.fire, 0.95, 16.0])
+	var b: SiteKit = f.b; var o := _p(f, -4.0, -11.0); var rim := Mats.stone(); var gore := Sects.blood_water(); World.mown.append([Vector2(o.x, o.z), 8.0]); f.b.lights.append([o + Vector3(0, 2.2, 0), f.fire, 0.95, 16.0])
+	b.turn(o, [[-1.2, 6.9], [0.42, 6.7], [0.5, 6.55], [0.5, 5.9], [0.2, 5.8]], rim, 28); b.turn(o, [[-0.4, 5.95], [0.3, 5.95]], gore, 28)   # held in a kerb, well clear of the ground
+	for i in 9: var a := i * TAU / 9.0; var v := o + _dir(a) * 6.25; b.tube([v + Vector3(0, 0.4, 0), v + _dir(a) * 0.3 + Vector3(0, 1.3, 0), v - _dir(a) * 0.5 + Vector3(0, 2.1, 0)], [0.3, 0.2, 0.02], rim, 6)
+	b.turn(o, [[0.2, 1.1], [0.42, 0.9], [0.55, 0.5], [0.6, 0.05]], gore, 14); Cataract.splash(b.root, o + Vector3(0, 0.33, 0), 2.6, Cataract.BLOOD, 0.6, {far = 160.0})   # where it wells up
+	Landmarks.post(b, o, 6.6, 0.5)
 	_round_about(f, 8, 18.0, 15, func(v: Vector3, a: float, i: int) -> void:
-		if v.distance_to(o) < 8.6 or Domains.stream_at(Vector2(v.x, v.z)).x < 6.0: return
+		if v.distance_to(o) < 9.4 or Domains.stream_at(Vector2(v.x, v.z)).x < 6.0: return
 		Sects._thorn(b, f.d, v, 6.0 + 2.0 * (i % 3), 0.8, 70 + i))
-	for i in 5: var a := i * TAU / 5.0; b.crack(f.c + _dir(a) * 5.0 + Vector3(0, 0.05, 0), a, 8.0, 0.32, 40 + i, f.glow)
+	for i in 5:
+		var a := i * TAU / 5.0; var from: Vector3 = f.c + _dir(a) * 5.0
+		if Vector2(from.x + cos(a) * 4.0 - o.x, from.z + sin(a) * 4.0 - o.z).length() > 11.5: b.crack(from + Vector3(0, 0.05, 0), a, 8.0, 0.32, 40 + i, f.glow)
 
 static func _vein_altar(f: Dictionary) -> void:   # the first of them opened his own veins here, and the river answered
 	var b: SiteKit = f.b; var B: Basis = f.B; var o := _p(f, 0.0, -15.0); var black := Mats.stone(); var gore := Sects.blood_water()

@@ -11,7 +11,7 @@ static var best_for := -1      # the realm filter: -1 off, else the major realm 
 static var zoom := 1.6 * GROWN
 
 const GROWN := Terrain.SIZE / 1792.0   # the world was 1,792 m wide when the zoom steps below were chosen; they are kept per metre
-const NEAR := 2.2 * GROWN              # from here on a stop shows its two grounds instead of one numbered mark
+const NEAR := 2.2 * GROWN              # from here on a stop shows its two grounds instead of one ring
 
 var hud
 var pan := Vector2.ZERO               # world-space centre offset from the player
@@ -72,7 +72,7 @@ func _ready() -> void:
 		side.add_child(hv)
 	side.add_child(hud._label("Legend", hud.serif, 24, hud.GOLD))
 	for row in [["◆", "You (arrow shows facing)", hud.GOLD], ["气", "Qi pool: meditate (C) here", hud.JADE], ["练", "Training ground: train (T) here", Color("ffb070")],
-			["2", "A path's stop, 1 to 7: a qi pool and a training ground", Color("e8d8a8")], ["人", "Person you can speak to", hud.PAPER], ["✦", "Herb patch (1)", Color("9be07a")], ["●", "Foe (2), red = awake", Color("e5341f")]]:
+			["◎", "A path's own stop: a qi pool and a training ground", Color("e8d8a8")], ["人", "Person you can speak to", hud.PAPER], ["✦", "Herb patch (1)", Color("9be07a")], ["●", "Foe (2), red = awake", Color("e5341f")]]:
 		side.add_child(hud._label("%s   %s" % [row[0], row[1]], hud.sans, 18, row[2]))
 	side.add_child(hud._label("Faded marks need a higher realm.", hud.sans, 16, hud.DIM))
 	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL; side.add_child(sp)
@@ -192,16 +192,18 @@ func _cycle_best(d: int) -> void:
 	best_for = order[posmod(i + d, order.size())]
 	_relabel()
 
-## Best grounds for major realm r (as both qi and body realm): [label, world xz, colour]. Grounds of one step are equally
-## strong, so all of them are shown.
+## Best grounds for major realm r (as both qi and body realm): [label, world xz, colour]. For your own realm: the best open to
+## you at this stage. For another: the best it opens before it ends.
 func _best_spots(r: int) -> Array:
 	var w: World = Main.I.world
 	var out := []
 	for body: bool in [false, true]:
 		var t := Tiers.of(r, body); var col: Color = Color("ffb070") if body else hud.JADE; var what := "Best training" if body else "Best qi pool"
-		for z in (w.train_zones if body else w.arrays):
-			if z.step == t and (not z.has("path") or z.path == G.path): out.append(["%s: %s" % [what, z.name], Vector2(z.pos.x, z.pos.z), col])
-		if t >= Isles.FIRST and not Isles.live.has(t):   # not built yet: where it will stand
+		var l := r * G.MINORS + G.MINORS - 1; if r == (G.brealm() if body else G.realm()): l = G.blvl if body else G.lvl
+		var mine: Array = (w.train_zones if body else w.arrays).filter(func(z): return z.at <= l and (not z.has("path") or z.path == G.path)); var top := Tiers.mult(t, body) if t >= Isles.FIRST else 0.0
+		for z in mine: top = maxf(top, z.mult)
+		for z in mine: if z.mult == top: out.append(["%s: %s" % [what, z.name], Vector2(z.pos.x, z.pos.z), col])
+		if t >= Isles.FIRST and top == Tiers.mult(t, body) and not Isles.live.has(t):   # not built yet: where it will stand
 			var c := Isles.spot(t); out.append(["%s: %s" % [what, Isles.title(t)], Vector2(c.x, c.z), col])
 	var step := Tiers.qi_of(r)
 	if step >= Isles.FIRST:   # from here on the best foes to hunt are there too
@@ -228,18 +230,18 @@ func _marks() -> Array:
 		var near: String = Terrain.SECT_HOMES[Outlands.sect_weights(t.pos)[0][0]].n
 		out.append(["市" if t.kind == "market" else "村", t.n, t.pos, Color("e8d8a8") if t.kind == "market" else Color("d8c8a8"),
 			("Market  ·  pills and gear from Peddler Gao" if t.kind == "market" else "Settlement") + "  ·  in the shadow of the %s" % near, 26])
-	out.append(["血", "Blood River Sect", Terrain.SECT_HOMES.blood.pos, Color("e05050"), "Rival sect  ·  demonic cultivators  ·  dangerous", 30])
+	out.append(["血", "Blood River Sect", Terrain.SECT_HOMES.blood.pos, Color("e05050"), "Rival sect  ·  blood cultivators  ·  dangerous", 30])
 	out.append(["牙", "Iron Fang Hall", Terrain.SECT_HOMES.fang.pos, Color("e0b050"), "Rival sect  ·  beast-path brothers  ·  dangerous", 30])
 	for k in Terrain.PATH_HALLS:
 		var ph: Dictionary = Terrain.PATH_HALLS[k]
 		out.append([G.PATHS[k].g, ph.n, ph.pos, ph.fire, "Hall of the %s  ·  friendly to its walkers  ·  the first two grounds of its path, blessings" % G.PATHS[k].n, 30])
 	var near := zoom >= NEAR
-	if Domains.on() and not near:   # a path's stops, numbered in the order they open; closer in, their grounds have marks of their own
+	if Domains.on() and not near:   # a path's stops, a ring each; closer in, their grounds have marks of their own
 		for k: String in Domains.AT:
 			for i in range(2, 8):
 				var c := Domains.stop(k, i); var qr: int = Tiers.QI_AT[i]; var br: int = Tiers.BODY_AT[i]; var mine := G.path == k; var open := mine and (G.realm() >= qr or G.brealm() >= br); var col: Color = Domains.LANDS[k].col
-				out.append([str(i), Domains.stop_name(k, i), Vector2(c.x, c.z), col if open else Color(col.lerp(Color.GRAY, 0.5), 0.8),
-					"Stop %d of the %s\nQi pool from %s\nTraining ground from %s%s" % [i, G.PATHS[k].n, G.qname(qr), G.bname(br), "" if mine else "\nOnly its own walkers can draw on them"], 26])
+				out.append(["◎", Domains.stop_name(k, i), Vector2(c.x, c.z), col if open else Color(col.lerp(Color.GRAY, 0.5), 0.8),
+					"Ground of the %s\nQi pool from %s\nTraining ground from %s%s" % [G.PATHS[k].n, G.qname(qr), G.bname(br), "" if mine else "\nOnly its own walkers can draw on them"], 26])
 	for v in Vistas.list(): out.append([v.g, v.n, v.pos, Color("e8dcc0"), "Vista  ·  a sight of the outer lands%s" % _vista_realms(v), 28])
 	for i in 4: out.append(["关", "Mountain Pass", Terrain.PASSES[i] * 470.0, Color("c8c0b0"), "A way through the wall to the outer lands", 22])
 	for z in w.spawn_zones:   # hunting grounds with their fixed foe levels
@@ -250,14 +252,14 @@ func _marks() -> Array:
 			"Foes' qi: %s to %s\nFoes' body: %s to %s" % [hud.foe_rank(lo), hud.foe_rank(hi), hud.foe_body(lo), hud.foe_body(hi)] + ("\nEasy for you" if hi < G.lvl - 3 else ("\nYour match" if lo <= G.lvl + 3 else "\nBeyond you")), 22])
 	for z in w.arrays:
 		var ours: bool = not z.has("path") or z.path == G.path; if z.has("path") and z.step > 1 and not near: continue
-		var ok: bool = ours and G.realm() >= z.req
+		var ok: bool = ours and G.open_to_me(z, false)
 		out.append(["气", z.name, Vector2(z.pos.x, z.pos.z), hud.JADE if ok else Color(1, 1, 1, 0.4),
-			"Qi pool  ·  meditation ×%s%s" % [G.fmt(z.mult), "" if ok else ("  ·  needs %s" % G.qname(z.req) if ours else "  ·  only for the %s" % G.PATHS[z.path].n)], 26])
+			"Qi pool  ·  meditation ×%s%s" % [G.fmt(z.mult), "" if ok else ("  ·  needs %s" % G.at_name(z.at, false) if ours else "  ·  only for the %s" % G.PATHS[z.path].n)], 26])
 	for z in w.train_zones:
 		var ours: bool = not z.has("path") or z.path == G.path; if z.has("path") and z.step > 1 and not near: continue
-		var ok: bool = ours and G.brealm() >= z.req
+		var ok: bool = ours and G.open_to_me(z, true)
 		out.append(["练", z.name, Vector2(z.pos.x, z.pos.z), Color("ffb070") if ok else Color(1, 1, 1, 0.4),
-			"Training ground  ·  body ×%s%s" % [G.fmt(z.mult), "" if ok else ("  ·  needs %s (it only hurts below that)" % G.bname(z.req) if ours else "  ·  only for the %s" % G.PATHS[z.path].n)], 26])
+			"Training ground  ·  body ×%s%s" % [G.fmt(z.mult), "" if ok else ("  ·  needs %s (it only hurts below that)" % G.at_name(z.at, true) if ours else "  ·  only for the %s" % G.PATHS[z.path].n)], 26])
 	for n in Main.I.npcs:
 		if not is_instance_valid(n) or n.title == "" or n.up or (not near and n.id.begins_with("pathdisc_") and "_s" in n.id): continue
 		out.append(["人", n.title, Vector2(n.global_position.x, n.global_position.z), hud.PAPER, "Speak with them (F)", 20])
@@ -274,7 +276,7 @@ func _marks() -> Array:
 		for e in Main.I.director.foes:
 			if not is_instance_valid(e) or not e.alive(): continue
 			var boss: bool = e.type == "boss"
-			out.append(["●", e.type.capitalize(), Vector2(e.global_position.x, e.global_position.z),
+			out.append(["●", e.stats.n, Vector2(e.global_position.x, e.global_position.z),
 				Color("e5341f") if e.awake else Color("e5a07a"), "Qi: %s\nBody: %s\n%s" % [hud.foe_rank(e.lv), hud.foe_body(e.lv), "Awake and hunting" if e.awake else "Unaware of you"], 26 if boss else 14])
 	return out
 
@@ -307,8 +309,8 @@ func _draw_map() -> void:
 		var p := _to_px(mk[2])
 		if p.x < -30 or p.y < -30 or p.x > S.x + 30 or p.y > S.y + 30: continue
 		var sz: int = mk[5]
-		if mk[0].is_valid_int():   # a stop: its number in a ring
-			c.draw_circle(p, 12.0, Color(0.05, 0.05, 0.06, 0.8)); c.draw_arc(p, 12.0, 0.0, TAU, 24, mk[3], 2.0); hud._txt(c, hud.sans_b, p + Vector2(0, 6), mk[0], 18, Color(mk[3].lerp(hud.PAPER, 0.5), mk[3].a), HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
+		if mk[0] == "◎":   # a path's stop
+			c.draw_circle(p, 9.0, Color(0.05, 0.05, 0.06, 0.8)); c.draw_arc(p, 9.0, 0.0, TAU, 24, mk[3], 2.0); c.draw_circle(p, 3.5, Color(mk[3].lerp(hud.PAPER, 0.3), mk[3].a))
 		else: hud._txt(c, hud.brush if sz >= 20 else hud.sans_b, p + Vector2(0, sz * 0.35), mk[0], sz, mk[3], HORIZONTAL_ALIGNMENT_CENTER, -1, 5)
 		if sz >= 30 or (zoom >= 2.4 * GROWN and sz >= 26) or (zoom >= 3.5 * GROWN and sz >= 20) or (mk[0] == "✦" and zoom >= 1.6 * GROWN):   # herbs: named once zoomed in a little
 			for drop: float in [22.0, 40.0]:   # a name that would land on another goes a line lower, or is left to the pointer

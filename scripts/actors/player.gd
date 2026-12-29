@@ -636,7 +636,7 @@ func _step_cultivation(dt: float) -> void:
 	var z: Dictionary = w.training_at(global_position)
 	zone_note = ""
 	if z.name != "":
-		zone_note = z.name + ("  ·  too harsh: needs %s" % G.bname(z.req) if z.harm > 0.0 else "  ·  body training ×%s (T)" % G.fmt(z.mult))
+		zone_note = z.name + ("  ·  too harsh: needs %s" % G.at_name(z.at, true) if z.harm > 0.0 else "  ·  body training ×%s (T)" % G.fmt(z.mult))
 	if zone_note == "":   # hunting grounds: their foe levels, coloured by how they compare to you
 		for hz in w.spawn_zones:
 			if hz.has("lvr") and Vector2(global_position.x - hz.pos.x, global_position.z - hz.pos.y).length() < hz.r + 10.0:
@@ -646,7 +646,7 @@ func _step_cultivation(dt: float) -> void:
 	if qz.name != "":
 		var m := w.meditation_mult(global_position)
 		if qz.has("path") and qz.path != G.path: zone_note = qz.name + "  ·  only the %s can draw on it" % G.PATHS[qz.path].n
-		else: zone_note = qz.name + ("  ·  meditation ×%s (C)" % G.fmt(m) if m > 1.0 else "  ·  needs %s to draw on it" % G.qname(qz.req))
+		else: zone_note = qz.name + ("  ·  meditation ×%s (C)" % G.fmt(m) if m > 1.0 else "  ·  needs %s to draw on it" % G.at_name(qz.at, false))
 
 func respawn() -> void:
 	var a: Dictionary = Main.I.world.arrays[0]
@@ -872,7 +872,6 @@ func _physics_process(dt: float) -> void:
 				if not push: rig.play("Punch_Jab" if punch % 2 == 0 else "Punch_Cross", 0.06, 1.2, true)
 				Sfx.play("step", -10.0, 0.8 + 0.1 * (punch % 3))
 				Fx.burst(chest(0.15 if push else 1.2) + fwd() * 0.6, Color("ffd0a0") if z.mult > 1.0 else Color("e8dcc8"), 5, 2.5, 0.08, 0.25)
-				Main.I.world.knock_dummy(global_position)
 			if z.harm > 0.0:
 				hp -= H * z.harm * dt; flash = maxf(flash, 0.3)
 				if hp <= 0.0: die()

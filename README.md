@@ -74,20 +74,20 @@ The game saves by itself every 20 seconds and when you quit.
 - **Tribulation:** the last qi stage of a realm calls down lightning. Keep moving, and don't fly away from it.
 - **Where you practise matters.** Better grounds multiply your gains but ask for a higher realm. The map marks them 气 (qi) and 练 (body).
 
-Grounds come in 45 steps for each ladder. All grounds of one step are equally strong, wherever they lie.
+Grounds come in 45 steps for each ladder. In the first eight steps the open grounds follow each other within a step, so no two are alike:
 
 | Step | Qi grounds | Body grounds |
 |---|---|---|
-| 1 | Sect Spirit Array, tea house ×2 (from the start) | Sect Training Yard ×1.5 (from the start) |
-| 2 | Pine Glade, Listening Well, Willow Ford ×4 (2nd realm) | Cold Torrent Ford, Pine Crossing ×2 (2nd realm) |
-| 3 | Sunken Ley Font, Fangroot ×10 (3rd) | Ember Spring, Black Ridge pit ×3 (3rd) |
-| 4 | Summit, Misty Hollow ×25 (4th) | Red Lantern Market, Ashen Hamlet ×4.5 (5th) |
-| 5 | Blood River Basin, Dragon-Spine Terraces ×60 (6th) | Scorched Ridge, Long Wall ×7 (7th) |
-| 6 | Moonlit Pagoda Lake ×150 (8th) | Hanging Cloud Monastery, Iron Fang beast pit ×10 (9th) |
-| 7 | Cloud Sea Terrace ×400 (10th) | Frost Pass ×15 (11th) |
-| 8 | Palm of the Carved Sage ×1,000 (12th) | Plum Blossom Poles ×20 (13th) |
+| 1 | Sect Spirit Array ×2 (from the start), tea house ×3 (stage V) | Sect Training Yard ×1.5 (from the start) |
+| 2 | Pine Glade ×4 (2nd realm), Listening Well ×5.5 (IV), Willow Ford ×7.5 (VII) | Cold Torrent Ford ×2 (2nd realm), Pine Crossing ×2.5 (V) |
+| 3 | Sunken Ley Font ×10 (3rd), Fangroot ×16 (V) | Ember Spring ×3 (3rd), Black Ridge pit ×3.5 (4th) |
+| 4 | Misty Hollow ×25 (4th), Summit ×40 (5th) | Red Lantern Market ×4.5 (5th), Ashen Hamlet ×5.5 (6th) |
+| 5 | Floating isle ×60 (6th), Blood River Basin ×80 (VII), Dragon-Spine Terraces ×110 (7th, IV) | Floating isle ×7 (7th), Long Wall ×8 (VII), Scorched Ridge ×9 (8th, IV) |
+| 6 | Stone Forest ×150 (8th), Moonlit Pagoda Lake ×250 (9th) | Stone Forest ×10 (9th), Hanging Cloud Monastery ×11 (VII), Iron Fang beast pit ×13 (10th, IV) |
+| 7 | Floating isle ×400 (10th), Cloud Sea Terrace ×650 (11th) | Floating isle ×15 (11th), Frost Pass ×17 (12th) |
+| 8 | Dragon-Spine Terraces ×1,000 (12th), Palm of the Carved Sage ×1,600 (13th) | Dragon-Spine Terraces ×20 (13th), Plum Blossom Poles ×25 (14th) |
 
-Each path has grounds of its own for steps 2 to 8, as strong as these. From the 5th step on, floating isles and the great landmarks hold grounds too, and after the 8th only they do, up to the last realm.
+Each path has grounds of its own for steps 2 to 8, each as strong as its step begins. From the 5th step on, floating isles and the great landmarks hold grounds too, and after the 8th only they do, up to the last realm.
 
 ### Paths
 Open from Qi Condensation, the second realm. Each has its own hall and clothes, a land of its own behind that hall with seven stops to cultivate at and three hunting grounds, and forks again at Foundation.

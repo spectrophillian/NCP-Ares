@@ -65,19 +65,20 @@ static func rock(b: SiteKit, c: Vector3, rad: float, turf: Material, col: Color,
 		if absf(sin(a)) < 0.3: continue   # the bridge lands on this axis
 		b.lump(c + _dir(a) * rad * 0.975 + Vector3(0, 0.05, 0), Vector3(rng.randf_range(1.4, 2.6), rng.randf_range(0.9, 1.7), rng.randf_range(1.2, 2.2)), seed * 17 + i, stone, turf, 7)
 
-static var _fall_mat: ShaderMaterial
-## A spring on the isle and the water it sends over the edge at angle a.
+## A spring on the isle and the brook it sends over the edge at angle a: one sheet of water from the pond to where it is spray.
 static func waterfall(b: SiteKit, c: Vector3, rad: float, a: float, drop: float, width := 2.6) -> void:
-	var e := _dir(a); var pool := c + e * (rad - 4.6); var water := Mats.plain(Color("2f6470"), 0.08, 0.35)
-	b.turn(pool, [[-0.2, 2.3], [0.03, 2.2]], water, 14); b.box(Vector3(width * 0.8, 0.06, 4.0), c + e * (rad - 2.1) + Vector3(0, 0.0, 0), water, atan2(e.x, e.z), false)
-	for i in 11:
-		var t := a + PI + (i - 5) * 0.5
-		b.lump(pool + _dir(t) * 2.35 + Vector3(0, 0.08, 0), Vector3(1.0, 0.6, 0.9), 50 + i, Mats.wall_stone())
-	if _fall_mat == null: _fall_mat = ShaderMaterial.new(); _fall_mat.shader = load("res://shaders/skyfall.gdshader")
-	for s: float in [0.0, 1.0]:
-		var q := PlaneMesh.new(); q.orientation = PlaneMesh.FACE_Z; q.size = Vector2(width * (1.0 + s * 0.5), drop * (1.0 - s * 0.25))
-		var mi := MeshInstance3D.new(); mi.mesh = q; mi.material_override = _fall_mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.transform = Transform3D(Basis(Vector3.UP, atan2(e.x, e.z) + s * 0.5), c + e * (rad * 1.045 + 0.2 + s * 0.4) + Vector3(0, 0.02 - q.size.y * 0.5, 0)); b.root.add_child(mi)
+	var e := _dir(a); var side := e.cross(Vector3.UP); var pool := c + e * (rad - 5.2) + Vector3(0, 0.07, 0); var hw := width * 0.5; var bed := SiteKit.tone("monastery_stone_floor", 1.8, Color(0.42, 0.46, 0.44), "skybed", 0.9, 0.0); var stone := SiteKit.crag_rock()
+	var shore := func(t: float) -> float: return 2.3 * (1.0 + 0.15 * sin(t * 2.0 + 0.7) + 0.09 * sin(t * 5.0 + 2.0)) + 0.8 * pow(maxf(cos(t - a), 0.0), 5.0)   # drawn out towards its outlet
+	var ground := []; for y: float in [-0.5, -0.04]: ground.append(PackedVector3Array(range(26).map(func(i: int) -> Vector3: return pool + _dir(i * TAU / 26.0) * (float(shore.call(i * TAU / 26.0)) + 0.25) + Vector3(0, y, 0))))
+	b.skin(ground, bed); b.box(Vector3(width * 1.25, 0.5, 4.4), c + e * (rad - 1.75) - Vector3(0, 0.22, 0), bed, atan2(e.x, e.z), false)
+	var lip := c + e * (rad + 0.35) + Vector3(0, 0.02, 0); var line := [c + e * (rad - 3.9) + Vector3(0, 0.08, 0), c + e * (rad - 2.4) + side * 0.12 + Vector3(0, 0.08, 0), c + e * (rad - 1.0) - side * 0.08 + Vector3(0, 0.07, 0), lip]; var half := [hw * 1.5, hw * 0.92, hw * 0.8, hw * 0.95]
+	for p: Vector3 in Cataract.leap(lip, e, 1.7, drop): line.append(p); half.append(hw * lerpf(0.95, 1.7, (lip.y - p.y) / drop))
+	Cataract.pond(b.root, pool, shore, c + e * (rad - 3.9), 0.0, Cataract.CLEAR, {far = 420.0}); Cataract.pour(b.root, line, half, Cataract.CLEAR, {fray = 0.6, from = 1.2, lift = 0.012})
+	for i in 15:   # stones round the pond and along the brook, the largest where it goes over
+		var t := a + 0.42 + (TAU - 0.84) * i / 14.0; b.lump(pool + _dir(t) * (float(shore.call(t)) + 0.2) + Vector3(0, 0.05, 0), Vector3(0.75 + 0.35 * (i % 3), 0.45 + 0.2 * (i % 2), 0.7 + 0.2 * (i % 4)), 50 + i, stone, null, 8)
+	for s: float in [-1.0, 1.0]:
+		for q: Array in [[3.0, 0.7, 0.5], [1.9, 0.8, 0.55], [0.9, 1.2, 0.8]]: b.lump(c + e * (rad - q[0]) + side * s * (hw * 0.85 + q[1] * 0.5) + Vector3(0, 0.1, 0), Vector3(q[1] * 1.25, q[2], q[1] * 1.4), 80 + int(q[0] * 10.0) + int(s), stone, null, 9)
+		b.lump(c + e * (rad + 0.5) + side * s * (hw + 0.75) - Vector3(0, 0.45, 0), Vector3(1.9, 1.7, 2.0), 95 + int(s), stone, turf(), 10)
 
 static var _cloud_mat: StandardMaterial3D
 ## Cloud lying against the isle's roots: a few soft cards, drawn as one.

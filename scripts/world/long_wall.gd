@@ -180,13 +180,35 @@ const POSTS := [[-52.6, 51.9, 0.0, -1.25, "Gate Guard"], [-50.0, 59.9, 0.0, -1.2
 	[-44.4, -30.0, 7.25, -1.5, "Wall Sentry"], [-42.6, -14.0, 7.25, -1.6, "Wall Sentry"], [-41.8, 20.0, 7.25, -1.6, "Wall Sentry"], [-46.0, -60.0, 7.3, -1.5, "Tower Watch"], [-41.0, -4.0, 7.3, -1.6, "Tower Watch"],
 	[10.0, -40.6, 0.0, 0.0, "Captain"], [-2.4, 24.0, 0.0, 0.0, "Yard Guard"], [2.6, 24.0, 0.0, 0.0, "Yard Guard"], [6.6, -12.0, 0.0, -1.57, "Recruit"], [6.6, -20.0, 0.0, -1.57, "Recruit"], [6.6, -28.0, 0.0, -1.57, "Recruit"],
 	[-19.0, -22.0, 0.0, 1.2, "Old Soldier"], [-18.4, -20.0, 0.0, 2.6, "Archer"], [36.0, -44.0, 0.0, -1.2, "Armourer"], [12.0, 58.0, 0.0, 3.0, "Quartermaster"]]
-const SHOOTERS := ["Wall Sentry", "Tower Watch", "Archer"]
+const SHOOTERS := ["Wall Sentry", "Tower Watch", "Archer", "Wall Archer"]
+## The archers along the walk, from the shoulder of one mountain to the other. On the slopes they stand on the level step beside
+## a tower ([the stretch, 0 its first end, 1 its last]), on the flat between two merlons ([the stretch, how far along it]), and
+## on the open roofs of the towers with a signal fire ([the tower, -1, how far along its outer parapet]).
+const ARCHERS := [[2, 1.0], [3, 1.0], [4, 1.0], [5, 1.0], [6, 0.82], [7, 0.12], [7, 0.86], [8, 0.3], [8, 0.8], [9, 1.0], [10, 0.5], [10, 1.0], [11, 1.0], [13, 0.0], [14, 1.0], [16, 0.0],
+	[4, -1.0, 1.6], [7, -1.0, -2.6], [7, -1.0, 2.6], [10, -1.0, -2.0], [13, -1.0, 1.6]]
+static var _posts := []
+## Everyone on duty: where they stand in the wall's own frame, as in POSTS.
+static func posts() -> Array:
+	if not _posts.is_empty(): return _posts
+	_posts = POSTS.duplicate()
+	for n in ARCHERS.size():
+		var q: Array = ARCHERS[n]; var i: int = q[0]; var p: Vector3; var out: Vector3
+		if q[1] < 0.0:
+			var before := at(i) - at(i - 1); var after := at(i + 1) - at(i); before.y = 0; after.y = 0
+			var dir := (before.normalized() + after.normalized()).normalized(); out = dir.cross(Vector3.UP); p = at(i) + out * 3.45 + dir * q[2] + Vector3(0, TOP + 5.1, 0)
+		else:
+			var a := at(i); var z := at(i + 1); var dir := Vector3(z.x - a.x, 0, z.z - a.z).normalized(); out = dir.cross(Vector3.UP)
+			var A := a + dir * (10.4 if i == GATE else END); var Z := z - dir * (10.4 if i + 1 == GATE else END)
+			p = (A - dir * 0.65 if q[1] == 0.0 else (Z + dir * 0.65 if q[1] == 1.0 else A.lerp(Z, q[1]))) + out * 1.2 + Vector3(0, TOP + 0.05, 0)
+		_posts.append([p.x, p.z, p.y, atan2(out.x, out.z) + 0.24 * sin(n * 2.3), "Wall Archer"])
+	return _posts
 static func folk() -> Array:
 	var out := []; if not Landmarks.frames.has("wall"): return out
 	var f: Dictionary = Landmarks.frames.wall; var B := Grounds._frame(f.p); var rng := RandomNumberGenerator.new(); rng.seed = 5150
-	for i in POSTS.size():
-		var q: Array = POSTS[i]; var p := Vector3(f.p.x, f.y, f.p.y) + B * Vector3(q[0], 0, q[1]); p.y = (f.y + q[2]) if q[2] > 0.0 else Terrain.h(p.x, p.z) + 0.05
-		var cap: bool = q[4] == "Captain"; var look := Cast.look("captain" if cap else "wallguard", 0, {} if cap else {saber = not (q[4] in SHOOTERS), crossbow = q[4] in SHOOTERS})
+	var men := posts()
+	for i in men.size():
+		var q: Array = men[i]; var p := Vector3(f.p.x, f.y, f.p.y) + B * Vector3(q[0], 0, q[1]); p.y = (f.y + q[2]) if q[2] > 0.0 else Terrain.h(p.x, p.z) + 0.05
+		var cap: bool = q[4] == "Captain"; var look := Cast.look("captain" if cap else "wallguard", 0, {} if cap else {saber = not (q[4] in SHOOTERS), crossbow = q[4] in SHOOTERS, quiver = q[4] in SHOOTERS})
 		out.append({id = "wallguard_%d" % i, xf = Transform3D(Basis(Vector3.UP, B.get_euler().y + q[3]), p), look = look, name = "%s %s" % [q[4], Outlands.SURNAMES[(i * 5 + 3) % Outlands.SURNAMES.size()]], anim = "Sword_Idle" if q[4] in ["Recruit"] else ["Idle", "Idle_FoldArms", "Idle"][i % 3],
 			duty = {kind = "wallcaptain" if cap else ("crossbow" if q[4] in SHOOTERS else "soldier"), lv = 25 if cap else 17 + i % 5}})
 	return out
@@ -195,11 +217,12 @@ const TALK := {
 	"Gate Guard": ["The Pass that Holds the River. One gate in eight hundred paces of wall, and we are standing in it.", "Traders through by day, nobody by night. Cultivators we do not stop. We have tried.", "West of here is Blood River country. If you must go, go in daylight and come back the same way."],
 	"Wall Sentry": ["From up here you can see the Blood River gate. Red lamps all night. They never seem to sleep.", "Follow the walk far enough and it climbs right up onto the mountain. My knees know every step.", "Fire on one tower means trouble. Fire on three means run."],
 	"Tower Watch": ["Every tower keeps a bundle of dry wood and a man awake. That is the whole art of it.", "The wind up here takes your hat, your supper and your good temper."],
+	"Wall Archer": ["Forty bolts, one loaf, one blanket. The mountain provides the rest, mostly wind.", "See the notch in the merlon? Hold the red gate in it and you will hit the road in front of it. My sergeant taught me that. His sergeant taught him.", "We stand in sight of each other, all the way up. If one of us stops waving, the next one lights the fire.", "Demonic walkers think walls are for climbing. We think they are for shooting from."],
 	"Captain": ["Sixty men for a wall that wants six hundred. So we drill, and we keep the fires dry.", "Use the drill ground if your body can bear it. Bones thicken quickly here. So do heads.", "The Blood River Sect tests this gate every spring. It is still our gate."],
 	"Recruit": ["A hundred cuts before breakfast. The straw man is winning.", "I joined for the rice. Nobody mentioned the sword."],
 	"Old Soldier": ["My grandfather laid bricks in the third tower. He is still in it, some say. In the mortar.", "When I was young the wall was longer. Or I was faster."],
 	"": ["Mind the racks. Everything here is sharp, and half of it is rusty.", "Stores are low, spirits are middling, and the wall is standing. A good day."],
 }
 static func talk(id: String) -> String:
-	var kind: String = POSTS[int(id.get_slice("_", 1))][4]; var lines: Array = TALK.get(kind, TALK[""]); var rng := RandomNumberGenerator.new(); rng.seed = hash(id) + int(G.time / 30.0); var s: String = lines[rng.randi() % lines.size()]
+	var kind: String = posts()[int(id.get_slice("_", 1))][4]; var lines: Array = TALK.get(kind, TALK[""]); var rng := RandomNumberGenerator.new(); rng.seed = hash(id) + int(G.time / 30.0); var s: String = lines[rng.randi() % lines.size()]
 	return s

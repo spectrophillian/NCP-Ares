@@ -255,7 +255,7 @@ static func _path_hall(world: World, k: String) -> void:
 	world.train_zones[-1].path = k
 
 const PATH_TALK := {
-	righteous = ["The Hall of Radiant Virtue keeps no secrets. Only discipline.", "Every demon we put down is a village that sleeps tonight.",
+	righteous = ["The Hall of Radiant Virtue keeps no secrets. Only discipline.", "Every fiend we put down is a village that sleeps tonight.",
 		"Patience is a sword too. It simply cuts slower.", "Master Qinghe says the heavens weigh deeds, not words. I try to remember that.",
 		"We light the beacons so the lost can find us, whoever they are."],
 	demonic = ["Power is a debt. We simply choose who pays it.", "The lotus grows from the abyss. So do we.",

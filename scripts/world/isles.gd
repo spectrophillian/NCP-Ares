@@ -197,7 +197,7 @@ static func _build(w: World, t: int) -> void:
 	for i in range(w.get_child_count() - 1, n0 - 1, -1):
 		var ch := w.get_child(i)
 		if ch != root: ch.reparent(root)
-	var tz := {pos = tp, r = 6.0, mult = Tiers.body_mult(t), req = br, tire = Tiers.tire(t), step = t, name = "%s Proving Ring" % G.body_data(br).n}
+	var tz := {pos = tp, r = 6.0, mult = Tiers.body_mult(t), req = br, at = br * G.MINORS, tire = Tiers.tire(t), step = t, name = "%s Proving Ring" % G.body_data(br).n}
 	w.train_zones.append(tz)
 	w.zone_sign(tp + Vector3(0, 4.6, 0), func(): return "%s\nBody training ×%s\nneeds %s" % [tz.name, G.fmt(tz.mult), G.bname(br)], Color("ffc890"), root)
 	var sz := {id = "isle%d" % t, pos = Vector2(hc.x, hc.z), r = 15.0, y = hc.y + 0.3, max = 8, respawn = 4.0,

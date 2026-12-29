@@ -34,9 +34,9 @@ func roof(pos: Vector3, yaw: float, hw: float, hd: float, h: float, ridge := 0.5
 	for i in range(n, roofs.size()): roofs[i][1] = recolor.get(roofs[i][1], roofs[i][1])
 
 ## A real light without the haze Builder's lights carry (they bloom in mist and hide what stands behind them).
-func lamp(p: Vector3, col: Color, energy: float, rng: float, haze := 0.0) -> void:
+func lamp(p: Vector3, col: Color, energy: float, rng: float, haze := 0.0) -> OmniLight3D:
 	var o := OmniLight3D.new(); o.position = p; o.light_color = col; o.light_energy = energy; o.omni_range = rng; o.shadow_enabled = false; o.light_volumetric_fog_energy = haze
-	o.distance_fade_enabled = true; o.distance_fade_begin = 80.0; o.distance_fade_length = 25.0; root.add_child(o)
+	o.distance_fade_enabled = true; o.distance_fade_begin = 80.0; o.distance_fade_length = 25.0; root.add_child(o); return o
 
 func glow_at(p: Vector3, c: Color, size := 1.0) -> void:
 	halos.append([p, c, size])

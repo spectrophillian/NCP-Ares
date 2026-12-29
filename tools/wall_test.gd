@@ -25,7 +25,7 @@ func _init() -> void:
 		if not (q.id.begins_with("wallguard_") or q.id.begins_with("folk_1_")): continue
 		var p: Vector3 = q.xf.origin; var r := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.2, p - Vector3.UP * 3.0, 1); var hit := space.intersect_ray(r); query.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * 1.15)
 		var gap: float = p.y - hit.position.y if not hit.is_empty() else 99.0; if absf(gap) > 0.3 or not space.intersect_shape(query, 1).is_empty(): check(false, "%s (%s) stands badly: %.2f m over the ground%s" % [q.id, q.name, gap, ", inside something" if not space.intersect_shape(query, 1).is_empty() else ""])
-	check(world.folk.filter(func(q): return q.id.begins_with("wallguard_")).size() == LW.POSTS.size(), "%d guards" % LW.POSTS.size())
+	check(world.folk.filter(func(q): return q.id.begins_with("wallguard_")).size() == LW.posts().size(), "%d guards" % LW.posts().size())
 	var wheel: Node3D = world.find_child("WaterWheel", true, false); var r0 := wheel.basis; for i in 30: await process_frame
 	check(not wheel.basis.is_equal_approx(r0), "the wheel turns");
 	var hill := Vector3.ZERO; var best := -INF   # the way up the slope across the axle, from the ground itself

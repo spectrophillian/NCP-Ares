@@ -325,6 +325,7 @@ func _arm(l: Dictionary) -> void:
 	elif l.get("crossbow", false):
 		weapon = _part(_attach("RightHand"), Crossbow.build(), null, Transform3D.IDENTITY)
 		_orient_weapon(weapon)
+	if l.get("quiver", false): _part(_attach("Hips"), Crossbow.quiver(), null, Transform3D(_bone_xf("Hips").basis.inverse() * Basis.from_euler(Vector3(-0.35, 0, -0.12)), _bone_xf("Hips").basis.inverse() * Vector3(-0.2, 0.0, -0.06)))
 	if weapon and (l.get("back_weapon", false) or l.get("sheathed", false)):
 		# the same blade in a scabbard across the back: hilt over the right shoulder, tip at the left hip
 		var bw := Rig.jian() if l.get("sword", false) else Rig.saber(l.get("blade_scale", 1.0))

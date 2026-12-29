@@ -14,7 +14,7 @@ func _ready() -> void:
 	G.slot = "zz_autotest"; G.reset(); G.char_name = "Garrison"; m.start(true); await wait(0.6); G.lvl = 24; G.blvl = 24
 	var p := m.player; var d := m.director
 	var men: Array = m.npcs.filter(func(n): return n.id.begins_with("wallguard_"))
-	check("the garrison stands", men.size() == LongWall.POSTS.size(), men.size())
+	check("the garrison stands", men.size() == LongWall.posts().size(), men.size())
 	var cap: Npc = men.filter(func(n): return n.title.begins_with("Captain"))[0]; var sentry: Npc = men.filter(func(n): return n.title.begins_with("Wall Sentry"))[0]
 	var B := cap.global_basis; var at := cap.global_position + B.z * 9.0
 	var go := func(q: Vector3) -> void: p.state = "move"; p.global_position = q; p.velocity = Vector3.ZERO; p.hp = p.max_hp()
@@ -36,9 +36,17 @@ func _ready() -> void:
 	p.god = true; var rep0 := G.rep; var f: Foe = cap.armed
 	d.hurt_foe(f, 100000.0, 1.0, p.global_position, true); await wait(0.3)
 	check("killing the captain is infamy", G.rep < rep0 and f.dead, G.rep - rep0)
-	await wait(3.2); check("his post is empty", not cap.up and cap.slain_t > 100.0 and not cap.is_in_group("npc"), cap.slain_t)
+	await wait(3.2); check("his post is empty", not cap.up and cap.slain_t > 30.0 and not cap.is_in_group("npc"), cap.slain_t)
 	cap.slain_t = 0.05; await wait(0.4)
 	check("relieved, and in arms again", cap.up and cap.rig != null and cap.rig.is_inside_tree())
+	# one who falls while you fly off is replaced behind your back
+	var archer: Npc = men.filter(func(n): return n.title.begins_with("Wall Archer"))[0]
+	for n: Npc in men: if n.title.begins_with("Wall Archer") and n.global_position.distance_to(at) < archer.global_position.distance_to(at): archer = n
+	p.god = true; go.call(archer.global_position + Grounds._frame(Landmarks.frames.wall.p) * Vector3(4.5, -6.0, 0)); await wait(0.6)
+	check("the nearest archer is up in arms", archer.up, "%.0f m from the yard" % archer.global_position.distance_to(at))
+	d.hurt_foe(archer.armed, 100000.0, 1.0, p.global_position, true); await wait(0.2); go.call(at + B.z * 420.0 + Vector3.UP * 60.0); p.ride = true; p.ride_y = p.global_position.y; await wait(1.2)
+	G.time += Npc.RELIEF; p.ride = false; go.call(at); await wait(4.5)
+	check("relieved while you were away", archer.slain_t <= 0.0 and archer.rig != null and archer.rig.is_inside_tree() and not (is_instance_valid(archer.armed) and archer.armed.dead), archer.slain_t)
 	# the sentries on the wall shoot, and stay up there
 	var sp := sentry.global_position; var F := Grounds._frame(Landmarks.frames.wall.p); p.god = true; var clear := false
 	for off: Vector3 in [Vector3(17, 0, 4), Vector3(14, 0, -6), Vector3(12, 0, 10), Vector3(-16, 0, 0), Vector3(-20, 0, 8), Vector3(9, 0, 0)]:

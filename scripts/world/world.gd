@@ -135,7 +135,7 @@ func _far_mountains() -> void:
 # ───────────── the sect ─────────────
 ## A place to cultivate, as strong as its step (see Tiers). `look` fits the dais to its place: rim (a material), tex / tint / scale / grime of its top, motif (see the shader), dark, light.
 func _array(pos: Vector3, radius: float, step: int, col := Color("73f2c6"), title := "Spirit Array", look := {}) -> void:
-	var mult := Tiers.qi_mult(step); var req := Tiers.req(step, false)
+	var own := Tiers.ground(title, step, false); var mult: float = own.mult; var at_: int = own.at
 	var rim: Material = look.get("rim", Mats.court_floor())
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/array.gdshader")
 	m.set_shader_parameter("stone_d", load("res://assets/textures/%s/%s_diff.jpg" % [look.get("tex", "monastery_stone_floor"), look.get("tex", "monastery_stone_floor")]))
@@ -161,8 +161,8 @@ func _array(pos: Vector3, radius: float, step: int, col := Color("73f2c6"), titl
 	var body := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := ConvexPolygonShape3D.new(); sh.points = hull
 	cs.shape = sh; body.add_child(cs); body.position = pos; add_child(body)
 	var l := OmniLight3D.new(); l.light_color = col; l.light_energy = 0.8; l.omni_range = radius * 1.8; l.position = pos + Vector3(0, 1.2, 0); add_child(l)
-	arrays.append({pos = pos + Vector3(0, 0.36, 0), r = radius, mult = mult, mat = m, light = l, name = title, req = req, step = step})
-	zone_sign(pos + Vector3(0, 4.2, 0), func(): return "%s\nQi cultivation ×%s\n%s" % [title, G.fmt(mult), "open to all" if req <= 0 else "needs " + G.qname(req)], col.lightened(0.3), null, 120.0, radius + 6.0)
+	arrays.append({pos = pos + Vector3(0, 0.36, 0), r = radius, mult = mult, mat = m, light = l, name = title, req = own.req, at = at_, step = step})
+	zone_sign(pos + Vector3(0, 4.2, 0), func(): return "%s\nQi cultivation ×%s\n%s" % [title, G.fmt(mult), "open to all" if at_ <= 0 else "needs " + G.at_name(at_, false)], col.lightened(0.3), null, 120.0, radius + 6.0)
 
 ## A floating sign over a cultivation or training ground: its name, multiplier and the realm it asks for.
 ## It hides once you are close (the HUD names the ground you stand in).
@@ -277,19 +277,9 @@ func _sect() -> void:
 		var sx: int = [1, -1, 0, 0][k]; var sz: int = [0, 0, 1, -1][k]
 		rim.box(Vector3(0.8 if sx else 20.8, 0.9, 0.8 if sz else 14.8), Vector3(70 + sx * 10.4, cy + 0.45, -184 + sz * 7.4), Mats.wall_stone(), 0, true)
 	rim.commit()
-	# alchemy cauldron
-	var cb := Builder.new(self, "Cauldron")
-	var cp := Vector3(-36, cy + 0.15, -158)
-	cb.cyl(1.5, 1.1, 1.8, cp + Vector3(0, 1.25, 0), Mats.bronze(), 24)
-	cb.cyl(1.65, 1.6, 0.2, cp + Vector3(0, 2.15, 0), Mats.bronze(), 24, false)
-	for k in 3:
-		var a := k * TAU / 3.0
-		cb.cyl(0.18, 0.12, 1.0, cp + Vector3(sin(a) * 1.0, 0.45, cos(a) * 1.0), Mats.bronze(), 8, false)
-	for sx: float in [-1.0, 1.0]: cb.box(Vector3(0.18, 0.7, 0.6), cp + Vector3(sx * 1.6, 2.45, 0), Mats.bronze(), 0, false)
-	cb.light(cp + Vector3(0, 0.6, 0), Color("ff7a2a"), 2.5, 7.0)
-	cb.commit()
-	fire_spots.append(cp + Vector3(0, 0.4, 0))
-	_smoke(cp + Vector3(0, 2.3, 0))
+	# the alchemist's furnace, beside the lane to the hall (it used to stand in the middle of it)
+	var cp := Vector3(-37.5, cy + 0.15, -150.6)
+	PillFurnace.build(self, cp); fire_spots.append(cp + Vector3(0, 0.9, 0)); _smoke(cp + Vector3(0, 4.0, 0), 0.5)
 	# meditation arrays: sect array doubles refinement; a small one at the summit
 	_array(Vector3(0, cy + 0.15, -140), 7.0, 0, Color("73f2c6"), "Sect Spirit Array")
 	# training yard: dummies to strike while refining the body
@@ -378,10 +368,11 @@ func _sect_wall(b: Builder, cy: float) -> void:
 		b.roof(tp + Vector3(0, 8.6, 0), yaw, 3.8, 3.8, 1.8, 0.3, false)
 		b.light(tp + Vector3(0, 7.0, 0), Color("ffb85c"), 1.2, 10.0)
 
-func _smoke(p: Vector3) -> void:
-	var pr := GPUParticles3D.new(); pr.amount = 40; pr.lifetime = 5.0; pr.position = p
+## `size` under 1: a thinner thread of it, fainter too.
+func _smoke(p: Vector3, size := 1.0) -> void:
+	var pr := GPUParticles3D.new(); pr.amount = 40 if size >= 1.0 else 22; pr.lifetime = 5.0; pr.position = p; pr.transparency = 0.0 if size >= 1.0 else 0.5
 	var m := ParticleProcessMaterial.new(); m.direction = Vector3.UP; m.spread = 12.0; m.initial_velocity_min = 0.6; m.initial_velocity_max = 1.2
-	m.gravity = Vector3(0.25, 0.15, 0); m.scale_min = 1.0; m.scale_max = 2.5; m.damping_min = 0.1; m.damping_max = 0.3
+	m.gravity = Vector3(0.25, 0.15, 0); m.scale_min = size; m.scale_max = 2.5 * size; m.damping_min = 0.1; m.damping_max = 0.3
 	var curve := Curve.new(); curve.add_point(Vector2(0, 0.3)); curve.add_point(Vector2(1, 1.0)); var ct := CurveTexture.new(); ct.curve = curve; m.scale_curve = ct
 	var grad := Gradient.new(); grad.set_color(0, Color(0.9, 0.88, 0.84, 0.0)); grad.add_point(0.15, Color(0.9, 0.88, 0.84, 0.35)); grad.set_color(grad.get_point_count() - 1, Color(0.85, 0.85, 0.85, 0.0))
 	var gt := GradientTexture1D.new(); gt.gradient = grad; m.color_ramp = gt
@@ -773,7 +764,7 @@ func _free_herbs() -> void:
 			hp.position = p; break
 
 func _train_ring(pos: Vector3, r: float, col: Color, title: String, step: int, smoke: bool, posts := true) -> void:
-	var mult := Tiers.body_mult(step); var req := Tiers.req(step, true)
+	var own := Tiers.ground(title, step, true); var mult: float = own.mult; var at_: int = own.at
 	var b := Builder.new(self, title)
 	var cap := Mats.glow(col, 2.0)
 	for k in (10 if posts else 0):   # without posts, the place marks its own ring (see Grounds)
@@ -789,8 +780,8 @@ func _train_ring(pos: Vector3, r: float, col: Color, title: String, step: int, s
 	b.commit(false)
 	if smoke:
 		for k in 2: _smoke(pos + Vector3(randf_range(-2, 2), 0.3, randf_range(-2, 2)))
-	train_zones.append({pos = pos, r = r, mult = mult, req = req, tire = Tiers.tire(step), name = title, step = step})
-	zone_sign(pos + Vector3(0, 4.2, 0), func(): return "%s\nBody training ×%s\n%s" % [title, G.fmt(mult), "open to all" if req <= 0 else "needs " + G.bname(req)], col.lightened(0.3), null, 120.0, r + 6.0)
+	train_zones.append({pos = pos, r = r, mult = mult, req = own.req, at = at_, tire = Tiers.tire(step), name = title, step = step})
+	zone_sign(pos + Vector3(0, 4.2, 0), func(): return "%s\nBody training ×%s\n%s" % [title, G.fmt(mult), "open to all" if at_ <= 0 else "needs " + G.at_name(at_, true)], col.lightened(0.3), null, 120.0, r + 6.0)
 
 func _dummy(pos: Vector3, yaw: float) -> void:
 	var n := Node3D.new(); n.position = pos; n.rotation.y = yaw; add_child(n)
@@ -800,29 +791,20 @@ func _dummy(pos: Vector3, yaw: float) -> void:
 		n.add_child(mi)
 	dummies.append(n)
 
-## A training strike near a dummy makes it rock.
-func knock_dummy(from: Vector3) -> void:
-	for d: Node3D in dummies:
-		if Vector2(d.position.x - from.x, d.position.z - from.z).length() < 2.6:
-			var tw := d.create_tween()
-			tw.tween_property(d, "rotation:x", 0.2, 0.06)
-			tw.tween_property(d, "rotation:x", -0.08, 0.18)
-			tw.tween_property(d, "rotation:x", 0.0, 0.3)
-
 func qi_zone_at(p: Vector3) -> Dictionary:
 	for a in arrays:
 		if Vector2(p.x - a.pos.x, p.z - a.pos.z).length() < a.r and absf(p.y - a.pos.y) < 2.0: return a
-	return {name = "", req = 0}
+	return {name = "", at = 0}
 
 ## The body zone the cultivator stands in. Below its realm the place only harms (harm = health lost per second).
 func training_at(p: Vector3) -> Dictionary:
 	for z in train_zones:
 		if Vector2(p.x - z.pos.x, p.z - z.pos.z).length() < z.r and absf(p.y - z.pos.y) < 3.0:
-			var under: bool = G.brealm() < z.req
+			var under: bool = not G.open_to_me(z, true)
 			if z.has("path") and z.path != G.path:
-				return {name = z.name + " (%s only)" % G.PATHS[z.path].n, mult = 1.0, tire = 1.0, req = 0, harm = 0.0}
-			return {name = z.name, mult = z.mult, tire = z.tire, req = z.req, harm = 0.05 if under else 0.0}
-	return {name = "", mult = 1.0, tire = 1.0, req = 0, harm = 0.0}
+				return {name = z.name + " (%s only)" % G.PATHS[z.path].n, mult = 1.0, tire = 1.0, at = 0, harm = 0.0}
+			return {name = z.name, mult = z.mult, tire = z.tire, at = z.at, harm = 0.05 if under else 0.0}
+	return {name = "", mult = 1.0, tire = 1.0, at = 0, harm = 0.0}
 
 func _zones() -> void:
 	_cultivation_sites()
@@ -843,12 +825,12 @@ func _zones() -> void:
 	] + Outlands.zones() + LandSites.zones()
 
 ## The richest qi zone you can draw on, and the harshest training ground you can bear (Qi Sense). Of equals, the nearest.
-func best_qi_zone() -> Dictionary: return _best(arrays, G.realm())
-func best_train_zone() -> Dictionary: return _best(train_zones, G.brealm())
-func _best(zones: Array, realm: int) -> Dictionary:
+func best_qi_zone() -> Dictionary: return _best(arrays, G.lvl)
+func best_train_zone() -> Dictionary: return _best(train_zones, G.blvl)
+func _best(zones: Array, stage: int) -> Dictionary:
 	var best := {}; var me: Vector3 = Main.I.player.global_position if Main.I and Main.I.player else Vector3.ZERO
 	for z in zones:
-		if realm < z.req or (z.has("path") and z.path != G.path): continue
+		if stage < z.at or (z.has("path") and z.path != G.path): continue
 		if best.is_empty() or z.mult > best.mult or (z.mult == best.mult and me.distance_squared_to(z.pos) < me.distance_squared_to(best.pos)): best = z
 	return best
 
@@ -872,7 +854,7 @@ func update_beacons() -> void:
 
 func meditation_mult(p: Vector3) -> float:
 	var a := qi_zone_at(p)
-	if a.name == "" or G.realm() < a.req or (a.has("path") and a.path != G.path): return 1.0
+	if a.name == "" or not G.open_to_me(a, false) or (a.has("path") and a.path != G.path): return 1.0
 	return a.mult
 
 func set_array_active(p: Vector3, on: bool) -> void:

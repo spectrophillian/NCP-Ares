@@ -31,8 +31,8 @@ func _init() -> void:
 	check(tight == 0, "closest two: %.1f m, %s" % [least, pair])
 	print("strength, floor, way in")   # the crown of the terraces and the islet have one way in, by stair and by bridge: tools/sights_test.gd walks those
 	for q in all:
-		var z: Dictionary = q[0]; var p: Vector3 = z.pos; var best: float = G.body_ref(z.req) if q[1] else G.qi_ref(z.req)
-		if absf(z.mult / best - 1.0) > 0.001 or z.step != Ti.of(z.req, q[1]): check(false, "%s gives x%s, its realm's own best is x%s" % [z.name, z.mult, best])
+		var z: Dictionary = q[0]; var p: Vector3 = z.pos; var first: float = Ti.mult(z.step, q[1]); var next: float = Ti.mult(z.step + 1, q[1])
+		if z.mult < first or z.mult >= next or z.step != Ti.of(z.req, q[1]) or z.at / 9 != z.req or (z.has("path") and z.mult != first): check(false, "%s gives x%s from stage %d, its step goes from x%s to x%s" % [z.name, z.mult, z.at, first, next])
 		var stand := 0
 		for i in 40: if open_at(p + Vector3(cos(i * 2.4), 0.3, sin(i * 2.4)) * float(z.r) * 0.95 * sqrt((i + 0.5) / 40.0) * Vector3(1, 0, 1) + Vector3(0, 0.6, 0)): stand += 1
 		var g := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.6, p - Vector3.UP * 1.5, 1)); var ways := 0; var h := float(terrain.h(p.x, p.z))
@@ -40,6 +40,12 @@ func _init() -> void:
 		for k in (0 if flying else 12): if await reach(p, k * TAU / 12.0, float(z.r) + 9.0): ways += 1
 		var pole: bool = z.name == "Plum Blossom Poles"
 		check(not g.is_empty() and (absf(g.position.y - p.y) < 0.45 or pole) and stand >= (18 if pole else 28) and (flying or ways >= 3 or z.name in ["Rain-Listening Pavilion", "Moonlit Islet"]), "%-28s floor %s, %d of 40 spots free, %s" % [z.name, "none" if g.is_empty() else "%+.2f" % (g.position.y - p.y), stand, "in the air" if flying else "%d of 12 ways in" % ways])
+	for body: bool in [false, true]:   # no two open grounds alike, and a later one always stronger
+		var open := all.filter(func(q): return q[1] == body and not q[0].has("path")).map(func(q): return q[0]); open.sort_custom(func(x, y): return x.at < y.at); var alike := 0
+		for i in range(1, open.size()): if open[i].mult <= open[i - 1].mult or open[i].at <= open[i - 1].at: alike += 1; print("    %s x%s and %s x%s" % [open[i - 1].name, open[i - 1].mult, open[i].name, open[i].mult])
+		var listed := 0; for row: Array in Ti.SHARED[body]: for q: Array in row: if q[0] != "" and open.any(func(z): return z.name == q[0] and z.mult == q[1]): listed += 1
+		var named := 0; for row: Array in Ti.SHARED[body]: for q: Array in row: if q[0] != "": named += 1
+		check(alike == 0 and listed == named, "%d open %s grounds, every one with a strength of its own: %s" % [open.size(), "training" if body else "qi", ", ".join(open.map(func(z): return "%s" % z.mult))])
 	print("ways to the ones that are not on open ground")
 	var o: Vector2
 	o = Gr.spots.red; await walk("red lantern: under the name board onto the stage", over(o.x + 14.0, o.y), [Vector3(o.x + 10.4, 0, o.y), Vector3(o.x, 0, o.y)])

@@ -45,7 +45,7 @@ const PIT_Y := 4.0
 const PIT_R := 27.0      # its floor
 const RIM_R := 40.0      # the isle's shore, with the rim just inside it
 ## The red stream: x, z, height of its water. It comes out of the rock in the west and falls behind the Blood River's hall.
-const STREAM := [[-1204, -50, 61.4], [-1165, -32, 60.2], [-1120, -22, 57.8], [-1060, 5, 54.2], [-985, 12, 50.8], [-935, -8, 48.8], [-885, 6, 47.4], [-850, 45, 46.4], [-822, 72, 45.8], [-787, 75, 45.2]]
+const STREAM := [[-1204, -50, 61.4], [-1165, -32, 60.2], [-1120, -22, 57.8], [-1060, 5, 54.2], [-985, 12, 50.8], [-935, -8, 48.8], [-885, 6, 47.4], [-850, 45, 46.4], [-822, 72, 45.8], [-783, 74.6, 45.0]]
 const STREAM_W := 3.4    # half its width
 const RED_BRIDGE := [Vector2(-1140.4, -16.0), Vector2(-1135.6, -36.0)]   # the one way over it: bank to bank
 
@@ -180,7 +180,7 @@ static func stream_at(p: Vector2) -> Vector2:
 	for i in STREAM.size() - 1:
 		var a := Vector2(STREAM[i][0], STREAM[i][1]); var ab := Vector2(STREAM[i + 1][0], STREAM[i + 1][1]) - a; var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0); var d := p.distance_to(a + ab * t)
 		if d < best: best = d; y = lerpf(STREAM[i][2], STREAM[i + 1][2], t)
-	if p.x > -787.0: best = maxf(best, (p.x + 787.0) * 3.0)   # it ends at the lip of the fall
+	if p.x > -783.0: best = maxf(best, (p.x + 783.0) * 3.0)   # it ends at the lip of the fall
 	return Vector2(best, y)
 static func _stream(p: Vector2, h: float) -> float:
 	var q := stream_at(p)

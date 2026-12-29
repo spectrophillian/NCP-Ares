@@ -57,6 +57,11 @@ func bname(r := -1) -> String:
 	if r < 0: r = brealm()
 	return ("Body Rank %d" % (r + 1)) if rank_nums else str(body_data(r).n)
 
+## The stage l by name; the first of a realm by the realm's name alone. (What a ground asks for: see Tiers.ground.)
+func at_name(l: int, body: bool) -> String:
+	return (bname(l / MINORS) if body else qname(l / MINORS)) + ("" if l % MINORS == 0 else " " + NUMERALS[l % MINORS])
+func open_to_me(z: Dictionary, body: bool) -> bool: return (blvl if body else lvl) >= z.at
+
 ## A realm's name, glyphs, colours and breakthrough text; the first twelve are written out, the rest composed.
 func realm_data(r := -1) -> Dictionary:
 	if r < 0: r = realm()
@@ -142,7 +147,7 @@ const MISSIONS := {
 	foxes = {n = "Cull the Maddened Fox Spirits", foe = "fox", count = 5, stones = 10, merit = 2, where = "Pine forest, east",
 		text = "Spirit foxes in the eastern pines have tasted demonic qi and turned on travellers. Thin their numbers."},
 	demons = {n = "Purge the Sunken Shrine", foe = "demon", count = 4, stones = 22, merit = 5, where = "Sunken Shrine ruins, south-east",
-		text = "Demonic cultivators gather in the old shrine. Strike before their ritual matures. They shoot bolts: guard just before impact to throw them back."},
+		text = "Heretic cultivators gather in the old shrine. Strike before their ritual matures. They shoot bolts: guard just before impact to throw them back."},
 	ridge = {n = "Cleanse the Scorched Ridge", foe = "demon", count = 8, stones = 40, merit = 9, where = "Scorched Ridge, far south-west", req = 3,
 		text = "Blood cultivators have made a camp in the ash on the Scorched Ridge. Only a Golden Core should go. Burn them out."},
 	frost = {n = "Hold the Frost Pass", foe = "fox", count = 10, stones = 60, merit = 14, where = "Frost Pass, below the summit", req = 5,

@@ -230,36 +230,16 @@ static func cliff_pine(b: SiteKit, p: Vector3, s: float, seed: int) -> void:
 		var o: Vector3 = pts[q[0]]; var e: Vector3 = o + way.cross(Vector3.UP) * q[1] * s * rng.randf_range(0.7, 1.2) + way * rng.randf_range(-0.5, 0.8) * s + Vector3(0, q[2] * s, 0)
 		b.beam(o, e, 0.13 * s, bark, -1.0, 0.5); b.lump(e, Vector3(q[3] * 1.5, 0.7, q[3] * 1.15) * s, seed * 9 + int(q[1] * 10.0), dark, top, 8)
 
-static var _falls := {}
-## Falling water, or whatever else a place lets fall: two cards from `top` down, leaning back by `lean` against the rock.
-static func falling(lo := Color(0.42, 0.56, 0.62), hi := Color(0.88, 0.95, 0.98), foot := 0.86) -> ShaderMaterial:
-	var k := "%s%s%s" % [lo, hi, foot]
-	if not _falls.has(k): var m := ShaderMaterial.new(); m.shader = load("res://shaders/skyfall.gdshader"); m.set_shader_parameter("lo", lo); m.set_shader_parameter("hi", hi); m.set_shader_parameter("foot", foot); _falls[k] = m
-	return _falls[k]
-static func fall(b: SiteKit, top: Vector3, yaw: float, w: float, drop: float, lean := 0.0, lo := Color(0.42, 0.56, 0.62), hi := Color(0.88, 0.95, 0.98), foot := 0.86) -> void:
-	var mat := falling(lo, hi, foot)
-	for s: float in [0.0, 1.0]:
-		var q := PlaneMesh.new(); q.orientation = PlaneMesh.FACE_Z; q.size = Vector2(w * (1.0 + s * 0.35), drop * (1.0 - s * 0.12) / cos(lean))
-		var mi := MeshInstance3D.new(); mi.mesh = q; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var T := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -lean)
-		mi.transform = Transform3D(T, top + T * Vector3(0, -q.size.y * 0.5, 0.12 + s * 0.3)); b.root.add_child(mi)
-
 ## Water that follows the rock: `line` runs from its lip to its foot (points on the face), `side` along the face. It is
 ## thrown a little clear of every edge and never sinks into the stone.
-static func cascade(b: SiteKit, line: Array, side: Vector3, w0: float, w1: float, lo := Color(0.42, 0.56, 0.62), hi := Color(0.88, 0.95, 0.98)) -> void:
+static func cascade(b: SiteKit, line: Array, side: Vector3, w0: float, w1: float, look := Cataract.CLEAR, opts := {}) -> void:
 	if line.size() < 3: return
 	var out := side.cross(Vector3.UP).normalized()
 	if out.dot((line[-1] as Vector3) - line[0]) < 0.0: out = -out
-	var reach := []   # how far out each point stands, never drawing back on the way down
-	for p: Vector3 in line: var d := p.dot(out); reach.append(d if reach.is_empty() else maxf(d, reach[-1]))
-	for s: float in [0.0, 1.0]:
-		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := line.size() - 1
-		for i in n:
-			var c := []
-			for q: Array in [[i, -1.0], [i, 1.0], [i + 1, 1.0], [i + 1, -1.0]]:
-				var k: int = q[0]; var t := float(k) / n; var p: Vector3 = line[k]; p += out * (float(reach[k]) - p.dot(out) + 0.7 + s * 0.35)
-				c.append([p + side * q[1] * lerpf(w0, w1, t) * 0.5 * (1.0 + s * 0.3), Vector2(q[1] * 0.5 + 0.5, t)])
-			for k: int in [0, 1, 2, 0, 2, 3]: st.set_normal(out); st.set_uv(c[k][1]); st.add_vertex(c[k][0])
-		var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = falling(lo, hi); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.root.add_child(mi)
+	var way := []; var half := []; var reach := -INF   # how far out it stands, never drawing back on the way down
+	for i in line.size():
+		var p: Vector3 = line[i]; reach = maxf(reach, p.dot(out)); way.append(p + out * (reach - p.dot(out) + 0.6)); half.append(lerpf(w0, w1, float(i) / (line.size() - 1)) * 0.5)
+	var o := {side0 = side, ahead = out, fray = 0.12, from = 0.0}; o.merge(opts, true); Cataract.pour(b.root, way, half, look, o)
 
 static var _still := {}
 ## The surface of a lake, in the river's own water.
@@ -474,14 +454,12 @@ static func _paddies(w: World, b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> 
 			if i % 3 == 1: d.path_light(edge + way * 1.7 + side * s * 1.95, 0.95, Color("ffd09a"), 0.8)
 		from = edge + way * 0.34
 	# the brook, from field to field down its bowl to the wheel
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var run := PackedVector3Array(); var runn := PackedVector3Array(); var high := 25
+	var way := []; var half := []; var high := 25
 	for i in high:
 		var y := (i + 1) * STEP_H; var z := step_z(i, brook); var z1 := step_z(i + 1, brook); var x := brook(z); var x1 := brook(z1); var hw := 0.95
-		var q := [L.call(x - hw, y + 0.24, z + 0.1), L.call(x + hw, y + 0.24, z + 0.1), L.call(x + hw, y - STEP_H, z + 0.45), L.call(x - hw, y - STEP_H, z + 0.45)]; var uv := [Vector2(0, 0.0), Vector2(1, 0.0), Vector2(1, 0.8), Vector2(0, 0.8)]
-		for k: int in [0, 1, 2, 0, 2, 3]: st.set_normal(Vector3.UP); st.set_uv(uv[k]); st.add_vertex(q[k])
-		_quad(run, runn, L.call(x - hw, y + 0.21, z), L.call(x + hw, y + 0.21, z), L.call(x1 + hw, y + 0.21, z1), L.call(x1 - hw, y + 0.21, z1), Vector3.UP)
+		way = [L.call(x1, y + 0.23, z1 + 0.5), L.call((x + x1) * 0.5, y + 0.23, (z + z1) * 0.5), L.call(x, y + 0.23, z - 0.15), L.call(x, y + 0.14, z + 0.16), L.call(x, y - STEP_H * 0.5, z + 0.42)] + way; half = [hw, hw, hw, hw * 0.94, hw] + half
 		for s: float in [-1.0, 1.0]: b.lump(L.call(x + s * hw * 1.4, y + 0.1, z - 0.3), Vector3(0.9, 0.8, 1.1), i * 3 + int(s), Mats.wall_stone(), bund, 6)
-	b._push(Grounds._water(Color("4a7476")), run, runn); var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = falling(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.root.add_child(mi)
+	way.append(L.call(brook(step_z(0, brook)), 0.0, step_z(0, brook) + 0.5)); half.append(0.95); Cataract.pour(b.root, way, half, Cataract.CLEAR, {veil = false, fray = 0.0, from = 0.0, edge = 0.12, cols = 4, speed = 1.6})
 	var wz := step_z(0, brook) + 2.7; _wheel(w, b, L.call(brook(wz), 0.0, wz), yaw); _pond(w, b, d, L)
 	var stand := func(x: float, i: int, back: float) -> Array: var z := step_z(i, func(_z): return x) - back; var fd := downhill(x, z); return [L.call(x, (i + 1) * STEP_H, z), yaw + atan2(fd.x, fd.y)]   # a place on terrace i, looking downhill
 	for q: Array in houses: var s: Array = stand.call(q[0], q[1], 1.9); _stilts(b, d, s[0], s[1], int(absf(q[0])) + int(q[1]))
@@ -852,6 +830,7 @@ static func _monastery(w: World, b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -
 	var line := []   # the fall: down the chute, wherever the rock puts it
 	for i in 24: var y := lerpf(74.0, 0.0, i / 23.0); var z := face(f, FALL_X, y); if z > -98.0: line.append(L.call(FALL_X, y, z))
 	cascade(b, line, B.x, 2.6, 4.8)
+	if line.size() > 2: Cataract.splash(b.root, L.call(FALL_X, 0.1, -42.4), 3.6, Cataract.CLEAR, 1.3, {far = 300.0})
 	for k: String in LEDGES: var l: Array = LEDGES[k]; for x: float in [0.2, 0.5, 0.8]: Grounds.sites.append([f.p + f.ax * lerpf(l[0], l[1], x) + f.az * (l[2] + l[3]) * 0.5, 11.0])
 	for i in 6: var q := (SLOT[0] as Vector3).lerp(SLOT[1], i / 5.0); Grounds.sites.append([f.p + f.ax * q.x + f.az * q.z, 6.0])
 	var pool := L.call(FALL_X, 0.0, -41.6) as Vector3; b.turn(pool, [[-0.3, 5.0], [0.05, 4.9]], Grounds._water(Color("3a6468")), 18)
