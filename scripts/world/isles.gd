@@ -159,7 +159,7 @@ static func _build(w: World, t: int) -> void:
 	var hc := hunt_spot(t)
 	if not ground and remake:
 		var look := SkyIsle.theme(t); var storm := look == "storm"; if storm: col = StormIsle.VIOLET
-		SkyIsle.rock(b, c, 24.0, SkyIsle.turf(), col, r * 2, 1.4 if storm else 1.0)   # (the storm's is a fang)
+		SkyIsle.rock(b, c, 24.0, SkyIsle.turf(), col, r * 2, 1.4 if storm else 1.0, 2.53)   # (the storm's is a fang)
 		SkyIsle.rock(b, hc, 22.0, SiteKit.tone("stony_dirt_path", 3.0, Color(0.6, 0.56, 0.62) if storm else Color(1.15, 1.1, 1.06), "stormdirt" if storm else "skydirt", 0.6, 0.0), Color("d060ff") if storm else Color("ff7a4a"), r * 2 + 1, 1.3 if storm else 1.0)
 		SkyIsle.span(b, fine, c + Vector3(21.5, 0.02, 0), hc + Vector3(-19.5, 0.02, 0), col, r, storm)   # flush with both tops: there is no step-up
 		if storm: StormIsle.cult(w, b, fine, c, col); StormIsle.hunt(b, fine, hc, col, r)

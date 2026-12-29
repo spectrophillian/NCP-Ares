@@ -49,7 +49,7 @@ static func dress_of(t: int, col: Color) -> Dictionary:
 
 ## A mountain top torn loose: a flat crown at c, ledges and clefts below it narrowing to a point, spurs, drifting stones,
 ## crystal in its roots. `turf` covers the crown and spills over the lip. All of it but the small stones is solid.
-static func rock(b: SiteKit, c: Vector3, rad: float, turf: Material, col: Color, seed: int, thin := 1.0) -> void:
+static func rock(b: SiteKit, c: Vector3, rad: float, turf: Material, col: Color, seed: int, thin := 1.0, fall := INF) -> void:   # fall: the angle at which its water goes over
 	var rng := RandomNumberGenerator.new(); rng.seed = seed; var stone := SiteKit.crag_rock(); var n := 22
 	b.cyl(rad, rad * 0.97, 1.2, c + Vector3(0, -0.6, 0), turf, 32, true)
 	var cleft := []; for i in n: cleft.append(rng.randf_range(0.84, 1.1))
@@ -79,7 +79,7 @@ static func rock(b: SiteKit, c: Vector3, rad: float, turf: Material, col: Color,
 		b.lump(c + _dir(a) * rad * rng.randf_range(0.85, 1.3) + Vector3(0, -rad * rng.randf_range(0.22, 0.95), 0), Vector3(s, s * rng.randf_range(1.0, 1.9), s), seed * 13 + i, stone, turf if i % 2 else null, 6)
 	var vine := SiteKit.tone("leafy_grass", 1.6, Color(0.62, 0.78, 0.45), "vine", 0.4, 0.0)
 	for i in n:   # creepers: they follow the ledges the skin was made of
-		if i % 4 == 3: continue
+		if i % 4 == 3 or (fall < INF and absf(angle_difference((i + 0.5) * TAU / n, fall)) < 0.36): continue   # none across the water
 		for j in (4 if i % 3 == 0 else 3):
 			var q0: Vector3 = rings[j + 1][i]; var q1: Vector3 = rings[j + 2][i]; var e := Vector3(q0.x - c.x, 0, q0.z - c.z).normalized() * 0.12
 			b.beam(q0 + e, q1 + e, rad * (0.085 - 0.018 * j), vine, 0.12, 0.7 if j < 2 else 0.2)
@@ -93,9 +93,9 @@ static func waterfall(b: SiteKit, c: Vector3, rad: float, a: float, drop: float,
 	var e := _dir(a); var side := e.cross(Vector3.UP); var pool := c + e * (rad - 5.2) + Vector3(0, 0.07, 0); var hw := width * 0.5; var bed := SiteKit.tone("monastery_stone_floor", 1.8, Color(0.42, 0.46, 0.44), "skybed", 0.9, 0.0); var stone := SiteKit.crag_rock()
 	var shore := func(t: float) -> float: return 2.3 * (1.0 + 0.15 * sin(t * 2.0 + 0.7) + 0.09 * sin(t * 5.0 + 2.0)) + 0.8 * pow(maxf(cos(t - a), 0.0), 5.0)   # drawn out towards its outlet
 	var ground := []; for y: float in [-0.5, -0.04]: ground.append(PackedVector3Array(range(26).map(func(i: int) -> Vector3: return pool + _dir(i * TAU / 26.0) * (float(shore.call(i * TAU / 26.0)) + 0.25) + Vector3(0, y, 0))))
-	b.skin(ground, bed); b.box(Vector3(width * 1.25, 0.5, 4.4), c + e * (rad - 1.75) - Vector3(0, 0.22, 0), bed, atan2(e.x, e.z), false)
-	var lip := c + e * (rad + 0.35) + Vector3(0, 0.02, 0); var line := [c + e * (rad - 3.9) + Vector3(0, 0.08, 0), c + e * (rad - 2.4) + side * 0.12 + Vector3(0, 0.08, 0), c + e * (rad - 1.0) - side * 0.08 + Vector3(0, 0.07, 0), lip]; var half := [hw * 1.5, hw * 0.92, hw * 0.8, hw * 0.95]
-	for p: Vector3 in Cataract.leap(lip, e, 1.7, drop): line.append(p); half.append(hw * lerpf(0.95, 1.7, (lip.y - p.y) / drop))
+	b.skin(ground, bed); b.box(Vector3(width * 1.04, 0.5, 4.0), c + e * (rad - 1.95) - Vector3(0, 0.22, 0), bed, atan2(e.x, e.z), false)
+	var lip := c + e * (rad + 0.35) + Vector3(0, 0.02, 0); var line := [c + e * (rad - 3.9) + Vector3(0, 0.08, 0), c + e * (rad - 2.4) + side * 0.12 + Vector3(0, 0.08, 0), c + e * (rad - 1.0) - side * 0.08 + Vector3(0, 0.07, 0), lip]; var half := [hw * 1.5, hw * 1.3, hw * 1.22, hw * 1.05]   # the level stretch reaches under the stones on both sides
+	for p: Vector3 in Cataract.leap(lip, e, 1.7, drop): line.append(p); half.append(hw * lerpf(1.05, 1.7, (lip.y - p.y) / drop))
 	Cataract.pond(b.root, pool, shore, c + e * (rad - 3.9), 0.0, look, {far = 420.0}); Cataract.pour(b.root, line, half, look, {fray = 0.6, from = 1.2, lift = 0.012})
 	for i in 15:   # stones round the pond and along the brook, the largest where it goes over
 		var t := a + 0.42 + (TAU - 0.84) * i / 14.0; b.lump(pool + _dir(t) * (float(shore.call(t)) + 0.2) + Vector3(0, 0.05, 0), Vector3(0.75 + 0.35 * (i % 3), 0.45 + 0.2 * (i % 2), 0.7 + 0.2 * (i % 4)), 50 + i, stone, null, 8)
@@ -244,7 +244,7 @@ static func ring_post(b: SiteKit, p: Vector3, cap: Material, stone: Material = n
 ## The Cloud Sea Terrace east of the sect: a small round court of the same make around its array.
 static func terrace(w: World, c: Vector3) -> void:
 	var col := Color("9fdcff"); var b := SiteKit.new(w, "Terrace"); var d := SiteKit.new(w, "TerraceDetail"); d.far = 260.0; b.recolor = dress(col); d.recolor = b.recolor
-	rock(b, c, 14.0, turf(), col, 41, 1.15)
+	rock(b, c, 14.0, turf(), col, 41, 1.15, 0.18)
 	b.turn(c, [[-0.1, 10.4], [0.03, 10.4]], Mats.stone(), 36); b.ring(c + Vector3(0, 0.045, 0), 9.9, 10.5, Mats.wall_stone(), 0.1, 40)
 	b.rail_arc(c, 12.9, 0.5, 2.0); b.rail_arc(c, 12.9, 2.45, 5.8)
 	for k in 6:

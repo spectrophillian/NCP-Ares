@@ -23,7 +23,7 @@ static func _spring(w: World, b: SiteKit, rock: Material) -> void:
 	b.lump(Vector3(fx + 2.6, Y - 1.9, z), Vector3(8.4, 3.9, 15.5), 561, rock, null, 14, true); b.lump(Vector3(fx + 5.4, Y - 3.2, z), Vector3(6.4, 4.6, 12.6), 562, rock, null, 13, true)
 	for s: float in [-1.0, 1.0]:
 		b.lump(Vector3(fx + 5.8, Y - 0.7, z + s * 5.6), Vector3(5.0, 3.4, 3.6), 564 + int(s), rock, null, 10, true); b.lump(Vector3(fx + 4.0, Y - 5.4, z + s * 5.4), Vector3(6.0, 6.6, 6.0), 567 + int(s), rock, null, 10, true); b.lump(Vector3(fx + 2.6, Y - 11.0, z + s * 3.4), Vector3(4.6, 7.5, 6.4), 570 + int(s), rock, null, 10)
-	var lip := Vector3(fx + 7.9, Y + 0.05, z); var line := [Vector3(fx + 1.0, Y + 0.75, z), Vector3(fx + 3.6, Y + 0.6, z), Vector3(fx + 6.2, Y + 0.4, z), lip]; var half := [4.6, 4.7, 4.3, 3.9]
+	var lip := Vector3(fx + 7.9, Y + 0.05, z); var line := [Vector3(fx + 1.0, Y + 0.75, z), Vector3(fx + 3.6, Y + 0.6, z), Vector3(fx + 6.2, Y + 0.4, z), lip]; var half := [3.4, 3.6, 3.8, 3.9]
 	for p: Vector3 in Cataract.leap(lip, Vector3.RIGHT, 2.4, lip.y + 0.1, 18): line.append(p); half.append(lerpf(3.9, 6.2, 1.0 - p.y / lip.y))
 	Cataract.pour(b.root, line, half, Cataract.CLEAR, {from = 0.0, fray = 0.1, cols = 10, speed = 2.2, veil = true})
 	var foot: Vector3 = line[-1]; foot.y = 0.06; Cataract.splash(b.root, foot, 9.0, Cataract.CLEAR, 1.2, {far = 420.0})

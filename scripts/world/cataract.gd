@@ -63,7 +63,7 @@ static func pour(root: Node3D, line: Array, half: Array, look := CLEAR, opts := 
 				var bulge := steep[i] * (0.22 * w * (1.0 - u * u) + 0.5 * v * smoothstep(0.0, 0.25, into)) + float(opts.get("lift", 0.0))
 				var rim := 1.0 - smoothstep(1.0 - edge, 1.0, absf(u)) if steep[i] > 0.0 or opts.get("soft", false) else 1.0
 				st.set_uv(Vector2((u * w + wob) + v * 5.3 + 20.0, time[i] + v * 0.4)); st.set_normal(up[i])
-				st.set_color(Color(steep[i], clampf(lipfoam + (0.35 * into if fray > 0.0 else 0.0), 0.0, 1.0), clampf(near * gone * lerpf(1.0, rim, maxf(steep[i], 1.0 if opts.get("soft", false) else 0.0)) * (1.0 if v == 0 else 0.62 * smoothstep(0.0, 0.2, into)), 0.0, 1.0)))
+				st.set_color(Color(steep[i], clampf(lipfoam + (0.35 * into if fray > 0.0 else 0.0), 0.0, 1.0), 0.0, clampf(near * gone * lerpf(1.0, rim, maxf(steep[i], 1.0 if opts.get("soft", false) else 0.0)) * (1.0 if v == 0 else 0.62 * smoothstep(0.0, 0.2, into)), 0.0, 1.0)))
 				st.add_vertex((P[i] as Vector3) + across[i] * (u * w + wob) + up[i] * bulge - Vector3(0, 0.1 * u * u * (1.0 - steep[i]) if not opts.get("soft", false) else 0.0, 0)); base += 1
 		for i in N - 1:
 			if ids[i] < 0 or ids[i + 1] < 0: continue
@@ -82,7 +82,8 @@ static func pond(root: Node3D, c: Vector3, r: Callable, lip: Vector3, clock: flo
 	for j in rows + 1:
 		for i in n:
 			var a := i * TAU / n; var p: Vector3 = c + Vector3(cos(a), 0, sin(a)) * float(r.call(a)) * maxf(float(j) / rows, 0.01); var l := p - lip
-			st.set_uv(Vector2(l.dot(side) + 20.0, clock + l.dot(way) / 1.3)); st.set_normal(Vector3.UP); st.set_color(Color(0, 0.0 if j < rows else 0.5, 1)); st.add_vertex(p)
+			st.set_uv(Vector2(l.dot(side) + 20.0, clock + l.dot(way) / 1.3)); st.set_normal(Vector3.UP); var open := smoothstep(0.55, 0.9, cos(a - atan2(way.z, way.x)))   # no foam, and no edge, where the brook leaves it
+			st.set_color(Color(0, 0.0 if j < rows else 0.5 * (1.0 - open), 0, 1.0 if j < rows - 1 else 1.0 - open * (1.0 if j == rows else 0.5))); st.add_vertex(p)
 	for j in rows: for i in n: var k := (i + 1) % n; for q: int in [j * n + i, j * n + k, (j + 1) * n + k, j * n + i, (j + 1) * n + k, (j + 1) * n + i]: st.add_index(q)
 	_show(root, st, look, opts)
 
@@ -93,7 +94,7 @@ static func splash(root: Node3D, p: Vector3, r: float, look := CLEAR, tall := 1.
 		var t := float(j) / rows
 		for i in n + 1:
 			var a := i * TAU / n; var d := Vector3(cos(a), 0, sin(a)) * r * t * (1.0 + 0.16 * sin(a * 3.0 + 1.0) + 0.09 * sin(a * 7.0))
-			st.set_uv(Vector2(a / TAU * 21.0, t * r / 1.6)); st.set_normal(Vector3.UP); st.set_color(Color(0.9, 0.6 * (1.0 - t), 0.92 * pow(1.0 - t, 0.75))); st.add_vertex(p + d + Vector3(0, 0.05 + 0.25 * exp(-t * 5.0), 0))
+			st.set_uv(Vector2(a / TAU * 21.0, t * r / 1.6)); st.set_normal(Vector3.UP); st.set_color(Color(0.9, 0.6 * (1.0 - t), 1.0, 0.92 * pow(1.0 - t, 0.75))); st.add_vertex(p + d + Vector3(0, 0.05 + 0.25 * exp(-t * 5.0), 0))
 	for j in rows: for i in n: for q: int in [j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, j * (n + 1) + i, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i]: st.add_index(q)
 	_show(root, st, look, opts); spray(root, p, r, look.mist, tall, opts)
 

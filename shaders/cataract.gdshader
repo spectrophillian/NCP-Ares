@@ -1,7 +1,7 @@
 shader_type spatial;
 // Water that runs, tips over an edge and falls, in one sheet (Cataract). UV.x: metres across it. UV.y: seconds since it left
 // its source, so what drifts on it speeds up and draws out into streaks exactly where the water does.
-// COLOR.r: how much it falls (0 a pond, 1 a drop), COLOR.g: foam, COLOR.a: how solid it is (its edges and its last metres thin out).
+// COLOR.r: how much it falls (0 a pond, 1 a drop), COLOR.g: foam, COLOR.b: how still it lies (a ring of foam would tear where it closes), COLOR.a: how solid it is (its edges and its last metres thin out).
 render_mode cull_disabled, depth_draw_never, shadows_disabled, diffuse_lambert, specular_disabled;
 global uniform sampler2D ps2_grime;
 uniform vec3 deep : source_color = vec3(0.1, 0.2, 0.22);
@@ -13,7 +13,7 @@ varying float run;
 
 void vertex() {
 	run = COLOR.r;
-	VERTEX += NORMAL * sin(UV.y * 5.0 - TIME * 5.0 + UV.x * 1.7) * mix(0.015, 0.07, run);
+	VERTEX += NORMAL * sin(UV.y * 5.0 - TIME * 5.0 + UV.x * 1.7) * mix(0.015, 0.07, run) * (1.0 - COLOR.b);
 }
 
 void fragment() {
