@@ -13,18 +13,19 @@ const PAGES := [
 	["map", "The map", [
 		"Press M for the map of the valley. It marks the sect, landmarks and the people you can speak to.",
 		"气 marks qi pools to meditate in and 练 marks training grounds; faded ones need a higher realm. Hover a mark to read it.",
-		"Press 1 to show herb patches and 2 to show foes (red ones are awake). The gold circle is your current goal.",
+		"The numbers in rings are the stops of the three paths, in the order they open; the first lies in each path's own hall. Zoom in to see the two grounds of a stop.",
+		"Press 1 to show herb patches and 2 to show foes (red ones are awake). Press 3 to ring the best grounds for your realm. The gold circle is your current goal.",
 		"Mouse wheel or + / − zooms, drag or the arrow keys pan, C centres on you."]],
 	["qi", "Qi and realms", [
-		"Your Qi realm sets your strike and unlocks arts. There are 12 realms of 9 stages, from Mortal to Golden Immortal.",
-		"Meditate (C) to gather qi. Spirit arrays multiply it: the Sect Spirit Array ×2, the Pine Glade ×4, the Ley Font ×10, the Summit ×25 and the Cloud Sea Terrace ×80. The stronger arrays need a higher realm.",
-		"Every landmark has one ground of its own. To sit at: the tea house ×2, the Listening Well under the sect's cliff, Willow Ford and Fangroot ×4, Misty Hollow and the Dragon-Spine Terraces ×10, the pagoda lake and the Blood River Basin ×25 (well before that sect's gate, out of their reach), the palm of the Carved Sage ×80.",
+		"Your Qi realm sets your strike and unlocks arts. There are 300 realms of 9 stages, from Mortal to True Ascendance. The first twelve grow longer one by one; from then on each takes about as long as the one before it.",
+		"Meditate (C) to gather qi. Spirit arrays multiply it, in 45 steps: ×2 in the sect's own array, ×1.0K by Golden Immortal, and far more above. Each step asks for a realm: a new one opens every realm or two at first, every ten near the top.",
+		"All arrays of one step are equally strong, wherever they lie. Sit where you like it best: in the valley, in a town, or in the land of your own path.",
 		"Kills leave essence. Meditating also refines that essence into qi.",
 		"When the bar is full, hold still and break through (B). It takes a few seconds; moving abandons it."]],
 	["body", "Body training", [
-		"Your Body realm sets most of your health. It has 12 realms of 9 stages, from Skin Tempering to Undying Body.",
-		"Train (T) to raise it. Training grounds multiply it: the Sect Training Yard ×1.5, the Cold Torrent Ford ×3, the Ember Spring ×6, the Scorched Ridge ×15 and the Frost Pass ×40. A ground above your body realm only hurts you.",
-		"Other landmarks have a ring to train in: Pine Crossing ×3, Red Lantern Market and Ashen Hamlet ×6, the Hanging Cloud Monastery and the Long Wall ×15, and the Plum Blossom Poles in their grove in the far east ×40. The Black Ridge pit (×3) lies west of the bandits' camp and the Iron Fang's beast pit (×15) north of their gate, both far enough off to train in peace.",
+		"Your Body realm sets most of your health. It has 300 realms of 9 stages, from Skin Tempering to True Divine Body.",
+		"Train (T) to raise it. Training grounds multiply it, in 45 steps of their own that open a little after the qi's: ×1.5 in the sect's yard, ×20 by Starsteel Hide. A ground above your body realm only hurts you.",
+		"All training grounds of one step are equally strong. None of them lies near foes, so you can train in peace.",
 		"Landing hits, taking blows and kills also train the body.",
 		"Training builds fatigue. See Fatigue."]],
 	["fatigue", "Fatigue", [
@@ -33,7 +34,7 @@ const PAGES := [
 		"Above 20 you cannot break through. At 100, body training gains are halved.",
 		"Clear it at once with a Calm Spirit Pill (4) or tea from the tea house keeper by the bridge."]],
 	["break", "Breakthroughs and tribulation", [
-		"Meditating slowly raises your Max Qi; training slowly raises your Max Health. Each stage has a hard requirement (Max Qi 61 to leave Mortal I, about ×1.38 a stage and ×49 a realm; Max Health 50, about ×1.12 a stage and ×5.7 a realm). The bars under your health and qi show how far you are.",
+		"Meditating slowly raises your Max Qi; training slowly raises your Max Health. Each stage has a hard requirement (Max Qi 61 to leave Mortal I, about ×1.38 a stage and ×49 a realm; Max Health 50, about ×1.12 a stage and ×5.7 a realm). After the twelfth realm the qi asks for less: ×1.3 a stage and ×9.2 a realm. The bars under your health and qi show how far you are.",
 		"Once you meet the requirement, press B to break through (Shift+B for the body). It never fails. Better rings and some pills make the channelling quicker.",
 		"Pills that raise Max Qi (Qi Sea) or Max Health (Vitality) count towards the requirement.",
 		"The last stage of every realm calls a Heavenly Tribulation: lightning falls on glowing circles around you. Keep moving and survive every strike to enter the next realm.",
@@ -48,7 +49,7 @@ const PAGES := [
 		"Left mouse attacks, right mouse guards. Keep clicking or hold the button and the blows run on into each other. Guarding just before a hit parries it and reflects bolts.",
 		"Shift dodges; hold it to sprint. Hold Left Alt to walk; with a foe locked you back away facing them. F (or middle mouse) locks on.",
 		"Arts cost qi: Qi Palm (Q), Mountain Fall (E, from Qi Condensation) and Flying Swords (R, from Foundation).",
-		"Foes match your Qi level plus their zone's offset. Their label shows their Qi and Body realm: red means above you.",
+		"Every hunting ground has foes of its own levels, which never change; the map shows them. A foe's label shows their Qi and Body realm: red means above you.",
 		"Elites (Iron Tiger Wu, the Renegade Sect Master, the Wardens) carry a big health bar and drop gear and manuals.",
 		"Y sheathes your blade on your back and you fight bare-handed, a Shaolin form of eight moves: quicker blows, shorter reach, and your Body realm adds to them. Y again draws it.",
 		"Swimming: you cannot dodge in the water. Hold Shift to swim faster.",
@@ -77,6 +78,8 @@ const PAGES := [
 		"Righteous (Elder Wen): unbroken cultivation builds up to ×3, and renown boosts qi.",
 		"Beast (Elder Wen): eat herbs raw and refine beast cores at the alchemist.",
 		"Demonic (the Veiled Man at the Sunken Shrine): more health, damage and stones; blood stones from kills burn for a surge.",
+		"Each path has a hall at the edge of the valley and a land of its own behind it: the Vale of Clear Light in the south (Righteous), the Drowned Garden in the north (Demonic) and the Roaring Wilds in the east (Beast).",
+		"A road leads past the stops of that land. Counting the hall there are seven, and each has a qi array and a training ring that open step by step, the last at Golden Immortal and Starsteel Hide. They are as strong as the public grounds of the same realm, and only the path's own walkers can draw on them. Three hunting grounds lie beside the road, open to all.",
 		"Missions give renown, and so does every enemy you defeat; elites give five times as much. Guards and civilians never do: killing the valley guards or taking dark contracts gives infamy.",
 		"On the demonic path enemies give far less renown, so your infamy lasts.",
 		"The garrison of the Long Wall takes up arms against demonic cultivators, with crossbows from the battlements. Everyone else walks through in peace."]],
@@ -93,9 +96,10 @@ const PAGES := [
 		"Instant pills (healing, qi, calm, essence) need no room. Only a few timed pills work at once; a stronger body holds more.",
 		"The higher your Alchemy mastery when you brew, the stronger the pill and the longer a timed one lasts; rarer herbs help too. Mastery never changes the grade. See Weapons and masteries."]],
 	["isles", "Floating Isles and waystones", [
-		"From Void Refinement on, every realm has its own pair of sky islands: a cultivation isle (qi array and proving ring for that realm, far richer than the valley) and a hunting isle of foes at that realm's levels.",
+		"From Spirit Severing on, every step of the grounds has a pair of places of its own: one with a qi array and a proving ring, and a hunting ground beside it with foes of your realm.",
+		"In turn they float above the valley and lie at the six great sights of the outer lands. After Golden Immortal there are no others: every path shares them, up to True Ascendance.",
 		"The isles near your realm appear above the valley as you climb. Fly to them; their signs and beacons show from far off.",
-		"Waystones stand at the sect, the valley crossroads, every settlement and every cultivation isle. Touch one to attune, then travel between attuned stones (not mid-fight)."]],
+		"Waystones stand at the sect, the valley crossroads, every settlement, along each path's land and on every cultivation isle. Touch one to attune, then travel between attuned stones (not mid-fight)."]],
 	["assist", "Harvesting assistants", [
 		"Herb-mistress Yun stands beside Alchemist Lu. Finish her tasks to hire up to three assistants.",
 		"Assistants gather from ready herb patches on their own, wherever you are. Each of them gathers once every ten seconds."]],
@@ -111,7 +115,7 @@ const PAGES := [
 		"Four passes cut through the valley's mountain wall (north-west, north-east, south-west, south-east). A road leads through each of them to one great ring road, with a way off it to every town, sect, landmark and ground.",
 		"Six settlements lie along the ring road. Their people talk about the sects that trouble them: the nearer a sect's home, the more they speak of it.",
 		"Red Lantern Market (north-east): Peddler Gao sells everyday pills cheaper than the sect, and low-tier swords and robes.",
-		"The Blood River Sect (far west) and the Iron Fang Hall (far east) are rival sects. Their disciples are strong, and their compounds hide treasure chests.",
+		"The Blood River Sect (far west) and the Iron Fang Hall (far east) are rival sects. Their disciples are strong, and their compounds hide treasure chests. Behind them lie the Crimson Headwaters and the Iron Marches, with four hunting grounds each: the Headwaters for the 5th to the 17th realm, the Marches for the 7th to the 19th.",
 		"Bandits hold the passes; beasts and rival disciples roam the wilds between the settlements. New chests lie out there too."]],
 	["missions", "Missions, merit and stones", [
 		"Elder Wen's missions pay spirit stones and sect merit. Harder ones open at higher realms.",
@@ -170,8 +174,24 @@ func _show(id: String) -> void:
 		if pg[0] != id: continue
 		page_box.add_child(hud._label(pg[1], hud.serif, 30, hud.GOLD))
 		for para: String in (Touch.PAGES[id] if Touch.on and Touch.PAGES.has(id) else pg[2]): page_box.add_child(hud._label(para, hud.sans, 21, hud.PAPER))
+		if id in ["qi", "body"] and Main.I and Main.I.world: _grounds(id == "body")
 	for kk in buttons: buttons[kk].text = ("▸ " if kk == id else "") + _title(kk)
 	Sfx.play("page", -22.0, 0.9)
+
+## The grounds open to your path, step by step, read off the world itself; the ones you may use in white, the best of them in gold.
+func _grounds(body: bool) -> void:
+	var here := {}; var best := Tiers.of(G.brealm() if body else G.realm(), body)
+	for z: Dictionary in (Main.I.world.train_zones if body else Main.I.world.arrays):
+		if z.step >= Isles.FIRST and Isles.live.has(z.step) and (z == Isles.live[z.step].arr or z == Isles.live[z.step].tz): continue
+		if z.has("path") and z.path != G.path: continue
+		if not here.has(z.step): here[z.step] = []
+		here[z.step].append(z.name)
+	page_box.add_child(hud._label("Training grounds" if body else "Spirit arrays", hud.serif, 24, hud.GOLD))
+	var steps := here.keys(); steps.sort()
+	for t: int in steps:
+		var r := Tiers.req(t, body)
+		page_box.add_child(hud._label("×%s   from %s:   %s" % [G.fmt(Tiers.mult(t, body)), G.bname(r) if body else G.qname(r), ", ".join(here[t])], hud.sans, 19, hud.GOLD if t == best else (hud.PAPER if t < best else hud.DIM)))
+	page_box.add_child(hud._label("From %s on also on the Floating Isles and at the sights of the outer lands; above ×%s only there." % [G.bname(Tiers.req(Isles.FIRST, true)) if body else G.qname(Tiers.req(Isles.FIRST, false)), G.fmt(Tiers.mult(steps[-1], body))], hud.sans, 19, hud.DIM))
 
 func _title(id: String) -> String:
 	for pg in PAGES: if pg[0] == id: return pg[1]

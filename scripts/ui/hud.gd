@@ -1207,7 +1207,7 @@ func _page_simple(who: String, text: String) -> void:
 	_focus_first(v)
 
 func _page_lore(id: String, who: String) -> void:
-	var v := _page(who, "Twelve realms, nine stages each. Qi Condensation lets you leap twice and bring down the mountain. Foundation lets you command flying swords and ride upon them. Golden Core, Nascent Soul, Spirit Severing and on, up to the Golden Immortals, whom no one here has seen.\n\nThe body has its own ladder: from Skin Tempering to the Undying Body. Neglect it and even a bandit's saber will find you.\n\nThe Crimson Elder, a traitor to this sect, waits on the summit for any who form a core. Do not climb before you are ready.")
+	var v := _page(who, "Three hundred realms, nine stages each. Qi Condensation lets you leap twice and bring down the mountain. Foundation lets you command flying swords and ride upon them. Golden Core, Nascent Soul, Spirit Severing and on, up to the Golden Immortals, whom no one here has seen. The oldest books count on from there, to a last gate they call True Ascendance.\n\nThe body has its own ladder: from Skin Tempering to the True Divine Body. Neglect it and even a bandit's saber will find you.\n\nThe Crimson Elder, a traitor to this sect, waits on the summit for any who form a core. Do not climb before you are ready.")
 	_btn(v, "Back", func(): _npc_page(id, who))
 	_btn(v, "Farewell", close_dialog)
 	_focus_first(v)

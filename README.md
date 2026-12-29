@@ -68,24 +68,29 @@ The game saves by itself every 20 seconds and when you quit.
 ## How it works
 
 ### Growing stronger
-- **Two ladders:** Qi gives strike and arts, Body gives health. Each has twelve named realms of nine stages, and an endless climb after them.
+- **Two ladders:** Qi gives strike and arts, Body gives health. Each has 300 realms of nine stages: from Mortal to True Ascendance, and from Skin Tempering to True Divine Body.
 - **Breakthroughs** need a set Max Qi or Max Health, and never fail once you have it. Pills that raise those count.
 - **Skipping stages:** a great surplus skips up to three stages at once, but never a realm.
 - **Tribulation:** the last qi stage of a realm calls down lightning. Keep moving, and don't fly away from it.
 - **Where you practise matters.** Better grounds multiply your gains but ask for a higher realm. The map marks them 气 (qi) and 练 (body).
 
-| Realm needed | Qi grounds | Body grounds |
-|---|---|---|
-| None | Sect Spirit Array and tea house ×2 | Sect Training Yard ×1.5 |
-| 2nd | Pine Glade, Listening Well, Willow Ford, Fangroot ×4 | Cold Torrent Ford, Pine Crossing, Black Ridge pit ×3 |
-| 3rd | Sunken Ley Font, Misty Hollow, Dragon-Spine Terraces ×10 | Ember Spring, Red Lantern Market, Ashen Hamlet ×6 |
-| 4th | Summit, Moonlit Pagoda Lake, Blood River Basin ×25 | Scorched Ridge, Hanging Cloud Monastery, Long Wall, Iron Fang beast pit ×15 |
-| 6th | Cloud Sea Terrace, palm of the Carved Sage ×80 | Frost Pass, Plum Blossom Poles ×40 |
+Grounds come in 45 steps for each ladder. All grounds of one step are equally strong, wherever they lie.
 
-From the 7th realm on, floating isles and the great landmarks hold richer grounds still.
+| Step | Qi grounds | Body grounds |
+|---|---|---|
+| 1 | Sect Spirit Array, tea house ×2 (from the start) | Sect Training Yard ×1.5 (from the start) |
+| 2 | Pine Glade, Listening Well, Willow Ford ×4 (2nd realm) | Cold Torrent Ford, Pine Crossing ×2 (2nd realm) |
+| 3 | Sunken Ley Font, Fangroot ×10 (3rd) | Ember Spring, Black Ridge pit ×3 (3rd) |
+| 4 | Summit, Misty Hollow ×25 (4th) | Red Lantern Market, Ashen Hamlet ×4.5 (5th) |
+| 5 | Blood River Basin, Dragon-Spine Terraces ×60 (6th) | Scorched Ridge, Long Wall ×7 (7th) |
+| 6 | Moonlit Pagoda Lake ×150 (8th) | Hanging Cloud Monastery, Iron Fang beast pit ×10 (9th) |
+| 7 | Cloud Sea Terrace ×400 (10th) | Frost Pass ×15 (11th) |
+| 8 | Palm of the Carved Sage ×1,000 (12th) | Plum Blossom Poles ×20 (13th) |
+
+Each path has grounds of its own for steps 2 to 8, as strong as these. From the 5th step on, floating isles and the great landmarks hold grounds too, and after the 8th only they do, up to the last realm.
 
 ### Paths
-Open from Qi Condensation, the second realm. Each has its own hall, clothes and training grounds, and forks again at Foundation.
+Open from Qi Condensation, the second realm. Each has its own hall and clothes, a land of its own behind that hall with seven stops to cultivate at and three hunting grounds, and forks again at Foundation.
 
 - **Righteous:** patient, unbroken cultivation and a good name make you grow faster.
 - **Beast:** eats raw herbs and refines beast cores.
@@ -106,6 +111,7 @@ Open from Qi Condensation, the second realm. Each has its own hall, clothes and 
 ### The world
 - **The valley:** the sect, the tea house, the Sunken Shrine, the Frost Pass and the summit.
 - **The outer lands:** six settlements (Red Lantern Market is the biggest: shops, an inn and a gambling table), five other sects and six great landmarks. The Long Wall can be walked from one mountain range to the other, and its garrison takes up arms against demonic cultivators. One road network reaches them all: a ring road, and a road through each of the four passes.
+- **The lands behind the sects:** the Vale of Clear Light (Righteous, south), the Drowned Garden (Demonic, north), the Roaring Wilds (Beast, east), and the hunting lands of the two rival sects, the Crimson Headwaters (west) and the Iron Marches (east).
 - **Waystones** take you between places you have already touched.
 - Day, night and weather change as you play.
 

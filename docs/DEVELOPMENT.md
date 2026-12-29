@@ -22,7 +22,8 @@ For playing, see the [README](../README.md). The project needs Godot 4.8; the fi
 | The Long Wall and its garrison | `scripts/world/long_wall.gd` |
 | Red Lantern Market | `scripts/world/lantern_town.gd` |
 | The five outer sects | `scripts/world/sects.gd` |
-| Cultivation and training grounds | `scripts/world/grounds.gd` |
+| Cultivation and training grounds | `scripts/world/grounds.gd`; how strong each step is: `scripts/core/tiers.gd` |
+| The lands behind the sects | `scripts/world/domains.gd` (where: valleys, stops, hunting grounds, water, names), `land_sites.gd` (what stands there) |
 | Floating isles | `scripts/world/isles.gd`, `sky_isle.gd` |
 | Shared building parts | `scripts/world/site_kit.gd`, `builder.gd` |
 | Cultivation circles | `scripts/fx/seal_art.gd`, `path_seals.gd`, `taiji.gd` |
@@ -33,7 +34,10 @@ For playing, see the [README](../README.md). The project needs Godot 4.8; the fi
 
 ## Rules worth knowing
 
-- **Requirements:** Max Qi 61 to leave Mortal I, ×1.378 a stage and ×49 a realm; Max Health 50, ×1.118 a stage and ×5.66 a realm. After the twelve named realms: ×1.075 and ×1.0375 a stage, 1,012 realms in all.
+- **Requirements:** Max Qi 61 to leave Mortal I, ×1.378 a stage and ×49 a realm; Max Health 50, ×1.118 a stage and ×5.66 a realm. From the 13th realm on the qi grows ×1.3 a stage and ×9.2 a realm. 300 realms (`NREALMS`), and their names end with `LAST_QI` and `LAST_BODY`.
+- **Grounds** come in 45 steps (`scripts/core/tiers.gd`): which realm opens a step, and how strong it is. Two grounds of one step are always equal. After a change run `pace_test`.
+- **Pace:** `target_secs` says how long a stage takes at the best open grounds with a ×2 method: some 6 hours for the first twelve realms, about 100 minutes for each one after, 500 hours a ladder.
+- **Old saves** are carried over from the ladder of 1,012 realms on loading (`_old_need`).
 - **Leaps:** `G.leap_need` sets the surplus, `LEAP_MAX` the most stages. Past a requirement gathering runs at `OVERFLOW` (20%).
 - **What is gathered stays as it was** through a breakthrough, so `cult` and `bpts` can be below zero after a pill carried you.
 - **Body breakthroughs** count lasting health bonuses at their square root (`BODY_BONUS`), pills in full.
@@ -45,13 +49,19 @@ For playing, see the [README](../README.md). The project needs Godot 4.8; the fi
   land there too, or every road and courtyard is painted in the wrong place.
 - **Training and cultivation grounds** (`Grounds.spots`) belong where no foe zone comes near. Keep 45 m or more.
 
+### The lands behind the sects
+
+The world is 2,560 m across (`Terrain.HALF`). The mountains beyond 800 m are cut by the `ways` in `Domains.LANDS`: lines of [x, z, height, half width]. A stop has a frame of its own (`Domains.frame`, +z towards its way in), and `Domains.AT` places its array and ring in it. Stop n of a path is step n of the grounds. After moving anything there, plan the roads and run `tools/lands_test.gd`.
+
 ### Roads
 
 `tools/plan_roads.py` lays them; never edit `roads.gd` by hand. After moving a town, sect, landmark or ground:
 
     godot --headless -s tools/road_survey.gd -- DIR
-    python3 tools/plan_roads.py DIR [picture.png]
+    python3 tools/plan_roads.py DIR [picture.png] [--lands]
     godot --headless --fixed-fps 60 -s tools/roads_test.gd
+
+With `--lands` every road inside the old lands stays as it is, and only those behind the sects are laid anew.
 
 ## Checks
 
@@ -59,7 +69,7 @@ Add `--headless --audio-driver Dummy --fixed-fps 60 --path .` to the first two k
 
 | Start with | Tests |
 |---|---|
-| `-s tools/<name>.gd` | `leap_test`, `valley_test`, `sights_test` (parts `sights`, `sects`, `ground`), `roads_test` (parts `walk`, `rest`), `wall_test` (the Long Wall walked end to end, the market's streets), `grounds_test`, `azure_sect_test`, `isles_window`, `gait_test`, `hero_test` |
+| `-s tools/<name>.gd` | `leap_test`, `valley_test`, `sights_test` (parts `sights`, `sects`, `ground`), `roads_test` (parts `walk`, `rest`), `wall_test` (the Long Wall walked end to end, the market's streets), `grounds_test`, `lands_test` (the lands behind the sects), `azure_sect_test`, `isles_window`, `gait_test`, `hero_test` |
 | `-- run=<name>` | `body_test`, `seal_test`, `regen_test` (add `part=kills`, `part=quiet`, `part=0`, `part=50` or `part=100` to run its parts side by side), `quest_test`, `travel_test`, `blade_test`, `lake_test`, `valley_fight` |
 | `-- run=<name>`, needs a display | `cast_test`, `garrison_test`, `moves_test`, `bug_test`; `perf` (frame times per place), `draw_census` (what is drawn, by distance), `place_shot`, `vista_shot`, `map_shot`, `sword_shot` (pictures) |
 | `-- autotest fast`, needs a display | a scripted play-through, pictures in `shots/play_*.png` |

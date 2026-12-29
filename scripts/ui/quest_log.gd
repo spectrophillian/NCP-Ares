@@ -27,7 +27,7 @@ static func collect() -> Array[Dictionary]:
 	elif not G.won:
 		add.call({id = "main", group = "active", title = "Face the Crimson Elder", text = "The Crimson Elder waits on the summit. He fights at %s, far above most who climb to him." % G.qname(G.BOSS_FIGHT_LVL / G.MINORS), where = "Summit of Severed Clouds, far south"})
 	elif G.lvl < G.LAST:
-		add.call({id = "main", group = "active", title = "The endless ladder", text = "The Crimson Elder is broken, and the heavens are still far above. Next: %s." % G.qname(mini(G.realm() + 1, G.NREALMS - 1)), where = "The best grounds for your realm", n = G.lvl % G.MINORS, count = G.MINORS})
+		add.call({id = "main", group = "active", title = "The road to %s" % G.qname(G.NREALMS - 1), text = "The Crimson Elder is broken, and the heavens are still far above: %s is the last of %d realms. Next: %s." % [G.qname(G.NREALMS - 1), G.NREALMS, G.qname(mini(G.realm() + 1, G.NREALMS - 1))], where = "The best grounds for your realm", n = G.lvl % G.MINORS, count = G.MINORS})
 	if G.realm() >= 1 and G.path == "":
 		add.call({id = "path", group = "active", title = "Choose your path", text = "Elder Wen teaches the Righteous and Beast paths. The third is taught by a veiled man at the Sunken Shrine.", where = "Elder Wen, or the Veiled Man at the shrine"})
 	elif G.path != "" and G.sub == "" and G.realm() >= 2:

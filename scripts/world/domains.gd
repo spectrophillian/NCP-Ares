@@ -67,6 +67,10 @@ static func qi_at(k: String, i: int) -> Vector2: var q: Array = AT[k][i - 2]; re
 static func ring_at(k: String, i: int) -> Vector2: var q: Array = AT[k][i - 2]; return _at(k, i, q[2], q[3])
 static func on() -> bool: return World.valley_remake
 static func stop(k: String, i: int) -> Vector3: var q: Array = LANDS[k].stops[i - 2]; return Vector3(q[0], q[2], q[1])   # i: 2 to 7
+## Where a land's name stands on the map: beside its stops, or amid its hunting grounds.
+static func middle(k: String) -> Vector2:
+	var box := Rect2(); for q: Array in (LANDS[k].stops if LANDS[k].stops.size() else LANDS[k].hunts): box = box.expand(Vector2(q[0], q[1])) if box.has_area() else Rect2(Vector2(q[0], q[1]), Vector2.ONE * 0.1)
+	return box.get_center() if LANDS[k].stops.is_empty() else Vector2(box.get_center().x, box.position.y - 66.0 if k == "beast" else box.end.y + 66.0)
 static func stop_name(k: String, i: int) -> String: return LANDS[k].names[i - 1]
 ## A stop's own frame: +z towards the way in.
 static func frame(k: String, i: int) -> Basis: var q: Array = LANDS[k].stops[i - 2]; return Basis(Vector3.UP, atan2(float(q[3] - q[0]), float(q[4] - q[1])))
