@@ -232,7 +232,7 @@ func _marks() -> Array:
 		if not z.has("lvr"): continue
 		var lo: int = z.lvr[0]; var hi: int = z.lvr[1]
 		var col := Color("9be07a") if hi < G.lvl - 3 else (Color("f0d060") if lo <= G.lvl + 3 else Color("ff6a4a"))
-		out.append(["⚔", "Hunting ground", z.pos, col,
+		out.append(["⚔", z.get("name", "Hunting ground"), z.pos, col,
 			"Foes' qi: %s to %s\nFoes' body: %s to %s" % [hud.foe_rank(lo), hud.foe_rank(hi), hud.foe_body(lo), hud.foe_body(hi)] + ("\nEasy for you" if hi < G.lvl - 3 else ("\nYour match" if lo <= G.lvl + 3 else "\nBeyond you")), 22])
 	for z in w.arrays:
 		var ok: bool = G.realm() >= z.req

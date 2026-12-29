@@ -708,7 +708,7 @@ const CHESTS := [
 func _pickups() -> void:
 	var cy := Terrain.h(0, -140)
 	npc_spots.smith = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(32, cy + 0.15, -116))
-	var chests := CHESTS + Outlands.chests()
+	var chests := CHESTS + Outlands.chests() + LandSites.chests()
 	# waystones at the major places: the sect, the valley crossroads and every settlement
 	var ways := [["sect", "Azure Cloud Sect", at(8.5, Terrain.STAIR_BOT.y + 12.0)], ["valley", "Valley Crossroads", at(12.0, 61.0)]]
 	for t in Terrain.settlements(): ways.append([t.id, t.n, at(t.pos.x + 2.0, t.pos.y - 9.0)])
@@ -716,6 +716,7 @@ func _pickups() -> void:
 		var hp: Vector2 = Terrain.PATH_HALLS[k].pos
 		var hb := Basis(Vector3.UP, atan2(-hp.x, -hp.y))
 		ways.append(["hall_" + k, Terrain.PATH_HALLS[k].n, Sects.spot(k, Sects.PLAN[k].way.x, Sects.PLAN[k].way.y) if valley_remake else at(hp.x, hp.y) + hb * Vector3(4.0, 0, 18.0)])
+	ways.append_array(LandSites.ways(self))
 	for wy in ways:
 		var ws := Pickup.new(); add_child(ws); ws.setup_waystone(wy[0], wy[2], wy[1]); pickups.append(ws)
 	for c in chests:
@@ -738,7 +739,7 @@ func _pickups() -> void:
 		[Vector2(-223, 279), 24.0, ["flameorchid", "bloodlotus", "embercap", "sunpeach"], 5, 2],
 		[Vector2(100, 268), 14.0, ["moonpetal", "starberry", "cloudorchid", "frostlily"], 5, 3],
 		[Vector2(76, 296), 12.0, ["frostlily", "cloudorchid", "dragonmoss"], 4, 3],
-	] + Outlands.herbs()
+	] + Outlands.herbs() + LandSites.herbs()
 	var n := 0
 	for pt in patches:
 		for i in pt[3]:
@@ -839,7 +840,7 @@ func _zones() -> void:
 		{id = "pass", lvr = [45, 51], pos = Vector2(100, 282), r = 14.0, kinds = ["frostfox", "frostfox", "icewraith"], max = 9, lv = 4, min = 45, elite = ["frost"], boss = true, shelf = true},
 		{id = "pass_low", lvr = [42, 47], pos = Vector2(82, 264), r = 10.0, kinds = ["frostfox", "icewraith"], max = 6, lv = 3, min = 45, shelf = true},
 		{id = "pass_high", lvr = [49, 54], pos = Vector2(86, 300), r = 9.0, kinds = ["frostfox", "icewraith", "icewraith"], max = 5, lv = 5, min = 45, shelf = true},
-	] + Outlands.zones()
+	] + Outlands.zones() + LandSites.zones()
 
 ## The richest qi zone you can draw on, and the harshest training ground you can bear (Qi Sense). Of equals, the nearest.
 func best_qi_zone() -> Dictionary: return _best(arrays, G.realm())
