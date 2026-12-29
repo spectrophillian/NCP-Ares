@@ -40,6 +40,11 @@ func _places() -> Dictionary:
 		var L: Dictionary = Domains.LANDS[k]; var home := Terrain.SECT_HOMES[k].pos as Vector2 if Terrain.SECT_HOMES.has(k) else Terrain.PATH_HALLS[k].pos as Vector2
 		var out_ := home.normalized(); var side := out_.orthogonal(); var m := home + out_ * 60.0; var mc := Vector3(m.x, Terrain.h(m.x, m.y), m.y)
 		out["l_" + k] = [mc, {air = [Vector3(-out_.x * 90.0, 95.0, -out_.y * 90.0), Vector3(out_.x * 150.0, 0, out_.y * 150.0)], low = [Vector3(side.x * 14.0, 6.0, side.y * 14.0), Vector3(out_.x * 90.0, 6.0, out_.y * 90.0)]}]
+		var trees := Main.I.world.flora.get_children().filter(func(t): return t.is_in_group("tree") and Domains.land_at(t.position.x, t.position.z, 0.62) == k and Vector2(t.position.x, t.position.z).length() > 800.0); var best := Vector3.ZERO; var most := -1
+		for t in trees:   # f_<land>: its thickest grove
+			var c := trees.filter(func(o): return t.position.distance_to(o.position) < 32.0).size(); if c > most: most = c; best = t.position
+		var cam := func(a: float) -> Vector3: var e := Vector2.from_angle(a) * 30.0; return Vector3(e.x, Terrain.h(best.x + e.x, best.z + e.y) - best.y + 5.0, e.y)
+		out["f_" + k] = [best, {one = [cam.call(0.6), Vector3(0, 4.0, 0)], two = [cam.call(2.9), Vector3(0, 4.0, 0)]}]
 		for i in range(2, 2 + (L.stops.size() if L.has("stops") else 0)):
 			var c := Domains.stop(k, i); var B := Domains.frame(k, i)
 			out["s_%s_%d" % [k, i]] = [c, {air = [B * Vector3(14, 24, 34), Vector3(0, 0, -3)], eye = [B * Vector3(3, 2.6, 27), Vector3(0, 3.0, -6)], side = [B * Vector3(-25, 5, 8), Vector3(0, 2.0, 0)]}]

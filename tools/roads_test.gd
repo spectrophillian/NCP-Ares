@@ -37,6 +37,10 @@ func _init() -> void:
 		for k in ["blood", "fang"]: places.append([k + " sect", terrain.SECT_HOMES[k].pos, 52.0])
 		for v in load("res://scripts/world/vistas.gd").list(): places.append([v.n, v.pos, 62.0])
 		for k in Gr.spots: if not k in ["terraces", "pagoda", "colossus", "hanging", "wall"]: places.append(["ground " + k, Gr.spots[k], 32.0])
+		var Do = load("res://scripts/world/domains.gd")
+		for k in Do.LANDS:
+			for i in Do.LANDS[k].stops.size(): var e: Vector2 = Do._at(k, i + 2, 0.0, 94.0 if k == "demonic" and i == 5 else 24.5); places.append([Do.stop_name(k, i + 2), e, 8.0])
+			for q in Do.LANDS[k].hunts: places.append([q[4], Vector2(q[0], q[1]), 26.0])
 		places.append_array([["camp", terrain.CAMP, 10.0], ["shrine", terrain.SHRINE, 24.0], ["summit", terrain.SUMMIT, 12.0], ["sect stair", terrain.STAIR_BOT, 6.0]])
 		var far := places.filter(func(q): return near.call(q[1]) > q[2]); check(far.is_empty(), "%d of %d places lie on a road%s" % [places.size() - far.size(), places.size(), ": not " + ", ".join(far.map(func(q): return "%s (%.0f m)" % [q[0], near.call(q[1])]))])
 		for k in Gr.spots: var o: Vector2 = Gr.spots[k]; var on := 0; for i in 60: var q := o + Vector2.from_angle(i * 2.4) * 8.5 * sqrt(i / 60.0); if terrain.road(q.x, q.y) > 0.5: on += 1; if i == 59: check(on == 0, "ground %s: %d of 60 spots on a road" % [k, on])
@@ -49,10 +53,10 @@ func _init() -> void:
 		check(on_road.is_empty(), "nothing lies in the road: %s" % ", ".join(on_road))
 		# borders
 		var E: float = load("res://scripts/actors/player.gd").EDGE; var low := INF; var where := Vector2.ZERO
-		for i in 3400:
-			var s := (i % 850) * 2.0 - 850.0; var q: Vector2 = [Vector2(s, -E), Vector2(E, s), Vector2(s, E), Vector2(-E, s)][i / 850]; var hh: float = terrain.h(q.x, q.y); if hh < low: low = hh; where = q
+		for i in 4800:
+			var s := ((i % 1200) / 600.0 - 1.0) * E; var q: Vector2 = [Vector2(s, -E), Vector2(E, s), Vector2(s, E), Vector2(-E, s)][i / 1200]; var hh: float = terrain.h(q.x, q.y); if hh < low: low = hh; where = q
 		check(low > 60.0, "the lowest place on the edge of the world is %.0f m up, at %s" % [low, where])
-		var leak := 0; for i in 800: var x := 826.0 + (i % 40); var z := -80.0 + (i / 40) * 8.0; if terrain.h(x, z) < terrain.WATER or terrain.h(-x, z) < terrain.WATER: leak += 1
+		var leak := 0; for i in 800: var x: float = terrain.HALF - 70.0 + (i % 40); var z := -80.0 + (i / 40) * 8.0; if terrain.h(x, z) < terrain.WATER or terrain.h(-x, z) < terrain.WATER: leak += 1
 		check(leak == 0, "the river ends inside the mountains (%d wet places beyond)" % leak)
 		# the stone forest: with its road shut there is no way from one side to the other
 		var f: Dictionary = L.frames.spires; var CELL := 1.5; var W2 := 74; var H2 := 150; var ball := SphereShape3D.new(); ball.radius = 0.4; var pq := PhysicsShapeQueryParameters3D.new(); pq.shape = ball; pq.collision_mask = 1; var skip := []

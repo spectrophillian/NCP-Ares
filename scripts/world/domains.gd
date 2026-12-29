@@ -47,12 +47,13 @@ const RIM_R := 40.0      # the isle's shore, with the rim just inside it
 ## The red stream: x, z, height of its water. It comes out of the rock in the west and falls behind the Blood River's hall.
 const STREAM := [[-1204, -50, 61.4], [-1165, -32, 60.2], [-1120, -22, 57.8], [-1060, 5, 54.2], [-985, 12, 50.8], [-935, -8, 48.8], [-885, 6, 47.4], [-850, 45, 46.4], [-822, 72, 45.8], [-787, 75, 45.2]]
 const STREAM_W := 3.4    # half its width
+const RED_BRIDGE := [Vector2(-1140.4, -16.0), Vector2(-1135.6, -36.0)]   # the one way over it: bank to bank
 
 ## Where the two grounds of a stop lie, in its own frame: [qi array x, z, training ring x, z], for stops 2 to 7.
 const AT := {
 	righteous = [[2, -12, 15, 8], [-13, 0, 13, 0], [-3, -11, -15, 10], [0, -13, -17, 11], [-12, -3, 13, 3], [-13, 4, 13, 4]],
 	demonic = [[3, -11, 15, 9], [-13, -13, 17, 7], [-3, -12, -15, 10], [-4, -14, -15, 10], [-12, -8, 14, -9], [0, -10, 0, 13]],
-	beast = [[-14, 2, 14, 2], [-12, -10, -14, 13], [0, -2, -17, 14], [-4, -12, -15, 11], [-1, -8, -14, 12], [-12, -8, 13, -8]],
+	beast = [[-14, 2, 14, 2], [-12, -10, -14, 13], [0, -2, -18, 13], [-4, -12, -15, 11], [-1, -8, -14, 12], [-12, -8, 13, -8]],
 }
 ## The training rings' names (the qi arrays carry the stop's own, but for the Trampled Ring's).
 const RINGS := {
@@ -100,7 +101,7 @@ static func survey() -> void:
 		for q: Array in LANDS[k].stops: if Vector2(q[0], q[1]) != PIT: _flat(Vector2(q[0], q[1]), q[2], 25.0, 44.0)
 		for q: Array in LANDS[k].hunts: _flat(Vector2(q[0], q[1]), q[2], 20.0, 40.0)
 	_mound(_at("righteous", 5, 0.0, -13.0), 6.0, 9.5, 22.0)       # the hill the White Crane Steps climb
-	_mound(_at("beast", 4, 0.0, -2.0), -6.0, 9.0, 23.0)           # the Howling Hollow
+	_mound(_at("beast", 4, 0.0, -2.0), -4.6, 8.4, 17.0)           # the Howling Hollow
 	feats.append([PIT.y - RIM_R, PIT.y + RIM_R, 4])
 
 static func _at(k: String, i: int, x: float, z: float) -> Vector2: var v := frame(k, i) * Vector3(x, 0, z); var s := stop(k, i); return Vector2(s.x + v.x, s.z + v.z)

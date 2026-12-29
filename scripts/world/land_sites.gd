@@ -207,6 +207,8 @@ static func _waters(w: World) -> void:
 	Landmarks.sheet(w, b, "abyss", Color("07060c"), Color("140c1c"), Color("3a3048"), 3.0)
 	b.commit()
 	_red_stream(w, b.root)
+	var r := SiteKit.new(w, "RedBridge"); r.recolor = Sects.blood_dress(); r.far = 420.0; var p: Vector2 = Domains.RED_BRIDGE[0]; var q: Vector2 = Domains.RED_BRIDGE[1]
+	Landmarks.arch_bridge(r, w.at(p.x, p.y, 0.04), w.at(q.x, q.y, 0.04), 4.6, 1.5, Mats.stone(), Domains.stream_at((p + q) * 0.5).y, 1); r.commit()
 
 ## The red stream, a ribbon on the bed that Domains carves: square to the flow, mitred at every bend.
 static func _red_stream(w: World, root: Node3D) -> void:
@@ -332,7 +334,7 @@ static func _abyss(f: Dictionary) -> void:
 	# down along the wall: half a turn, wide enough for two
 	var top := level + 1.5; var n := 26; var a0 := north + 0.24; var turn := 3.5; var last := Vector3.ZERO
 	for i in n + 1:
-		var t := float(i) / n; var a := a0 + turn * t; var p := c + _dir(a) * lerpf(R + 3.4, R - 1.9, smoothstep(0.0, 0.16, t)); p.y = lerpf(top, Domains.PIT_Y + 0.02, t)
+		var t := float(i) / n; var a := a0 + turn * t; var p := c + _dir(a) * lerpf(R + 6.0, R - 1.9, smoothstep(0.0, 0.16, t)); p.y = lerpf(top + 0.03, Domains.PIT_Y + 0.02, maxf(0.0, (t - 0.07) / 0.93))
 		if i > 0: Landmarks.stair(b, p, last, 3.4, st, 0.0 if t > 0.86 else 2.2); b.balustrade(last + (c - last).normalized() * Vector3(1.6, 0, 1.6), p + (c - p).normalized() * Vector3(1.6, 0, 1.6), 9.0, true, st, iron)
 		last = p
 	# the lake runs over the rim in four places
@@ -397,10 +399,12 @@ static func _hollow(f: Dictionary) -> void:
 	var b: SiteKit = f.b; var d: SiteKit = f.d; var st := Landmarks.bones(f.w); var B: Basis = f.B
 	for i in 9:
 		var a := i * TAU / 9.0 + 0.35; var e: Vector3 = B.inverse() * _dir(a); if e.z > 0.8: continue
-		var v: Vector3 = f.a + _dir(a) * 17.0; v.y = Terrain.h(v.x, v.z); _howler(b, v, atan2(-cos(a), -sin(a)), [4.4, 5.6, 3.8][i % 3], 90 + i, st)
+		var v: Vector3 = f.a + _dir(a) * 17.0; v.y = Terrain.h(v.x, v.z); if v.distance_to(f.r) < 11.5: continue
+		_howler(b, v, atan2(-cos(a), -sin(a)), [4.4, 5.6, 3.8][i % 3], 90 + i, st)
 	for i in 5: var a := i * TAU / 5.0 + 0.3; var v: Vector3 = f.a + _dir(a) * 8.6; v.y = Terrain.h(v.x, v.z); d.fire(v, 0.9, f.fire, 0.8); for j in 6: d.lump(v + _dir(j * TAU / 6.0) * 0.55 + Vector3(0, 0.1, 0), Vector3(0.4, 0.35, 0.4), j + i * 6, Mats.wall_stone(), null, 6)
 	_wild_ring(f)
-	for i in 7: var a := (i + 0.5) * TAU / 7.0; var v: Vector3 = f.r + _dir(a) * 7.8; _howler(b, Vector3(v.x, Terrain.h(v.x, v.z), v.z), atan2(-cos(a), -sin(a)), 1.9 + 0.4 * (i % 3), 110 + i, st)
+	var way: Vector3 = B * Vector3(7.8, 0, 3.4)   # the side its path comes in on
+	for i in 7: var a := (i + 0.5) * TAU / 7.0; var v: Vector3 = f.r + _dir(a) * 7.8; if absf(angle_difference(a, atan2(way.z, way.x))) > 0.5: _howler(b, Vector3(v.x, Terrain.h(v.x, v.z), v.z), atan2(-cos(a), -sin(a)), 1.9 + 0.4 * (i % 3), 110 + i, st)
 
 ## A standing stone with a hole worn through it, facing `yaw`.
 static func _howler(b: SiteKit, p: Vector3, yaw: float, h: float, seed: int, mat: Material) -> void:
@@ -490,8 +494,15 @@ static func chests() -> Array:
 		for q: Array in [[3, 21.5, -14.0, "common"], [5, 20.5, 14.5, "rare"], [6, 6.0, -23.0, "rare"]]: out.append(["%s_%d" % [k, q[0]], Domains._at(k, q[0], q[1], q[2]), q[3]])
 		out.append([k + "_7", Domains._at(k, 7, -17.5, 15.0) if k != "demonic" else Domains._at(k, 7, -19.0, 12.5), "treasure"])
 	for k: String in Domains.LANDS:   # what the hunting grounds' holders sit on
-		var h: Array = Domains.LANDS[k].hunts; var q: Array = h[-1]; out.append([k + "_hoard", Vector2(q[0] + 11.0, q[1] - 6.0), "treasure"]); out.append([k + "_cache", Vector2(h[0][0] - 10.0, h[0][1] + 7.0), "rare"])
+		var h: Array = Domains.LANDS[k].hunts; out.append([k + "_hoard", _beside(h[-1], 0.5), "treasure"]); out.append([k + "_cache", _beside(h[0], 2.5), "rare"])
 	return out
+
+## A place at a hunting ground, first tried at angle a, where neither its road nor its water runs.
+static func _beside(h: Array, a: float) -> Vector2:
+	for i in 16:
+		var q := Vector2(h[0], h[1]) + Vector2.from_angle(a + i * 0.4) * 12.0
+		if Terrain.road(q.x, q.y) < 0.05 and Terrain.h(q.x, q.y) > Terrain.water(q.x, q.y): return q
+	return Vector2(h[0], h[1])
 
 static func herbs() -> Array:
 	if not Domains.on(): return []
@@ -552,7 +563,7 @@ static func _unlit_shrine(f: Dictionary) -> void:   # the one shrine of the Vale
 	_round_about(f, 8, 18.5, 2, func(v: Vector3, a: float, i: int) -> void: if (f.B.inverse() * _dir(a)).z > -0.4: b.stamp("path_light", v + Vector3(0, 0.1, 0), a, Vector3.ONE * 1.3, true, Vector2(0.0, [0.1, 1.2, -0.3][i % 3]), ["wick"]))
 
 static func _ashen_ridge(f: Dictionary) -> void:   # a bell tower that burnt, and the wood that burnt with it
-	var b: SiteKit = f.b; var black := SiteKit.tone("wood_floor_worn", 1.5, Color(0.22, 0.2, 0.2), "charred", 0.9, 0.0); var o := _p(f, -6.0, -15.0); var B: Basis = f.B; var iron := _s("iron"); World.bare.append([Vector2(f.c.x, f.c.z), 12.0])
+	var b: SiteKit = f.b; var black := SiteKit.tone("wood_floor_worn", 1.5, Color(0.22, 0.2, 0.2), "charred", 0.9, 0.0); var o := _p(f, -6.0, -15.0); var B: Basis = f.B; var iron := _s("iron"); World.mown.append([Vector2(f.c.x, f.c.z), 12.0])
 	for x: float in [-1.0, 1.0]: for z: float in [-1.0, 1.0]: b.beam(o + B * Vector3(x * 3.0, -0.3, z * 3.0), o + B * Vector3(x * 1.7, 7.5 + x + z * 0.8, z * 1.7), 0.5, black); Landmarks.post(b, o + B * Vector3(x * 2.8, 0, z * 2.8), 0.4, 4.0)
 	for y: float in [2.6, 5.4]: for s: float in [-1.0, 1.0]: b.beam(o + B * Vector3(-3.0 + y * 0.16, y, s * (3.0 - y * 0.16)), o + B * Vector3(3.0 - y * 0.16, y, s * (3.0 - y * 0.16)), 0.3, black)
 	var T := B * Basis.from_euler(Vector3(1.1, 0.3, 0.2)); var m := _p(f, 0.5, -11.5, 1.4); b.turn(m, [[0, 1.8], [0.2, 1.85], [1.2, 1.6], [2.4, 1.4], [3.0, 0.9], [3.2, 0.3]], iron, 16, T); var s := SphereShape3D.new(); s.radius = 1.6; b.shapes.append([s, Transform3D(T, m + T * Vector3(0, 1.4, 0))])
@@ -562,7 +573,7 @@ static func _ashen_ridge(f: Dictionary) -> void:   # a bell tower that burnt, an
 	for i in 5: f.d.fire(_p(f, sin(i * 2.4) * 11.0, cos(i * 2.4) * 10.0), 0.55, Color("ff6a2a"), 0.6)
 
 static func _weeping_bank(f: Dictionary) -> void:   # graves by a black pool, under willows that lost their leaves
-	var b: SiteKit = f.b; var o := _p(f, 12.0, -14.0); b.turn(o, [[-0.3, 8.2], [0.03, 8.0]], _ink(), 26); World.bare.append([Vector2(o.x, o.z), 8.0])
+	var b: SiteKit = f.b; var o := _p(f, 12.0, -14.0); b.turn(o, [[-0.3, 8.2], [0.03, 8.0]], _ink(), 26); World.mown.append([Vector2(o.x, o.z), 8.0])
 	for i in 7: Grounds._reeds(f.d, _gd(o, i * 0.9, 7.8), 9, 200 + i, 2.4)
 	_round_about(f, 10, 16.5, 4, func(v: Vector3, a: float, i: int) -> void:
 		if v.distance_to(o) < 9.0: return
@@ -579,7 +590,7 @@ static func _bare_tree(b: SiteKit, p: Vector3, h: float, seed: int) -> void:
 		b.tube([m, m + _dir(a - 0.8) * R * 0.45 + Vector3(0, R * 0.3, 0)], [h * 0.01, 0.01], bark, 5)
 
 static func _drowned_court(f: Dictionary) -> void:   # the court of a sect nobody remembers, standing to its knees in ink
-	var b: SiteKit = f.b; var B: Basis = f.B; b.turn(f.c, [[-0.3, 20.0], [0.025, 19.8]], _ink(), 44); World.bare.append([Vector2(f.c.x, f.c.z), 20.0]); b.box(Vector3(22, 0.5, 20), f.c - Vector3(0, 0.18, 0), Mats.court_floor(), f.yaw, false)
+	var b: SiteKit = f.b; var B: Basis = f.B; b.turn(f.c, [[-0.3, 20.0], [0.025, 19.8]], _ink(), 44); World.mown.append([Vector2(f.c.x, f.c.z), 20.0]); b.box(Vector3(22, 0.5, 20), f.c - Vector3(0, 0.18, 0), Mats.court_floor(), f.yaw, false)
 	for x in 4: for z in 2: b.column(_p(f, -11.0 + x * 7.3, -11.0 + z * 22.0), 5.4 - 1.3 * ((x + z) % 3), 0.42, false, true, (x + z) % 3 != 0)
 	var o := _p(f, 0.0, -16.5); b.box(Vector3(6.0, 0.9, 3.0), o + Vector3(0, 0.3, 0), Mats.wall_stone(), f.yaw); b.box(Vector3(2.4, 2.8, 0.6), o + B * Vector3(0, 2.0, -1.0), _black(), f.yaw); b.box(Vector3(2.2, 0.5, 1.7), o + B * Vector3(0, 0.95, 0.1), _black(), f.yaw)   # an empty throne
 	for s: float in [-1.0, 1.0]: _guard(f, _p(f, s * 6.0, -16.0), f.yaw, 1.8); f.d.fire(_p(f, s * 2.2, -14.4, 0.1), 0.8, Color("70a0e0"), 0.8)
@@ -635,7 +646,7 @@ static func _bone_kiln(f: Dictionary) -> void:   # what the river sect does with
 		f.d.skull(v + Vector3(0, 1.0, 0), 0.9, a, bone, f.glow))
 
 static func _red_spring(f: Dictionary) -> void:   # a pool that fills from below, warm the whole winter
-	var b: SiteKit = f.b; var o := _p(f, 6.0, 15.0); b.turn(o, [[-0.3, 6.4], [0.04, 6.2]], Sects.blood_water(), 24); b.ring(o + Vector3(0, 0.14, 0), 6.0, 6.9, Mats.stone(), 0.4, 28); World.bare.append([Vector2(o.x, o.z), 7.0]); f.b.lights.append([o + Vector3(0, 2.0, 0), f.fire, 0.95, 16.0])
+	var b: SiteKit = f.b; var o := _p(f, 6.0, 15.0); b.turn(o, [[-0.3, 6.4], [0.04, 6.2]], Sects.blood_water(), 24); b.ring(o + Vector3(0, 0.14, 0), 6.0, 6.9, Mats.stone(), 0.4, 28); World.mown.append([Vector2(o.x, o.z), 7.0]); f.b.lights.append([o + Vector3(0, 2.0, 0), f.fire, 0.95, 16.0])
 	_round_about(f, 8, 18.0, 15, func(v: Vector3, a: float, i: int) -> void:
 		if v.distance_to(o) < 8.6 or Domains.stream_at(Vector2(v.x, v.z)).x < 6.0: return
 		Sects._thorn(b, f.d, v, 6.0 + 2.0 * (i % 3), 0.8, 70 + i))

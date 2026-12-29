@@ -132,6 +132,38 @@ static func wild(x: float, z: float, max_slope := 0.45) -> bool:
 	if 1.0 - Terrain.normal(x, z).y > max_slope: return false
 	return true
 
+## What grows behind the sects: [how many trees, [kind, tint, how much of it, share] ..., rocks, undergrowth, its kinds].
+const WOODS := {
+	righteous = [105, [["broad", Color(1.35, 1.0, 0.34), 0.8, 0.5], ["broad", Color(1.4, 1.3, 0.95), 0.7, 0.2], ["pine", Color.WHITE, 0.0, 0.3]], 34, 1500, ["clump", "clump", "flower", "flower", "shrub"]],
+	demonic = [90, [["fir", Color(0.72, 0.55, 1.05), 0.75, 0.45], ["pine", Color(0.7, 0.62, 0.95), 0.75, 0.2], ["broad", Color(1.05, 0.55, 1.4), 0.85, 0.35]], 40, 700, ["fern", "shrub"]],
+	beast = [115, [["broad", Color(1.35, 0.78, 0.3), 0.8, 0.4], ["broad", Color(1.3, 0.5, 0.3), 0.8, 0.2], ["pine", Color.WHITE, 0.0, 0.4]], 52, 1500, ["clump", "clump", "fern", "shrub"]],
+	blood = [70, [["broad", Color(1.35, 0.3, 0.28), 0.9, 0.6], ["fir", Color(0.72, 0.2, 0.2), 0.85, 0.4]], 40, 600, ["fern", "shrub"]],
+	fang = [70, [["pine", Color.WHITE, 0.0, 0.55], ["fir", Color(0.62, 0.62, 0.42), 0.6, 0.45]], 60, 900, ["clump", "shrub"]],
+}
+## Draws of its own, so that nothing planted anywhere else moves.
+func _lands(sets: Dictionary, buckets: Dictionary) -> void:
+	if not Domains.on(): return
+	var kept := rng; rng = RandomNumberGenerator.new(); rng.seed = 9091; var n := FastNoiseLite.new(); n.seed = 78; n.frequency = 0.014
+	var rocks := meshes_of("rock_moss_set_01") + meshes_of("rock_moss_set_02"); var boulders := meshes_of("boulder_01") + meshes_of("stone_01"); var count := 0
+	for k: String in WOODS:
+		var w: Array = WOODS[k]; var box := Rect2()
+		for line: Array in Domains.LANDS[k].ways: for q: Array in line: box = box.expand(Vector2(q[0], q[1])) if box.has_area() else Rect2(Vector2(q[0], q[1]), Vector2.ONE)
+		box = box.grow(85.0); var trees := 0; var stones := 0; var low := 0
+		for i in 14000:
+			if trees >= w[0] and stones >= w[2] and low >= w[3]: break
+			var x := rng.randf_range(box.position.x, box.end.x); var z := rng.randf_range(box.position.y, box.end.y)
+			if Domains.land_at(x, z, 0.62) != k or x * x + z * z < 640000.0 or not wild(x, z, 0.5) or Terrain.h(x, z) < Terrain.water(x, z) + 0.4 or World.is_bare(x, z) or Domains.stream_at(Vector2(x, z)).x < 6.5: continue
+			var y := Terrain.h(x, z); var dense := n.get_noise_2d(x, z) * 0.5 + 0.5 + smoothstep(0.0, 0.4, Domains.field(x, z).x) * 0.25   # thickest along the foot of the mountains
+			if trees < w[0] and dense > 0.56 and rng.randf() < 0.5:
+				var roll := rng.randf(); for t: Array in w[1]:
+					roll -= t[3]
+					if roll <= 0.0: tree(t[0], Vector3(x, y - 0.25, z), rng.randf_range(0.8, 1.3), t[1], t[2]); trees += 1; break
+			elif stones < w[2] and rng.randf() < 0.06: var big := rng.randf() < 0.4; rock(boulders if big else rocks, Vector3(x, y - 0.25, z), rng.randf_range(0.9, 2.8)); stones += 1
+			elif low < w[3]:
+				var arr: Array = sets[w[4][rng.randi() % w[4].size()]]; var s := rng.randf_range(0.8, 1.5); buckets[arr[rng.randi() % arr.size()]].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(x, y - 0.05, z))); low += 1
+		count += trees
+	rng = kept; print("trees behind the sects: %d" % count)
+
 func populate() -> void:
 	var t0 := Time.get_ticks_msec()
 	var n := FastNoiseLite.new(); n.seed = 77; n.frequency = 0.012
@@ -248,6 +280,7 @@ func populate() -> void:
 		var arr: Array = sets[kind]; var m: Mesh = arr[rng.randi() % arr.size()]
 		var s := rng.randf_range(0.7, 1.4) * (1.6 if kind == "shrub" else 1.0)
 		buckets[m].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(x, Terrain.h(x, z) - 0.05, z)))
+	_lands(sets, buckets)
 	# split into 64 m tiles: a MultiMesh's visibility range is measured from the centre of its bounds, so one valley-wide
 	# batch only ever showed near the valley's middle; and a tile is drawn at one level of detail, by its nearest edge
 	for m in buckets:

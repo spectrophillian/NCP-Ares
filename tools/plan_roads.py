@@ -5,13 +5,15 @@
 
 The hand-drawn roads of the inner valley stay. From them the network grows, always to the place that is cheapest to reach
 next, so side roads leave the main road as late as they can; then the ring round the outer lands is closed. Steep ground and
-water cost a lot, buildings and grounds are closed, and every crossing of the river becomes a straight bridge."""
-import heapq, json, math, os, sys
+water cost a lot, buildings and grounds are closed, and every crossing of the river becomes a straight bridge.
+With --lands the roads that roads.gd holds inside the old lands stay as they are, to the metre, and only those behind the sects are laid anew."""
+import ast, heapq, json, math, os, re, sys
 import numpy as np
-D = sys.argv[1]; HALF, CELL, N = 896.0, 4.0, 448
-H = np.fromfile(D + "/heights.f32", np.float32).reshape(897, 897)
+LANDS_ONLY = "--lands" in sys.argv; sys.argv = [a for a in sys.argv if a != "--lands"]; ROADS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../scripts/world/roads.gd")
+D = sys.argv[1]; HALF, CELL, N = 1280.0, 4.0, 640
+H = np.fromfile(D + "/heights.f32", np.float32).reshape(1281, 1281)
 B = np.fromfile(D + "/block.u8", np.uint8).reshape(N, N)
-P = json.load(open(D + "/places.json"))
+P = json.load(open(D + "/places.json")); LAND = np.fromfile(D + "/land.u8", np.uint8).reshape(N, N) > 0
 h = (H[:-1:2, :-1:2] + H[1::2, 1::2] + H[2::2, 2::2]) / 3.0
 yy, xx = np.mgrid[0:N, 0:N]; X = -HALF + (xx + .5) * CELL; Z = -HALF + (yy + .5) * CELL
 riv = lambda x: -6.0 + 22.0 * math.sin(x / 95.0) + 8.0 * math.sin(x / 37.0 + 1.3)
@@ -23,7 +25,7 @@ for dy in (-1, 0, 1):
 gy, gx = np.gradient(h, CELL); steep = np.hypot(gx, gy)
 cost += (steep / 0.2) ** 2 * 1.5 + np.where(wet, 9.0, 0.0)
 cost[(B > 0) | ((steep > 0.75) & ~wet)] = np.inf
-cost[np.hypot(X, Z) > 800] = np.inf
+whole = cost.copy(); cost[np.hypot(X, Z) > 800] = np.inf   # first the old lands, exactly as they were before there was anything behind the sects
 def shut(p, r): cost[np.hypot(X - p[0], Z - p[1]) < r] = np.inf
 def frame(p):
     l = math.hypot(*p); az = (-p[0] / l, -p[1] / l); return az
@@ -74,8 +76,12 @@ def search(src, goal, onroad=0.35):
     return math.inf, []
 def cells_near(p, r): 
     m = (np.hypot(X - p[0], Z - p[1]) < max(r, 6.0)) & np.isfinite(cost); return set(map(tuple, np.argwhere(m)))
+def held(name): t = open(ROADS).read(); return ast.literal_eval("[" + re.search(name + r" := \[(.*?)\n?\]\n(?:\n|##|$)", t, re.S).group(1) + "]")
+if LANDS_ONLY:   # what is there already: every line that stays within the old lands
+    KEPT = [list(zip(l[::2], l[1::2])) for l in held("LINES")]; KEPT = [l for l in KEPT if not any(math.hypot(*p) > 700 and LAND[cell(p)] for p in l)]; HAND = KEPT
 for l in HAND: roads.append([l, True]); lay(l)
-roads.append([FOREST, True]); todo = dict(stops); todo["forest west"] = (FOREST[0], 6.0)
+if not LANDS_ONLY: roads.append([FOREST, True])
+todo = {} if LANDS_ONLY else dict(stops, **{"forest west": (FOREST[0], 6.0)})
 net = set(); [net.add(c) for l in HAND for p in l for c in [cell(p)]]
 for l in HAND:
     for a, b in zip(l, l[1:]):
@@ -94,14 +100,55 @@ while todo:   # one sweep over the map finds the nearest place that is not reach
 def near_net(p): return min(net, key=lambda c: math.dist(place(c), p))
 order = sorted(list(P["towns"].values()) + [stops[k + " gate"][0] for k in P["halls"]] + [FOREST[0], FOREST[-1]] + [stops[k][0] for k in GATE], key=lambda p: math.atan2(p[1], p[0]))
 SPOKES = [((120, 30), P["towns"]["Red Lantern Market"]), ((172, 125), P["towns"]["Fangroot"])]   # the two eastern passes
-for a, b in SPOKES + list(zip(order, order[1:] + order[:1])):   # close the ring wherever the way round is much longer than the way across
+for a, b in ([] if LANDS_ONLY else SPOKES + list(zip(order, order[1:] + order[:1]))):   # close the ring wherever the way round is much longer than the way across
     s, g = near_net(a), near_net(b)
     keep = cost.copy(); alone, _ = search({s}, {g: 1}, 0.35); cost_road = np.where(road, 1.0, np.inf)
     cost[:] = np.where(road, np.minimum(keep, 40.0), np.inf); round_, _ = search({s}, {g: 1}, 1.0); cost[:] = keep
     direct, line = search({s}, {g: 1}, 0.8)
     if round_ > direct * 1.6 and direct < math.inf: join(line); print("closed %s - %s: %.0f instead of %.0f" % (np.round(a), np.round(b), direct, round_))
+# ---- the lands behind the sects: from every hall on to its stops, one after the other, and to the hunting grounds
+def seg(p, l):
+    d = np.full((N, N), np.inf)
+    for a, b in zip(l, l[1:]):
+        ab = (b[0] - a[0], b[1] - a[1]); t = np.clip(((X - a[0]) * ab[0] + (Z - a[1]) * ab[1]) / (ab[0] ** 2 + ab[1] ** 2), 0, 1); d = np.minimum(d, np.hypot(X - a[0] - ab[0] * t, Z - a[1] - ab[1] * t))
+    return d
+old = len(roads); RED = seg(0, P["stream"]); RB = P["red_bridge"]; far = np.hypot(X, Z) > 690
+cost = np.where(LAND & far, whole, cost); cost[RED < 6.5] = np.inf
+for k, p in P["halls"].items(): shut(p, 42.0)
+for s in np.linspace(0, 1, 30): cost[cell((RB[0][0] + (RB[1][0] - RB[0][0]) * s, RB[0][1] + (RB[1][1] - RB[0][1]) * s))] = 1.0
+new_stops = {}
+for k, l in P["lands"].items():
+    for i, (door, hub, qi, ring) in enumerate(l["stops"]):
+        pit = k == "demonic" and i == 5; shut(qi, 8.6); shut(ring, 9.4)
+        if pit: continue
+        for s in np.linspace(0, 1, 30):   # the paved way in is there already
+            c = cell((door[0] + (hub[0] - door[0]) * s, door[1] + (hub[1] - door[1]) * s)); cost[c] = 1.0
+for k, l in P["lands"].items():
+    todo = {"%s hunt %d" % (k, i): (p, 15.0) for i, p in enumerate(l["hunts"])}
+    for i, (door, hub, qi, ring) in enumerate(l["stops"]):
+        d, line = search(net, {c: 1 for c in cells_near(door, 3.0)})
+        if not line: print("NOT REACHED", k, i + 2); continue
+        join(line); new_stops["%s %d" % (k, i + 2)] = (door, 4.0); print("%-16s %6.0f" % ("%s %d" % (k, i + 2), d)); a = door
+        if not (k == "demonic" and i == 5):
+            for s in np.linspace(0, 1, 30): net.add(cell((door[0] + (hub[0] - door[0]) * s, door[1] + (hub[1] - door[1]) * s)))
+    while todo:
+        goals = {}
+        for t, (p, r) in todo.items():
+            for c in cells_near(p, r): goals.setdefault(c, t)
+        d, line = search(net, goals)
+        if not line: print("NOT REACHED", list(todo)); break
+        t = goals[line[0]]; new_stops[t] = todo.pop(t); join(line); print("%-16s %6.0f" % (t, d))
+stops.update(new_stops)
+def cut(l):
+    """Without the piece over the red stream: a bridge of its own stands there."""
+    r = [[]]
+    for a, b in zip(l, l[1:] + l[-1:]):
+        for q in [(a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s) for s in np.arange(0, 1, 1.0 / max(1, int(math.dist(a, b) / 3)))]:
+            if min(math.dist(q, e) for e in ((RB[0][0] + (RB[1][0] - RB[0][0]) * s, RB[0][1] + (RB[1][1] - RB[0][1]) * s) for s in (.1, .3, .5, .7, .9))) < 4.5 or RED[cell(q)] < 6.0: r[-1] and r.append([])
+            else: r[-1].append(q)
+    return [q for q in r if len(q) > 1]
 # ---- from cells to lines: cut what runs along another road already, straighten, smooth, bridge
-drawn = np.zeros((N, N), bool); out = []; bridges = []
+drawn = np.zeros((N, N), bool); out = []; bridges = [((a, b), (c, d)) for a, b, c, d in held("BRIDGES")] if LANDS_ONLY else []
 def mark(l):
     for a, b in zip(l, l[1:]):
         for s in np.linspace(0, 1, int(math.dist(a, b)) + 2): drawn[cell((a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s))] = True
@@ -148,7 +195,7 @@ def bridged(l):
             r += [l[a]] if not r or r[-1] != l[a] else []; r += [far(0, W + 9), A, Z_, far(0, -W - 9)]; bridges.append((A, Z_)); i = j
         else: r.append(l[i]); i += 1
     return r
-for l, hand in roads:
+for no, (l, hand) in enumerate(roads):
     if hand: out.append(list(l)); mark(l); continue
     runs = []; cur = []
     for i, p in enumerate(l):
@@ -165,19 +212,20 @@ for l, hand in roads:
             pts = [q for o in out for a, b in zip(o, o[1:]) for q in [(a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s) for s in np.linspace(0, 1, int(math.dist(a, b) / 2) + 2)]]
             n = min(pts, key=lambda q: math.dist(q, r[e]))
             if math.dist(n, r[e]) < 15: r.insert(0, n) if e == 0 else r.append(n)
-        s = bridged(smoothed(r)); out.append(s); mark(s)
+        s = bridged(smoothed(r)) if no < old else smoothed(r)
+        for t in ([s] if no < old else cut(s)): out.append(t); mark(t)
 total = sum(math.dist(a, b) for l in out for a, b in zip(l, l[1:]))
 print("%d roads, %.1f km, %d bridges" % (len(out), total / 1000, len(bridges)))
 ps = lambda l: "PackedVector2Array([" + ", ".join("%.1f, %.1f" % (p[0], p[1]) for p in l) + "])"
 flat = lambda l: "[" + ", ".join("%.1f, %.1f" % (p[0], p[1]) for p in l) + "]"
-with open(os.path.join(os.path.dirname(__file__), "../scripts/world/roads.gd"), "w") as f:
+with open(ROADS, "w") as f:
     f.write("class_name Roads\n## The roads of the world. Written by tools/plan_roads.py: change the places or the costs there, not the numbers here.\n\n")
     f.write("## x, z, x, z, ... of each road.\nconst LINES := [\n" + "".join("\t%s,\n" % flat(l) for l in out) + "]\n")
     f.write("## Where one crosses the river: x, z of one bank, x, z of the other.\nconst BRIDGES := [\n" + "".join("\t[%.1f, %.1f, %.1f, %.1f],\n" % (a[0], a[1], b[0], b[1]) for a, b in bridges) + "]\n")
 if len(sys.argv) > 2:
     from PIL import Image, ImageDraw
     g = np.clip(steep * 160, 0, 200); im = np.stack([60 + g * .5, 95 + g * .3, 50 + g * .5], -1); im[wet] = (50, 90, 180); im[B == 2] = (220, 220, 220); im[B == 1] = (60, 120, 200)
-    im = Image.fromarray(np.clip(im, 0, 255).astype("uint8")).resize((1344, 1344), 0); d = ImageDraw.Draw(im); T = lambda p: ((p[0] + HALF) * .75, (p[1] + HALF) * .75)
+    im = Image.fromarray(np.clip(im, 0, 255).astype("uint8")).resize((1920, 1920), 0); d = ImageDraw.Draw(im); T = lambda p: ((p[0] + HALF) * .75, (p[1] + HALF) * .75)
     for l in out: d.line([T(p) for p in l], fill=(255, 200, 40), width=4)
     for a, b in bridges: d.line([T(a), T(b)], fill=(255, 60, 60), width=6)
     for k, (p, r) in stops.items(): q = T(p); d.ellipse([q[0] - 4, q[1] - 4, q[0] + 4, q[1] + 4], outline=(255, 0, 255), width=2); d.text((q[0] + 6, q[1] - 5), k, fill=(255, 255, 255))
