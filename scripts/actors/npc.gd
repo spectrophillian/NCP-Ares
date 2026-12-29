@@ -28,6 +28,10 @@ func _embody() -> void:
 	rig = Rig.new(); add_child(rig); rig.setup(worn); if at_ease: rig.set_sheathed(true)
 	rig.rotation.y = PI; rig.play(idle, 0.0)
 
+## What some do all day, instead of standing about.
+const WORK := ["Fixing_Kneeling", "TreeChopping", "Farm_Harvest", "Farm_PlantSeed", "Farm_Watering"]
+var heed := false   # someone has come up to them
+
 ## NPCs with a purpose wear a floating marker: [glyph, role, colour].
 const ROLES := {
 	elder = ["!", "Missions", Color("ffd35a")], veiled = ["!", "Dark path", Color("e05070")],
@@ -130,6 +134,11 @@ func _process(dt: float) -> void:
 		return
 	var p := m.player
 	var d := p.global_position - global_position; d.y = 0
-	var want := base_yaw
-	if d.length() < 6.0: want = atan2(d.x, d.z)
+	var want := base_yaw; var near := d.length() < (7.0 if heed else 6.0)
+	if idle.begins_with("Sitting"): near = false   # who sits keeps their seat
+	elif idle in WORK:   # who works lays it down for a visitor, and takes it up again after
+		if near != heed: rig.play(("Idle" if worn.has("tool") else "Idle_Talking") if near else idle, 0.35)
+		elif not near and rig.done(): rig.play(idle, 0.3, 1.0, true)
+	heed = near
+	if near: want = atan2(d.x, d.z)
 	rotation.y += angle_difference(rotation.y, want) * (1.0 - exp(-4.0 * dt))

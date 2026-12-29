@@ -59,6 +59,7 @@ static func folk_of(world: World) -> Array:
 	var towns := Terrain.settlements()
 	for ti in towns.size():
 		var tw: Dictionary = towns[ti]
+		if World.valley_remake and Villages.FOLK.has(tw.id): out.append_array(Villages.folk(world, ti)); continue
 		var rng := RandomNumberGenerator.new(); rng.seed = 700 + ti
 		var n := 4 if tw.kind == "hamlet" else 6
 		for j in n:
@@ -104,10 +105,10 @@ static func folk_talk(id: String) -> String:
 	var tw: Dictionary = Terrain.settlements()[ti]
 	var rng := RandomNumberGenerator.new(); rng.seed = hash(id) + int(G.time / 30.0)
 	var ws := sect_weights(tw.pos)
-	var lines := []
+	var lines := []; var own := Villages.own_line(id, int(G.time / 30.0)); if own != "": lines.append(own)
 	if G.realm() >= 4 and rng.randf() < 0.5: lines.append(AWE[rng.randi() % AWE.size()])
 	var used := {}
-	for i in 2 + (rng.randi() % 2):
+	for i in (2 if own == "" else 1) + (rng.randi() % 2):
 		var pick := ""
 		var roll := rng.randf()
 		if roll < 0.18:
@@ -134,6 +135,7 @@ static func build(world: World) -> void:
 	for ti in Terrain.settlements().size():
 		var tw: Dictionary = Terrain.settlements()[ti]
 		if tw.kind == "market" and World.valley_remake: await LanternTown.build(world, tw); continue
+		if World.valley_remake: Villages.build(world, tw); await world.get_tree().process_frame; continue
 		var c: Vector2 = tw.pos
 		var rng := RandomNumberGenerator.new(); rng.seed = 900 + ti
 		var houses := 5 if tw.kind == "hamlet" else 8
@@ -344,7 +346,7 @@ static func _in_compound(k: String, local: Vector3) -> Vector2:
 ## New chest sites: out at the settlements, the passes and the rival compounds, plus a few more hidden in the valley.
 static func chests() -> Array:
 	var out := [
-		["willow", Terrain.settlements()[0].pos + Vector2(26, -12), "common"],
+		["willow", Terrain.settlements()[0].pos + (Vector2(Villages.NOOK.x, Villages.NOOK.y) if World.valley_remake else Vector2(26, -12)), "common"],
 		["lantern", Terrain.settlements()[1].pos + Vector2(-20, 24), "common"],
 		["ashen", Terrain.settlements()[2].pos + Vector2(18, 22), "common"],
 		["fangroot", Terrain.settlements()[3].pos + Vector2(-25, -14), "common"],
@@ -385,7 +387,7 @@ static func zones() -> Array:
 static func _wilds(p: Vector2) -> Vector2:
 	var keep := []
 	for k: String in Grounds.spots: keep.append([Grounds.spots[k], 78.0])
-	for t in Terrain.settlements(): keep.append([t.pos, 84.0])
+	for t in Terrain.settlements(): keep.append([t.pos, 122.0 if t.id == "town0" else 84.0])
 	for k: String in Terrain.PATH_HALLS: keep.append([Terrain.PATH_HALLS[k].pos, 112.0])
 	for k: String in ["blood", "fang"]: keep.append([Terrain.SECT_HOMES[k].pos, 100.0])
 	for v in Vistas.list(): keep.append([v.pos, 78.0])
@@ -411,7 +413,7 @@ static func herbs() -> Array:
 		[Vector2(-250, -120), 30.0, ["stoneroot", "lingzhi", "moonpetal"], 5, 1],
 		[Vector2(150, 260), 26.0, ["flameorchid", "bloodlotus", "starberry", "frostlily", "embercap"], 5, 2],
 		# and out beyond the passes, older the further you go
-		[Terrain.settlements()[0].pos + Vector2(40, 30), 30.0, ["ginseng", "ghostgrass", "lingzhi"], 5, 1],
+		[Terrain.settlements()[0].pos + (Vector2(92, -44) if World.valley_remake else Vector2(40, 30)), 30.0 if not World.valley_remake else 22.0, ["ginseng", "ghostgrass", "lingzhi"], 5, 1],
 		[Terrain.settlements()[1].pos + Vector2(-40, -30), 30.0, ["moonpetal", "starberry", "stoneroot"], 5, 1],
 		[Terrain.settlements()[2].pos + Vector2(30, -40), 30.0, ["bloodlotus", "ghostgrass", "flameorchid"], 5, 2],
 		[Terrain.settlements()[3].pos + Vector2(-30, 40), 30.0, ["lingzhi", "flameorchid", "stoneroot"], 5, 2],

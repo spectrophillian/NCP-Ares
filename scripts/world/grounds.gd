@@ -63,10 +63,10 @@ static func survey(raw: Callable) -> void:
 	spots.hanging = _in(vista.hanging, 19.0, -19.0); spots.wall = _in(vista.wall, 22.0, -21.0); spots.plum = PLUM
 	spots.blood = BASIN; spots.fang = BEASTS
 	var flat := []   # worked out from the untouched land, then used all at once
-	for id in ["willow", "red", "ashen", "fangroot", "misty", "pine", "tea", "well", "hanging", "wall", "plum", "camp", "fang", "blood"]: flat.append([spots[id], 15.0 if id == "misty" else 12.0 if id in ["willow", "fang", "plum", "blood"] else 9.5, raw.call(spots[id])])
+	for id in ["red", "ashen", "fangroot", "misty", "pine", "tea", "well", "hanging", "wall", "plum", "camp", "fang", "blood"]: flat.append([spots[id], 15.0 if id == "misty" else 12.0 if id in ["fang", "plum", "blood"] else 9.5, raw.call(spots[id])])
 	for q: Array in [[Vector2(234.7, -52.3), 8.0], [Vector2(94.0, 102.8), 8.5], [Vector2(-223.5, 279.0), 9.0]]: flat.append([q[0], q[1], raw.call(q[0])])
 	flat.append([_in(vista.spires, Landmarks.MESA.x, Landmarks.MESA.y), 12.0, raw.call(_in(vista.spires, Landmarks.MESA.x, Landmarks.MESA.y))]); flat.append([_in(vista.spires, Landmarks.POOL.x, Landmarks.POOL.y), 10.0, raw.call(_in(vista.spires, Landmarks.POOL.x, Landmarks.POOL.y))])
-	levels = flat
+	levels = flat; sites.append([town.willow + Vector2(Villages.LAKE.x, Villages.LAKE.y), Villages.LAKE.z + 7.0])   # no trees in the lake
 	for id: String in spots: sites.append([spots[id], 17.0])
 	for q: Array in levels: sites.append([q[0], q[1] + 3.0])
 	for q: Vector2 in [Vector2(36.0, 278.0), Vector2(-28.3, 7.5)]: sites.append([q, 10.0])
@@ -75,7 +75,7 @@ static func survey(raw: Callable) -> void:
 		for q: Array in Domains.LANDS[k].stops: sites.append([Vector2(q[0], q[1]), 27.0])
 		for q: Array in Domains.LANDS[k].hunts: sites.append([Vector2(q[0], q[1]), 13.0])
 	for q: Array in Roads.BRIDGES: for i in 5: sites.append([Vector2(q[0], q[1]).lerp(Vector2(q[2], q[3]), i * 0.5 - 0.5), 11.0])
-	for q: Array in [[spots.ashen, 15.0], [Vector2(-223.5, 279.0), 18.0], [Vector2(94.0, 102.8), 11.0], [spots.camp, 12.0]]: burns.append(Vector3(q[0].x, q[0].y, q[1]))
+	for q: Array in [[spots.ashen, 15.0], [Vector2(-223.5, 279.0), 18.0], [Vector2(94.0, 102.8), 11.0], [spots.camp, 12.0], [town.ashen, 31.0]]: burns.append(Vector3(q[0].x, q[0].y, q[1]))
 
 static var _circles := {}   # the same circles sorted into squares of 32 m, for the many thousand plants that ask
 static var _circles_n := 0

@@ -17,8 +17,9 @@ static func survey(raw: Callable) -> void:
 	for k: String in out:
 		var B := Grounds._frame(out[k][0]); var p: Vector2 = out[k][0]
 		out[k] = {p = p, ax = Vector2(B.x.x, B.x.z), az = Vector2(B.z.x, B.z.z), y = raw.call(p), r = out[k][1]}
+	var ford: Vector2 = Terrain.settlements()[0].pos; out.willow = {p = ford, ax = Vector2(1, 0), az = Vector2(0, 1), y = raw.call(ford), r = 92.0}   # Willow Ford, an island in its lake
 	frames = out   # all at once: from here on `shape` works
-	lakes = [{kind = "pagoda", p = out.pagoda.p, y = out.pagoda.y - 0.6, r = 120.0}, {kind = "demonic", p = out.demonic.p, y = out.demonic.y - 0.6, r = 48.0}, {kind = "terraces", p = out.terraces.p, y = out.terraces.y - 0.45, r = 75.0}]
+	lakes = [{kind = "pagoda", p = out.pagoda.p, y = out.pagoda.y - 0.6, r = 120.0}, {kind = "demonic", p = out.demonic.p, y = out.demonic.y - 0.6, r = 48.0}, {kind = "terraces", p = out.terraces.p, y = out.terraces.y - 0.45, r = 75.0}, {kind = "willow", p = ford, y = out.willow.y - 0.8, r = 86.0}]
 
 ## Does a square of terrain hold carved ground?
 static func fine(corner: Vector2, size: float) -> bool:
@@ -42,6 +43,7 @@ static func shape(p: Vector2, h: float, n2: FastNoiseLite, n3: FastNoiseLite) ->
 			"colossus": h = Sage.shape(q, h, f.y, p, n2, n3)
 			"wall": h = LongWall.shape(q, h, f.y)
 			"pagoda": h = _bed(k, q, h, f.y - 0.6, f.y)
+			"willow": h = _bed(k, q, h, f.y - 0.8, f.y)
 			"demonic": h = _bed(k, q, Sects.shape(k, q, h, f.y), f.y - 0.6, f.y)
 			"blood", "fang", "righteous", "beast": h = Sects.shape(k, q, h, f.y)
 	return h
@@ -56,6 +58,7 @@ static func barren(p: Vector2) -> bool:
 static func shore(kind: String, x: float, z: float) -> float:
 	if kind == "vale" or kind == "abyss": return Domains.shore(kind, x, z)
 	if kind == "demonic": return Sects.abyss_shore(x, z)
+	if kind == "willow": return Villages.shore(x, z)
 	if kind == "terraces":   # the millpool, with a tongue of it under the wheel
 		var u := Vector2(x - POND.x, (z - POND.y) * 1.12); var b0 := atan2(u.y, u.x); return minf(u.length() - POND.z * (1.0 + 0.09 * sin(b0 * 2.0 + 0.7) + 0.06 * sin(b0 * 3.0 + 2.0)), Vector2((x - brook(z)) * 1.1, z - POND.y + 9.0).length() - 3.3)
 	# a long lake bent round the meadow in front of it, its outline drawn by hand rather than compass
@@ -74,6 +77,7 @@ static func _bed(kind: String, q: Vector2, h: float, level: float, top: float) -
 	var isle := false
 	if kind == "pagoda":
 		for i: Vector3 in LAKE_ISLES: if Vector2(q.x - i.x, q.y - i.y).length() < i.z + 1.0: isle = true
+	elif kind == "willow": isle = Villages.on_isle(q)
 	elif Sects.abyss_isle(q): isle = true
 	return lerpf(level + 0.02 + (top - level) * _ss(0.0, 2.6, s), top if isle else h, _ss(3.0, 17.0, s))
 ## How much of the ground at p is lake bottom or strand (for the splat map).

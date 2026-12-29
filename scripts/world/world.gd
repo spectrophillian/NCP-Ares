@@ -369,7 +369,7 @@ func _sect_wall(b: Builder, cy: float) -> void:
 		b.light(tp + Vector3(0, 7.0, 0), Color("ffb85c"), 1.2, 10.0)
 
 ## `size` under 1: a thinner thread of it, fainter too.
-func _smoke(p: Vector3, size := 1.0) -> void:
+func _smoke(p: Vector3, size := 1.0, far := 0.0) -> void:   # `far`: from how far off it is still drawn (0: from anywhere)
 	var pr := GPUParticles3D.new(); pr.amount = 40 if size >= 1.0 else 22; pr.lifetime = 5.0; pr.position = p; pr.transparency = 0.0 if size >= 1.0 else 0.5
 	var m := ParticleProcessMaterial.new(); m.direction = Vector3.UP; m.spread = 12.0; m.initial_velocity_min = 0.6; m.initial_velocity_max = 1.2
 	m.gravity = Vector3(0.25, 0.15, 0); m.scale_min = size; m.scale_max = 2.5 * size; m.damping_min = 0.1; m.damping_max = 0.3
@@ -380,7 +380,7 @@ func _smoke(p: Vector3, size := 1.0) -> void:
 	var q := QuadMesh.new(); q.size = Vector2(1, 1)
 	var sm := StandardMaterial3D.new(); sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; sm.vertex_color_use_as_albedo = true; sm.albedo_texture = _soft_tex()
-	q.material = sm; pr.draw_pass_1 = q
+	q.material = sm; pr.draw_pass_1 = q; pr.visibility_range_end = far
 	add_child(pr)
 
 static var _soft: Texture2D
@@ -674,7 +674,7 @@ func _cultivation_sites() -> void:
 	_train_ring(at(94.0, 102.8), 6.0, Color("ff9a5a"), "Ember Spring", 2, true, own)
 	_train_ring(at(-223.5, 279.0), 7.0, Color("ff5a2a"), "Scorched Ridge", 4, true, own)
 	_train_ring(at(36.0, 278.0), 7.0, Color("dff4ff"), "Frost Pass", 6, false, own)
-	if valley_remake: Grounds.open(self); LandSites.open(self)
+	if valley_remake: Grounds.open(self); Villages.open(self); LandSites.open(self)
 	_frost_stairs()
 
 func _terrace_classic(tp: Vector3) -> void:
@@ -702,7 +702,7 @@ func _pickups() -> void:
 	var chests := CHESTS + Outlands.chests() + LandSites.chests()
 	# waystones at the major places: the sect, the valley crossroads and every settlement
 	var ways := [["sect", "Azure Cloud Sect", at(8.5, Terrain.STAIR_BOT.y + 12.0)], ["valley", "Valley Crossroads", at(12.0, 61.0)]]
-	for t in Terrain.settlements(): ways.append([t.id, t.n, at(t.pos.x + 2.0, t.pos.y - 9.0)])
+	for t in Terrain.settlements(): var wp: Vector2 = t.pos + (Villages.WAY.get(t.id, Vector2(2.0, -9.0)) if valley_remake else Vector2(2.0, -9.0)); ways.append([t.id, t.n, at(wp.x, wp.y)])
 	for k in Terrain.PATH_HALLS:
 		var hp: Vector2 = Terrain.PATH_HALLS[k].pos
 		var hb := Basis(Vector3.UP, atan2(-hp.x, -hp.y))

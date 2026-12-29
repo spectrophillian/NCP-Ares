@@ -22,7 +22,7 @@ uniform vec3 snow_zone = vec3(60.0, 300.0, 120.0);   // x, z, radius of the Fros
 uniform sampler2D lands : filter_linear, repeat_disable;   // the colours of the lands behind the sects (Domains.tint)
 uniform vec4 dyes[8];                               // x, z, radius, strength of ground in a colour of its own (Sects.DYES)
 uniform vec3 dye_cols[8];
-uniform vec3 burns[4];                               // x, z, radius of burnt ground (Grounds); radius 0: none
+uniform vec3 burns[5];                               // x, z, radius of burnt ground (Grounds); radius 0: none
 uniform vec3 blight = vec3(0.0, 0.0, 0.0);           // x, z, radius of ground gone to ash (the Sunken Shrine's bowl); 0: none
 
 varying vec3 wpos;
@@ -68,7 +68,7 @@ void fragment() {
 		vec4 ld = texture(lands, (wpos.xz + (brk - 0.5) * 26.0 + 1284.0) / 2568.0);
 		alb = mix(alb, vec3(dot(alb, vec3(0.38))) * ld.rgb / max(ld.a, 0.004) * 2.0 * mix(0.82, 1.14, g2), ld.a * smoothstep(0.5, 0.82, wnrm.y));
 	}
-	for (int i = 0; i < 4; i++) {   // burnt ground: charcoal, with a red cast where it is still warm
+	for (int i = 0; i < 5; i++) {   // burnt ground: charcoal, with a red cast where it is still warm
 		if (burns[i].z <= 0.0) continue;
 		float bd = 1.0 - smoothstep(burns[i].z * 0.55, burns[i].z, length(wpos.xz - burns[i].xy) + (brk - 0.5) * 9.0);
 		alb = mix(alb, vec3(dot(alb, vec3(0.34))) * mix(vec3(0.42, 0.36, 0.34), vec3(0.95, 0.74, 0.62), g2), bd * 0.95);

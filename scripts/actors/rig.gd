@@ -325,8 +325,11 @@ func _arm(l: Dictionary) -> void:
 	elif l.get("crossbow", false):
 		weapon = _part(_attach("RightHand"), Crossbow.build(), null, Transform3D.IDENTITY)
 		_orient_weapon(weapon)
+	elif l.has("tool"):   # an axe, a hammer: work, not war
+		weapon = _part(_attach("RightHand"), Rig.hand_tool(l.tool), null, Transform3D.IDENTITY)
+		_orient_weapon(weapon)
 	if l.get("quiver", false): _part(_attach("Hips"), Crossbow.quiver(), null, Transform3D(_bone_xf("Hips").basis.inverse() * Basis.from_euler(Vector3(-0.35, 0, -0.12)), _bone_xf("Hips").basis.inverse() * Vector3(-0.2, 0.0, -0.06)))
-	if weapon and (l.get("back_weapon", false) or l.get("sheathed", false)):
+	if weapon and not l.has("tool") and (l.get("back_weapon", false) or l.get("sheathed", false)):
 		# the same blade in a scabbard across the back: hilt over the right shoulder, tip at the left hip
 		var bw := Rig.jian() if l.get("sword", false) else Rig.saber(l.get("blade_scale", 1.0))
 		bw.add_child(Blades.scabbard() if l.get("sword", false) else Blades.dao_scabbard())
@@ -340,6 +343,21 @@ func _arm(l: Dictionary) -> void:
 		back_sword = _part(_attach(chest_bone), bw, null, Transform3D(_bone_xf(chest_bone).basis.inverse() * Basis.from_euler(Vector3(0.0, 0.0, PI * 0.78)),
 			_bone_xf(chest_bone).basis.inverse() * Vector3(0.1, 0.2, back_z)))   # centred: the scabbard crosses the spine
 		back_sword.visible = false
+
+## A tool for the hand, its handle along y like a hilt.
+static func hand_tool(kind: String) -> Node3D:
+	var root := Node3D.new(); var wood := Mats.plain(Color("6a4a2c"), 0.8, 0.0, "handle"); var iron := Mats.plain(Color("6c7074"), 0.4, 0.7, "toolhead")
+	var part := func(m: Mesh, mat: Material, at: Vector3, roll := 0.0) -> void:
+		var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat; mi.position = at; mi.rotation.z = roll; root.add_child(mi)
+	var shaft := CylinderMesh.new(); shaft.top_radius = 0.016; shaft.bottom_radius = 0.02; shaft.radial_segments = 7; shaft.height = 0.8 if kind == "axe" else (1.5 if kind == "broom" else 0.5); part.call(shaft, wood, Vector3(0, shaft.height * 0.5 - (0.45 if kind == "broom" else 0.12), 0))
+	match kind:
+		"axe":
+			var head := PrismMesh.new(); head.size = Vector3(0.19, 0.17, 0.045); part.call(head, iron, Vector3(0.085, 0.6, 0), PI * 0.5); var poll := BoxMesh.new(); poll.size = Vector3(0.08, 0.075, 0.05); part.call(poll, iron, Vector3(-0.015, 0.6, 0))
+		"hammer":
+			var head := BoxMesh.new(); head.size = Vector3(0.2, 0.085, 0.085); part.call(head, iron, Vector3(0, 0.35, 0))
+		"broom":
+			var twigs := CylinderMesh.new(); twigs.top_radius = 0.13; twigs.bottom_radius = 0.03; twigs.height = 0.42; twigs.radial_segments = 8; part.call(twigs, Mats.plain(Color("a08a50"), 0.95, 0.0, "twigs"), Vector3(0, 1.2, 0))
+	return root
 
 ## The hand blade hides and the one on the back shows while sheathed.
 func set_sheathed(on: bool) -> void:

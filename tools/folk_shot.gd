@@ -9,7 +9,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="): out = a.substr(4)
 		elif a == "behind": behind = true
-		elif not "=" in a: want.append(a)
+		elif not ("=" in a or a.begins_with("-")): want.append(a)
 	if want.is_empty(): want = ["elder", "gate", "disciple0", "keeper", "folk_0_0", "folk_1_1", "folk_2_1", "folk_3_0", "merchant", "gambler", "righteous_master", "pathdisc_righteous_1", "demonic_master", "pathdisc_demonic_1", "beast_master", "pathdisc_beast_1", "wallguard_0", "wallguard_4"]
 	var m := Main.I; for i in 30: await get_tree().physics_frame
 	G.slot = "zz_autotest"; G.reset(); G.char_name = "Folk"; m.start(true); for i in 40: await get_tree().physics_frame

@@ -50,7 +50,8 @@ static func look(id: String, n := 0, more := {}) -> Dictionary:
 	return l
 
 ## Someone from the villages, in clothes of their own colour. What people call themselves says how they look.
-const TRADES := {"Farmer": ["farmer_m", "farmer_f"], "Old": ["old_m"], "Ferryman": ["worker_m"], "Weaver": ["town_f", "farmer_f"], "Herb-picker": ["farmer_f", "farmer_m"], "Woodcutter": ["worker_m", "farmer_m"],
+const TRADES := {"Kiln-keeper": ["worker_m", "old_m"], "Root-warden": ["old_m"], "Mushroom-seller": ["farmer_f", "old_f"], "Vow-keeper": ["town_f"], "Bath-keeper": ["town_f", "town_m"], "Tub-binder": ["worker_m"], "Sawyer": ["worker_m"], "Hunter": ["farmer_m"], "Carver": ["old_m", "worker_m"],
+	"Farmer": ["farmer_m", "farmer_f"], "Old": ["old_m"], "Ferryman": ["worker_m"], "Weaver": ["town_f", "farmer_f"], "Herb-picker": ["farmer_f", "farmer_m"], "Woodcutter": ["worker_m", "farmer_m"],
 	"Widow": ["old_f", "farmer_f"], "Potter": ["worker_m", "farmer_m"], "Fisher": ["farmer_m", "worker_m"], "Shepherd": ["farmer_m", "old_m"], "Brother": ["farmer_m", "worker_m"], "Granny": ["old_f"], "Carter": ["worker_m"],
 	"Innkeeper": ["town_m", "town_f"], "Lantern-maker": ["town_m", "old_m"], "Singer": ["town_f"], "Porter": ["worker_m"], "Tea-seller": ["town_f", "town_m"], "Silk-dealer": ["town_m", "town_f"], "Dice-player": ["town_m", "worker_m"], "Traveller": ["town_m", "town_f", "farmer_m"]}
 static func villager(trade: String, rng: RandomNumberGenerator) -> Dictionary:
