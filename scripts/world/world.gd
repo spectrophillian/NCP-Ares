@@ -90,7 +90,7 @@ func _terrain_mat() -> ShaderMaterial:
 	var splat_tex := ImageTexture.create_from_image(Terrain.splat)
 	m.set_shader_parameter("splat", splat_tex)
 	m.set_shader_parameter("map_half", Terrain.HALF + Terrain.RES * 0.5); m.set_shader_parameter("map_size", Terrain.N * Terrain.RES)   # a texel lies round its grid point
-	m.set_shader_parameter("macro", macro_tex)
+	m.set_shader_parameter("macro", macro_tex); m.set_shader_parameter("lands", Domains.tint())
 	for pair in [["grass", "leafy_grass"], ["road", "stony_dirt_path"], ["forest", "forest_leaves_02"], ["paved", "monastery_stone_floor"], ["river", "river_small_rocks"], ["rock", "cliff_side"]]:
 		var d := "res://assets/textures/%s/%s" % [pair[1], pair[1]]
 		m.set_shader_parameter(pair[0] + "_d", load(d + "_diff.jpg"))
@@ -118,7 +118,7 @@ func _far_mountains() -> void:
 		var d := rng.randf_range(650.0, 2600.0)
 		var r := rng.randf_range(160.0, 420.0) * (0.7 + d / 2600.0)
 		var hh := rng.randf_range(260.0, 720.0) * (0.6 + d / 2600.0)
-		d = maxf(d, r * 1.2 + 1050.0)   # beyond the outer wall
+		d = maxf(d, r * 1.2 + Terrain.HALF + 154.0)   # beyond the outer wall
 		var g := CylinderMesh.new(); g.top_radius = r * 0.12; g.bottom_radius = r; g.height = hh; g.radial_segments = 40; g.rings = 24
 		var arr := g.get_mesh_arrays(); var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		for k in v.size():

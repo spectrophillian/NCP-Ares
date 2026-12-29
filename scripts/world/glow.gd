@@ -20,7 +20,7 @@ static func build(parent: Node3D) -> void:
 		mm.set_instance_color(i, pt[1])
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.name = "FarLights"
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.custom_aabb = AABB(Vector3(-1000, -200, -1000), Vector3(2000, 800, 2000))
+	mi.custom_aabb = AABB(Vector3(-Terrain.HALF, -200, -Terrain.HALF), Vector3(Terrain.SIZE, 800, Terrain.SIZE))
 	parent.add_child(mi)
 	print("far lights: %d" % points.size())
 	points = []
@@ -36,7 +36,7 @@ static func add_live(parent: Node3D, pts: Array) -> void:
 		mm.set_instance_color(i, pts[i][1])
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.custom_aabb = AABB(Vector3(-1000, -400, -1000), Vector3(2000, 1200, 2000))
+	mi.custom_aabb = AABB(Vector3(-Terrain.HALF, -400, -Terrain.HALF), Vector3(Terrain.SIZE, 1200, Terrain.SIZE))
 	parent.add_child(mi)
 
 static func set_night(k: float, haze: float) -> void:

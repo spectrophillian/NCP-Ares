@@ -86,30 +86,33 @@ func _process(dt: float) -> void:
 
 ## Shaded relief from the heightfield: water, grass to rock to snow by height, lit from the north-west.
 func _bake() -> Image:
-	var n := Terrain.N
-	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
-	var low := Color("3e5a3a"); var mid := Color("6b7a4e"); var high := Color("8a8070"); var snow := Color("e8e6e0")
-	var paper := Color("c9b994")
-	for iz in n:
-		for ix in n:
-			var hh := Terrain.h_at_grid(ix, iz)
-			var dx := Terrain.h_at_grid(ix + 1, iz) - Terrain.h_at_grid(ix - 1, iz)
-			var dz := Terrain.h_at_grid(ix, iz + 1) - Terrain.h_at_grid(ix, iz - 1)
-			var shade := clampf(0.8 - (dx + dz) * 0.035, 0.5, 1.12)
-			var c: Color
-			var level := Terrain.water(ix * Terrain.RES - Terrain.HALF, iz * Terrain.RES - Terrain.HALF)
-			if hh < level - 0.3: c = Color("2e5468").lerp(Color("5f8fa0"), clampf(1.0 + (hh - level) / 4.0, 0.0, 1.0)); shade = 1.0
-			elif hh < 20.0: c = low.lerp(mid, hh / 20.0)
-			elif hh < 60.0: c = mid.lerp(high, (hh - 20.0) / 40.0)
-			else: c = high.lerp(Color("6a6258"), clampf((hh - 60.0) / 60.0, 0.0, 1.0)).lerp(snow, clampf((hh - 140.0) / 80.0, 0.0, 0.7))
-			var wx := ix * Terrain.RES - Terrain.HALF; var wz := iz * Terrain.RES - Terrain.HALF
-			if Terrain.path_at(wx, wz) > 0.4: c = c.lerp(Color("b09a70"), 0.6)
-			if Terrain.in_sect(wx, wz, 0.95): c = c.lerp(Color("a09a8c"), 0.5)
-			c = (c * shade).lerp(paper, 0.18)   # a little ink-on-paper wash
-			# contour every 10 m
-			if fmod(hh + 1000.0, 10.0) < 0.6 and hh > 1.0: c = c.darkened(0.18)
-			img.set_pixel(ix, iz, Color(c.r, c.g, c.b))
-	return img
+	var n := Terrain.N; var rows := []; rows.resize(n)
+	var job := WorkerThreadPool.add_group_task(func(iz: int) -> void: rows[iz] = _bake_row(iz), n, -1, true, "map relief")
+	WorkerThreadPool.wait_for_group_task_completion(job)
+	var data := PackedByteArray()
+	for r: PackedByteArray in rows: data.append_array(r)
+	return Image.create_from_data(n, n, false, Image.FORMAT_RGB8, data)
+
+static func _bake_row(iz: int) -> PackedByteArray:
+	var n := Terrain.N; var out := PackedByteArray(); out.resize(n * 3)
+	var low := Color("3e5a3a"); var mid := Color("6b7a4e"); var high := Color("8a8070"); var snow := Color("e8e6e0"); var paper := Color("c9b994"); var wz := iz * Terrain.RES - Terrain.HALF
+	for ix in n:
+		var hh := Terrain.h_at_grid(ix, iz)
+		var dx := Terrain.h_at_grid(ix + 1, iz) - Terrain.h_at_grid(ix - 1, iz)
+		var dz := Terrain.h_at_grid(ix, iz + 1) - Terrain.h_at_grid(ix, iz - 1)
+		var shade := clampf(0.8 - (dx + dz) * 0.035, 0.5, 1.12)
+		var c: Color; var wx := ix * Terrain.RES - Terrain.HALF
+		var level := Terrain.water(wx, wz)
+		if hh < level - 0.3: c = Color("2e5468").lerp(Color("5f8fa0"), clampf(1.0 + (hh - level) / 4.0, 0.0, 1.0)); shade = 1.0
+		elif hh < 20.0: c = low.lerp(mid, hh / 20.0)
+		elif hh < 60.0: c = mid.lerp(high, (hh - 20.0) / 40.0)
+		else: c = high.lerp(Color("6a6258"), clampf((hh - 60.0) / 60.0, 0.0, 1.0)).lerp(snow, clampf((hh - 140.0) / 80.0, 0.0, 0.7))
+		if Terrain.path_at(wx, wz) > 0.4: c = c.lerp(Color("b09a70"), 0.6)
+		if Terrain.in_sect(wx, wz, 0.95): c = c.lerp(Color("a09a8c"), 0.5)
+		c = (c * shade).lerp(paper, 0.18)   # a little ink-on-paper wash
+		if fmod(hh + 1000.0, 10.0) < 0.6 and hh > 1.0: c = c.darkened(0.18)   # contour every 10 m
+		out[ix * 3] = clampi(roundi(c.r * 255.0), 0, 255); out[ix * 3 + 1] = clampi(roundi(c.g * 255.0), 0, 255); out[ix * 3 + 2] = clampi(roundi(c.b * 255.0), 0, 255)
+	return out
 
 # ───────────── view transform ─────────────
 func _centre() -> Vector2:

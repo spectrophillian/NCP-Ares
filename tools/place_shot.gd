@@ -36,6 +36,16 @@ func _places() -> Dictionary:
 		out["g_" + k] = [c, {air = [Vector3(u.x * 17.0 + v.x * 6.0, 12.0, u.y * 17.0 + v.y * 6.0), Vector3(0, 0.5, 0)], eye = [Vector3(v.x * 13.5 + u.x * 6.0, 2.6 - lift * 0.0, v.y * 13.5 + u.y * 6.0), Vector3(0, 1.6, 0)]}]
 	for k: String in Terrain.PATH_HALLS:   # the path halls' terrace (c_) and proving ring (t_)
 		for q: Array in [["c_", Sects.PLAN[k].terrace.x, Sects.PLAN[k].terrace.y], ["t_", Sects.PLAN[k].ring.x, Sects.PLAN[k].ring.y]]: var o := Grounds._in(Terrain.PATH_HALLS[k].pos, q[1], q[2]); out[q[0] + k] = [Vector3(o.x, Terrain.h(o.x, o.y), o.y), {eye = [Grounds._frame(Terrain.PATH_HALLS[k].pos) * Vector3(4.0 if q[1] < 0.0 else -6.0, 4.6, 11.0), Vector3(0, 0.8, 0)]}]
+	for k: String in Domains.LANDS:   # the lands behind the sects: l_<land> from high up, s_<land>_<n> for a stop, h_<land>_<n> for a hunting ground
+		var L: Dictionary = Domains.LANDS[k]; var home := Terrain.SECT_HOMES[k].pos as Vector2 if Terrain.SECT_HOMES.has(k) else Terrain.PATH_HALLS[k].pos as Vector2
+		var out_ := home.normalized(); var side := out_.orthogonal(); var m := home + out_ * 60.0; var mc := Vector3(m.x, Terrain.h(m.x, m.y), m.y)
+		out["l_" + k] = [mc, {air = [Vector3(-out_.x * 90.0, 95.0, -out_.y * 90.0), Vector3(out_.x * 150.0, 0, out_.y * 150.0)], low = [Vector3(side.x * 14.0, 6.0, side.y * 14.0), Vector3(out_.x * 90.0, 6.0, out_.y * 90.0)]}]
+		for i in range(2, 2 + (L.stops.size() if L.has("stops") else 0)):
+			var c := Domains.stop(k, i); var B := Domains.frame(k, i)
+			out["s_%s_%d" % [k, i]] = [c, {air = [B * Vector3(14, 24, 34), Vector3(0, 0, -3)], eye = [B * Vector3(3, 2.6, 27), Vector3(0, 3.0, -6)], side = [B * Vector3(-25, 5, 8), Vector3(0, 2.0, 0)]}]
+		for i in L.hunts.size():
+			var q: Array = L.hunts[i]; var c := Vector3(q[0], Terrain.h(q[0], q[1]), q[1])
+			out["h_%s_%d" % [k, i]] = [c, {air = [Vector3(20, 20, 26), Vector3.ZERO], eye = [Vector3(24, 3.0, 6), Vector3(0, 1.8, 0)]}]
 	for v in Vistas.list(): out["r_" + v.kind] = [Vistas.ground(v), {air = [Vector3(4, 15, 24), Vector3(-1, 0, 0)]}]   # a realm's own grounds there
 	var sight := {righteous = {front = [Vector3(1.8, 3.2, 56), Vector3(0, 9, 0)], air = [Vector3(-46, 40, 62), Vector3(0, 6, -12)], court = [Vector3(-9, 3, 17), Vector3(3, 8, -20)], hall = [Vector3(9, 5.6, -11), Vector3(-3, 8, -30)], side = [Vector3(-33, 3, 14), Vector3(-14, 4, -10)], top = [Vector3(0, 95, 0.5), Vector3(0, 0, 0)]},
 		demonic = {front = [Vector3(1.8, 3.2, 52), Vector3(0, 9, 0)], air = [Vector3(-52, 44, 48), Vector3(0, 2, -14)], bridge = [Vector3(1, 2.2, 14), Vector3(2, 8, -20)], isle = [Vector3(6, 3.4, 2), Vector3(1, 8, -24)], terrace = [Vector3(-9, 4, 2), Vector3(-24, 2, -6)], top = [Vector3(0, 100, -11.5), Vector3(0, 0, -12)]},

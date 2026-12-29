@@ -279,7 +279,7 @@ class GrassField extends Node3D:
 	func _ready() -> void:
 		blade = _blade_mesh()
 		mat = ShaderMaterial.new(); mat.shader = preload("res://shaders/grass.gdshader")
-		mat.set_shader_parameter("macro", macro); mat.set_shader_parameter("blight", World.blight); mat.set_shader_parameter("snow_zone", Vector3(60, 300, 120) if World.valley_remake else Vector3.ZERO)
+		mat.set_shader_parameter("macro", macro); mat.set_shader_parameter("lands", Domains.tint()); mat.set_shader_parameter("blight", World.blight); mat.set_shader_parameter("snow_zone", Vector3(60, 300, 120) if World.valley_remake else Vector3.ZERO)
 		mat.set_shader_parameter("clump_tex", _clump_tex())
 		mat.set_shader_parameter("fade_start", (RADIUS - 1.5) * CELL); mat.set_shader_parameter("fade_end", (RADIUS - 0.3) * CELL)
 

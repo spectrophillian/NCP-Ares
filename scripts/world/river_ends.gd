@@ -12,8 +12,8 @@ static func _spring(w: World, b: SiteKit, rock: Material) -> void:
 	var x0 := -Terrain.RIVER_END; var z := Terrain.river_z(x0); var line := []
 	for i in 30:   # down the face, from as high as it goes without a ledge to rest on
 		var y := lerpf(66.0, 0.0, i / 29.0); var x := x0 + 4.0
-		while x > -Terrain.HALF + 34.0 and Terrain.h(x, z) < y: x -= 0.5
-		if x > -Terrain.HALF + 34.0: line.append(Vector3(x, y, z))
+		while x > x0 - 50.0 and Terrain.h(x, z) < y: x -= 0.5
+		if x > x0 - 50.0: line.append(Vector3(x, y, z))
 	Landmarks.cascade(b, line, Vector3.BACK, 7.0, 11.0)
 	for i in 15:   # what the water has brought down
 		var a := i * 2.4; var p := Vector3(x0 + 3.0 + 5.5 * absf(cos(a)), -0.6, z + sin(a) * lerpf(6.0, 15.0, fposmod(i * 0.618, 1.0)))

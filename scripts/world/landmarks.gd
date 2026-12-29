@@ -54,6 +54,7 @@ static func barren(p: Vector2) -> bool:
 
 ## Metres to the water's edge: below zero in the water.
 static func shore(kind: String, x: float, z: float) -> float:
+	if kind == "vale" or kind == "abyss": return Domains.shore(kind, x, z)
 	if kind == "demonic": return Sects.abyss_shore(x, z)
 	if kind == "terraces":   # the millpool, with a tongue of it under the wheel
 		var u := Vector2(x - POND.x, (z - POND.y) * 1.12); var b0 := atan2(u.y, u.x); return minf(u.length() - POND.z * (1.0 + 0.09 * sin(b0 * 2.0 + 0.7) + 0.06 * sin(b0 * 3.0 + 2.0)), Vector2((x - brook(z)) * 1.1, z - POND.y + 9.0).length() - 3.3)

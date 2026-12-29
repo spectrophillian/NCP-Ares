@@ -19,6 +19,7 @@ uniform vec3 dry_tint : source_color = vec3(0.84, 0.76, 0.56);
 uniform float wet = 0.0;
 uniform vec3 snow_zone = vec3(60.0, 300.0, 120.0);   // x, z, radius of the Frost Pass snowfield
 
+uniform sampler2D lands : filter_linear, repeat_disable;   // the colours of the lands behind the sects (Domains.tint)
 uniform vec4 dyes[8];                               // x, z, radius, strength of ground in a colour of its own (Sects.DYES)
 uniform vec3 dye_cols[8];
 uniform vec3 burns[4];                               // x, z, radius of burnt ground (Grounds); radius 0: none
@@ -62,6 +63,10 @@ void fragment() {
 		if (dyes[i].z <= 0.0) continue;
 		float dd = 1.0 - smoothstep(dyes[i].z * 0.62, dyes[i].z, length(wpos.xz - dyes[i].xy) + (brk - 0.5) * 22.0);
 		alb = mix(alb, vec3(dot(alb, vec3(0.38))) * dye_cols[i] * mix(0.8, 1.16, g2), dd * dyes[i].w * smoothstep(0.55, 0.85, wnrm.y));
+	}
+	if (max(abs(wpos.x), abs(wpos.z)) > 690.0) {   // the lands behind the sects, each in its own earth
+		vec4 ld = texture(lands, (wpos.xz + (brk - 0.5) * 26.0 + 1284.0) / 2568.0);
+		alb = mix(alb, vec3(dot(alb, vec3(0.38))) * ld.rgb / max(ld.a, 0.004) * 2.0 * mix(0.82, 1.14, g2), ld.a * smoothstep(0.5, 0.82, wnrm.y));
 	}
 	for (int i = 0; i < 4; i++) {   // burnt ground: charcoal, with a red cast where it is still warm
 		if (burns[i].z <= 0.0) continue;

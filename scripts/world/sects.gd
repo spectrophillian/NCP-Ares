@@ -18,6 +18,7 @@ static func home(k: String) -> Vector2: return Terrain.PATH_HALLS[k].pos if Terr
 ## Level ground a little wider than the old compounds had.
 static func shape(k: String, q: Vector2, h: float, y0: float) -> float:
 	if k in ["blood", "fang"]:   # (behind them the mountain starts, beside them the river runs: only the ground before the gate is levelled)
+		if k == "blood" and q.y < 0.0: return Domains.fall_cliff(q, h, y0)
 		return lerpf(h, y0, (1.0 - smoothstep(14.0, 30.0, absf(q.x))) * smoothstep(8.0, 30.0, q.y) * (1.0 - smoothstep(52.0, 74.0, q.y)))
 	return lerpf(y0, h, smoothstep(47.0, 71.0, q.length()))
 
