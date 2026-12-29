@@ -21,7 +21,7 @@ static func open(w: World) -> void:
 	if not Domains.on(): return
 	for k: String in Domains.TOWNS:
 		var c := Domains.town(k); var B := Domains.town_frame(k); var b := SiteKit.new(w, "Town_" + k); var d := SiteKit.new(w, "Town_%s_detail" % k); b.far = 520.0; d.far = 180.0; b.recolor = dress(k); d.recolor = b.recolor
-		var f := {w = w, b = b, d = d, c = c, B = B, yaw = B.get_euler().y, fire = FIRE[k], glow = Mats.glow(FIRE[k], 1.0, 1.0, false), k = k,
+		var f := {w = w, b = b, d = d, c = c, B = B, yaw = B.get_euler().y, fire = FIRE[k], glow = Mats.glow(FIRE[k], 1.0, 1.0, false), k = k, sign = SIGN[k],
 			L = func(x: float, z: float, y := 0.0) -> Vector3: var v := c + B * Vector3(x, 0, z); return Vector3(v.x, Terrain.h(v.x, v.z) + y, v.z)}
 		match k:
 			"righteous": _cloister(f)
@@ -29,7 +29,7 @@ static func open(w: World) -> void:
 			"beast": _camp(f)
 			"blood": _tithe(f)
 			"fang": _kennels(f)
-		World.mown.append([Vector2(c.x, c.z), 22.0]); b.commit(); d.commit(); _wayside(w, k)
+		World.mown.append([Vector2(c.x, c.z), 22.0]); b.commit(); d.commit(); _entrance(w, k); _wayside(w, k)
 
 static func _lights(f: Dictionary, spots: Array, y := 3.6, energy := 1.8) -> void:
 	for q: Array in spots: f.b.lamp(f.L.call(q[0], q[1], y), f.fire.lerp(Color("ffd8a0"), 0.35), energy, 15.0)
@@ -39,7 +39,7 @@ static func _lights(f: Dictionary, spots: Array, y := 3.6, energy := 1.8) -> voi
 static func _cloister(f: Dictionary) -> void:
 	var w: World = f.w; var b: SiteKit = f.b; var d: SiteKit = f.d; var L: Callable = f.L; var y: float = f.yaw; var gold := _s("gold"); var white := Mats.wall_stone(); var floor_ := Mats.court_floor(); var silk := Mats.cloth(Color("3a6a9a"), "virtuesilk"); var lamp := Color("ffe2a0")
 	b.lane(L.call(0, 23.0, 0.05), L.call(0, -23.0, 0.05), 5.4, floor_, gold); World.bare.append_array(range(12).map(func(i: int) -> Array: var p: Vector3 = L.call(0, 22.0 - i * 4.0); return [Vector2(p.x, p.z), 3.4]))
-	for s: float in [1.0, -1.0]: var g: Vector3 = L.call(0, s * 24.0); b.gate(g, y if s > 0.0 else y + PI, 1.75); Grounds._text(d, L.call(0, s * 26.6, 4.6), Basis(Vector3.UP, y + (0.0 if s > 0.0 else PI)), SIGN[f.k], Color("8a6a1c"), 0.9)
+	for s: float in [1.0, -1.0]: _portal(f, s)
 	var style := {wall = Mats.plaster(), post = Mats.lacquer(), trim = gold, light = Color("ffe6b0"), cloth = Color("3a6a9a")}
 	LanternTown.house(b, d, L.call(12.6, 11.0), y - PI * 0.5, 5.4, 3.2, 2, 31, style)   # the pilgrims' house
 	for q: Array in [[12.4, -3.6, -0.5, 4.2, 1], [12.0, -15.2, -0.5, 3.6, 2], [-12.2, 13.6, 0.5, 4.0, 3]]: Homestead.cottage(b, d, L.call(q[0], q[1]), y + PI * q[2], {hw = q[3], hd = 2.8, h = 2.7, lift = 0.5, porch = 1.7, wall = Mats.plaster(), post = Mats.lacquer(), trim = gold, cloth = silk, light = Color("ffe6b0"), roof = "tile", rise = 1.9, lamp = lamp, seed = q[4]})
@@ -82,9 +82,7 @@ static func _mere(f: Dictionary) -> void:
 	for i in 34: var a := i * TAU / 34.0; if absf(sin(a - PI * 0.5) if false else (B.inverse() * _dir(a)).x) > 0.2: Grounds._reeds(d, L.call((B.inverse() * _dir(a)).x * 21.2, (B.inverse() * _dir(a)).z * 21.2), 8, 700 + i, 2.5)
 	for q: Array in [[8.6, 16.4, 0.5], [-7.6, -15.0, 2.4]]: Landmarks._boat(b, d, at.call(q[0], q[1], 0.05), y + q[2], 0.8, false)
 	# gates like two petals about to close; masks for the drowned; nets of reed; jars nobody opens
-	for s: float in [1.0, -1.0]:
-		for x: float in [-1.0, 1.0]: Sects.petal(b, L.call(x * 4.9, s * 24.2, -0.4), B * Vector3(-x, 0, 0), 3.4, 6.6, 2.6, 1.1, black, f.glow, 0.7); d.fire_bowl(L.call(x * 5.4, s * 26.6), f.fire, 0.9, s > 0.0)
-		b.beam(L.call(-2.9, s * 24.2, 5.2), L.call(2.9, s * 24.2, 5.2), 0.2, _s("iron")); b.box(Vector3(2.6, 0.95, 0.14), L.call(0, s * 24.2, 4.6), black, y, false); Grounds._text(d, L.call(0, s * 24.3, 4.55), Basis(Vector3.UP, y + (0.0 if s > 0.0 else PI)), SIGN[f.k], Color("c890ff"), 0.8)
+	for s: float in [1.0, -1.0]: _portal(f, s)
 	var m: Vector3 = at.call(-4.6, -1.0); b.turn(m, [[-1.2, 0.2], [3.4, 0.14]], black, 7); Landmarks.post(b, m, 0.2, 3.4)
 	for i in 5: var a := i * 1.3; d.turn(m + _dir(a) * 0.24 + Vector3(0, 1.1 + i * 0.44, 0), [[-0.24, 0.02], [-0.1, 0.17], [0.12, 0.2], [0.26, 0.05]], Mats.plain(Color("d8d0dc"), 0.7, 0.0, "mask"), 8, Basis(Vector3.UP, -a + PI * 0.5), 0.45); for s: float in [-1.0, 1.0]: d.box(Vector3(0.07, 0.03, 0.04), m + _dir(a) * 0.34 + _dir(a + PI * 0.5) * s * 0.08 + Vector3(0, 1.18 + i * 0.44, 0), black, -a + PI * 0.5, false)
 	Homestead.net(d, at.call(4.4, 14.6, 0.0), at.call(4.8, 8.8, 0.0)); for i in 5: Homestead.jar(b, at.call(-4.0 - 0.7 * (i % 3), -10.4 - 0.7 * (i / 3), 0.4), 0.7, Homestead.clay(Color(0.4, 0.3, 0.46), "merejar"), true)
@@ -131,10 +129,7 @@ static func _camp(f: Dictionary) -> void:
 	b.beam(h + _dir(y) * -1.6 + Vector3(0, 1.8, 0), h + _dir(y) * 1.6 + Vector3(0, 1.8, 0), 0.09, wood); d.lump(h + Vector3(0, 1.75, 0), Vector3(1.3, 0.6, 0.6), 4, Mats.plain(Color("7a3a22"), 0.8, 0.0, "roast"), null, 8)
 	for i in 4: var a := i * PI * 0.5 + 0.6; var p := h + _dir(a) * 3.0; b.box(Vector3(1.7, 0.4, 0.6), p + Vector3(0, 0.2, 0), Sects.hide(i), -a + PI * 0.5, false)
 	# totems and tusks for a gate, hides on frames, meat on racks, drums
-	for s: float in [1.0, -1.0]:
-		for x: float in [-1.0, 1.0]: Sects._totem(b, L.call(x * 5.2, s * 23.4), y + (0.0 if s > 0.0 else PI), 5.2, int(x + s * 2.0) + 3); LandSites._tusk(b, L.call(x * 4.4, s * 25.4), atan2((B * Vector3(-x, 0, 0)).z, (B * Vector3(-x, 0, 0)).x), 6.4, 0.5, 0.55)
-		b.beam(L.call(-5.0, s * 23.4, 5.6), L.call(5.0, s * 23.4, 5.6), 0.3, wood); for i in 5: d.box(Vector3(0.7, 1.1 + 0.3 * (i % 2), 0.05), L.call(-2.8 + i * 1.4, s * 23.4, 4.9), Sects.hide(i), y, false)
-		b.box(Vector3(2.6, 1.0, 0.14), L.call(0, s * 23.6, 5.8), wood, y, false); Grounds._text(d, L.call(0, s * (23.6 + 0.1), 5.75), Basis(Vector3.UP, y + (0.0 if s > 0.0 else PI)), SIGN[f.k], Color("f0d8a0"), 0.8)
+	for s: float in [1.0, -1.0]: _portal(f, s)
 	for q: Array in [[6.4, 9.0, 1.2], [6.8, -12.0, 1.9], [-6.6, -4.4, 1.5], [-6.0, -18.4, 1.3]]:
 		var p: Vector3 = L.call(q[0], q[1]); var T := Basis(Vector3.UP, y + q[2]); for s: float in [-1.0, 1.0]: b.beam(p + T * Vector3(s * 1.1, -0.2, 0), p + T * Vector3(s * 1.0, 2.5, 0), 0.12, wood)
 		b.beam(p + T * Vector3(-1.2, 2.4, 0), p + T * Vector3(1.2, 2.4, 0), 0.1, wood); b.box(Vector3(1.7, 1.75, 0.05), p + Vector3(0, 1.4, 0), Sects.hide(int(q[1]) + 20), y + q[2], false)
@@ -171,9 +166,7 @@ static func _tithe(f: Dictionary) -> void:
 		var p: Vector3 = L.call(q[0], q[1]); b.turn(p, [[-0.3, 0.16], [2.7, 0.1], [3.3, 0.01]], black, 6); for j in 3: var a: float = j * TAU / 3.0 + float(q[1]); b.tube([p + Vector3(0, 1.9, 0), p + _dir(a) * 0.45 + Vector3(0, 2.2, 0), p + _dir(a) * 0.5 + Vector3(0, 2.8, 0)], [0.09, 0.06, 0.01], black, 5)
 		Landmarks.post(b, p, 0.16, 2.8); d.lantern(p + _dir(q[1]) * 0.42 + Vector3(0, 2.0, 0), y, 0.8, red, 0.8)
 	var wl: Vector3 = L.call(5.9, -10.2); b.turn(wl, [[-0.4, 1.3], [0.8, 1.2], [0.9, 1.0], [0.5, 0.95]], black, 9); b.turn(wl, [[0.5, 0.95], [0.62, 0.95], [0.621, 0.02]], gore, 12); Landmarks.post(b, wl, 1.2, 0.9); b.skull(wl + Vector3(0, 1.0, 0) + B * Vector3(1.0, 0, 0), 0.5, y - PI * 0.5, Sects.bone(), f.glow)
-	for s: float in [1.0, -1.0]:
-		for x: float in [-1.0, 1.0]: Sects._thorn(b, d, L.call(x * 4.7, s * 24.0), 7.4, 0.62, int(s * 5.0 + x) + 9)
-		b.beam(L.call(-4.4, s * 24.0, 5.2), L.call(4.4, s * 24.0, 5.2), 0.3, iron); b.chain(L.call(-4.2, s * 24.0, 5.1), L.call(4.2, s * 24.0, 5.1), 0.9, iron, 0.4, 0.09); b.box(Vector3(2.7, 1.0, 0.16), L.call(0, s * 24.0, 5.7), black, y, false); Grounds._text(d, L.call(0, s * 24.12, 5.65), Basis(Vector3.UP, y + (0.0 if s > 0.0 else PI)), SIGN[f.k], Color("e83c34"), 0.85)
+	for s: float in [1.0, -1.0]: _portal(f, s)
 	Homestead.cart(b, L.call(-6.4, 18.0), y + 0.5, post, null); Homestead.crates(b, L.call(7.4, 1.6), y, 5, 3); for i in 7: Homestead.jar(b, L.call(-16.4 + 0.8 * (i % 4), -7.6 + 0.8 * (i / 4)), 0.85, Homestead.clay(Color(0.5, 0.2, 0.18), "tithejar"), true)
 	_lights(f, [[0, 15.0], [-3.0, 3.0], [0, -8.0], [0, -18.0], [6.0, -4.0]], 3.6, 1.5)
 	for q: Array in [[17.6, 1.2, 6.4, 5], [-17.0, -3.6, 7.2, 6], [17.8, -10.6, 6.0, 7]]: LandSites._bare_tree(b, L.call(q[0], q[1]), q[2], q[3])
@@ -214,12 +207,47 @@ static func _kennels(f: Dictionary) -> void:
 	for q: Array in [[-6.0, 9.4, 0.7], [6.2, -7.6, 0.55]]: var p: Vector3 = L.call(q[0], q[1]); for j in 4: SkyIsle.hoop(b, p + Vector3(0, 0.12 + j * 0.16, 0), Basis(Vector3.RIGHT, PI * 0.5), q[2] - 0.05 * j, 0.15, iron, 14)
 	for q: Array in [[-6.8, -9.6, 1.3], [-17.0, 8.6, 1.7]]: for j in 8: b.lump(L.call(q[0], q[1], 0.12) + _dir(j * 2.4) * 0.42 * sqrt(j) * q[2] + Vector3(0, 0.3 * maxf(0.0, 1.3 - 0.22 * j), 0), Vector3(1.0, 0.6, 0.9) * q[2] * 0.7, 80 + j, ember if j == 2 else cinder, null, 7)
 	Homestead.cart(b, L.call(-6.6, 18.4), y + 0.3, beam, null); Homestead.crates(b, L.call(6.4, 18.6), y, 5, 5); Homestead.woodpile(b, L.call(-16.6, -8.6), y + PI * 0.5, 4.0, 5, beam, Homestead.timber(Color(1.4, 1.1, 0.8), "logcut"))
-	for s: float in [1.0, -1.0]:
-		for x: float in [-1.0, 1.0]: var p: Vector3 = L.call(x * 4.8, s * 23.6); b.turn(p, [[-0.6, 0.62], [6.0, 0.52], [7.0, 0.03]], beam, 8); for up: float in [1.0, 3.2, 5.2]: b.turn(p, [[up, 0.66], [up + 0.34, 0.64]], iron, 8); Landmarks.post(b, p, 0.62, 6.4); Sects._palisade(b, L.call(x * 5.8, s * 23.6), L.call(x * 12.0, s * 22.4), 3.4, int(x * 3.0 + s) + 60); b.standard(L.call(x * 6.6, s * 25.6), y + (0.0 if s > 0.0 else PI), 1.2)
-		b.beam(L.call(-5.2, s * 23.6, 5.7), L.call(5.2, s * 23.6, 5.7), 0.44, beam); b.box(Vector3(2.8, 1.1, 0.18), L.call(0, s * 23.6, 5.0), iron, y, false); Grounds._text(d, L.call(0, s * 23.74, 4.95), Basis(Vector3.UP, y + (0.0 if s > 0.0 else PI)), SIGN[f.k], Color("ffc070"), 0.9)
-		for i in 5: b.tube([L.call(-3.6 + i * 1.8, s * 23.6, 5.6), L.call(-3.6 + i * 1.8, s * 23.9, 5.0), L.call(-3.6 + i * 1.8, s * 24.1, 4.3)] if absf(-3.6 + i * 1.8) > 1.5 else [L.call(-3.6 + i * 1.8, s * 23.6, 5.9), L.call(-3.6 + i * 1.8, s * 23.6, 6.6)], [0.15, 0.1, 0.01] if absf(-3.6 + i * 1.8) > 1.5 else [0.14, 0.01], Sects.bone(), 6)
+	for s: float in [1.0, -1.0]: _portal(f, s)
 	_lights(f, [[0, 15.0], [0, 5.0], [0, -6.0], [0, -17.0], [9.0, 0.0]])
 	for q: Array in [[4.6, 19.4], [-4.6, 5.6], [4.6, -3.0], [-4.6, -18.6]]: d.fire_bowl(L.call(q[0], q[1]), f.fire, 1.0, q[1] > 0.0)
+
+# ───────────── gates ─────────────
+## The gate of a sect's town, `s` 1 for the front and -1 for the back; f.sign is what its board says.
+static func _portal(f: Dictionary, s: float) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var L: Callable = f.L; var B: Basis = f.B; var y: float = f.yaw; var wood := Mats.dark_wood(); var iron := _s("iron"); var beam := wood; var black: Material = SiteKit.tone("monastery_stone_floor", 2.6, Color(0.62, 0.5, 0.72), "merepost", 0.7) if f.k == "demonic" else Mats.stone()
+	match f.k:
+		"righteous":
+			var g: Vector3 = L.call(0, s * 24.0); b.gate(g, y if s > 0.0 else y + PI, 1.75); Grounds._text(d, Vector3(g.x, g.y + 6.42, g.z) + B * Vector3(0, 0, s * 0.87), Basis(Vector3.UP, y + (0.0 if s > 0.0 else PI)), f.sign, Color("f0d890"), 0.82)   # on its board
+		"demonic":
+			for x: float in [-1.0, 1.0]: Sects.petal(b, L.call(x * 4.9, s * 24.2, -0.4), B * Vector3(-x, 0, 0), 3.4, 6.6, 2.6, 1.1, black, f.glow, 0.7); d.fire_bowl(L.call(x * 5.4, s * 26.6), f.fire, 0.9, s > 0.0)
+			b.beam(L.call(-3.75, s * 24.2, 5.2), L.call(3.75, s * 24.2, 5.2), 0.2, _s("iron")); b.box(Vector3(2.6, 0.95, 0.14), L.call(0, s * 24.2, 4.6), black, y, false); Grounds._text(d, L.call(0, s * 24.3, 4.55), Basis(Vector3.UP, y + (0.0 if s > 0.0 else PI)), f.sign, Color("c890ff"), 0.8)
+		"beast":
+			for x: float in [-1.0, 1.0]: Sects._totem(b, L.call(x * 5.2, s * 23.4), y + (0.0 if s > 0.0 else PI), 5.2, int(x + s * 2.0) + 3); LandSites._tusk(b, L.call(x * 4.4, s * 25.4), atan2((B * Vector3(-x, 0, 0)).z, (B * Vector3(-x, 0, 0)).x), 6.4, 0.5, 0.55)
+			b.beam(L.call(-5.0, s * 23.4, 5.6), L.call(5.0, s * 23.4, 5.6), 0.3, wood); for i in 5: d.box(Vector3(0.7, 1.1 + 0.3 * (i % 2), 0.05), L.call(-2.8 + i * 1.4, s * 23.4, 4.9), Sects.hide(i), y, false)
+			b.box(Vector3(2.6, 1.0, 0.14), L.call(0, s * 23.6, 5.8), wood, y, false); Grounds._text(d, L.call(0, s * (23.6 + 0.1), 5.75), Basis(Vector3.UP, y + (0.0 if s > 0.0 else PI)), f.sign, Color("f0d8a0"), 0.8)
+		"blood":
+			for x: float in [-1.0, 1.0]: Sects._thorn(b, d, L.call(x * 4.7, s * 24.0), 7.4, 0.62, int(s * 5.0 + x) + 9)
+			b.beam(L.call(-4.4, s * 24.0, 5.2), L.call(4.4, s * 24.0, 5.2), 0.3, iron); b.chain(L.call(-4.2, s * 24.0, 5.1), L.call(4.2, s * 24.0, 5.1), 0.9, iron, 0.4, 0.09); b.box(Vector3(2.7, 1.0, 0.16), L.call(0, s * 24.0, 5.7), black, y, false); Grounds._text(d, L.call(0, s * 24.12, 5.65), Basis(Vector3.UP, y + (0.0 if s > 0.0 else PI)), f.sign, Color("e83c34"), 0.85)
+		"fang":
+			for x: float in [-1.0, 1.0]: var p: Vector3 = L.call(x * 4.8, s * 23.6); b.turn(p, [[-0.6, 0.62], [6.0, 0.52], [7.0, 0.03]], beam, 8); for up: float in [1.0, 3.2, 5.2]: b.turn(p, [[up, 0.66], [up + 0.34, 0.64]], iron, 8); Landmarks.post(b, p, 0.62, 6.4); Sects._palisade(b, L.call(x * 5.8, s * 23.6), L.call(x * 12.0, s * 22.4), 3.4, int(x * 3.0 + s) + 60); b.standard(L.call(x * 6.6, s * 25.6), y + (0.0 if s > 0.0 else PI), 1.2)
+			b.beam(L.call(-5.2, s * 23.6, 5.7), L.call(5.2, s * 23.6, 5.7), 0.44, beam); b.box(Vector3(2.8, 1.1, 0.18), L.call(0, s * 23.6, 5.0), iron, y, false); Grounds._text(d, L.call(0, s * 23.74, 4.95), Basis(Vector3.UP, y + (0.0 if s > 0.0 else PI)), f.sign, Color("ffc070"), 0.9)
+			for i in 5: b.tube([L.call(-3.6 + i * 1.8, s * 23.6, 5.6), L.call(-3.6 + i * 1.8, s * 23.9, 5.0), L.call(-3.6 + i * 1.8, s * 24.1, 4.3)] if absf(-3.6 + i * 1.8) > 1.5 else [L.call(-3.6 + i * 1.8, s * 23.6, 5.9), L.call(-3.6 + i * 1.8, s * 23.6, 6.6)], [0.15, 0.1, 0.01] if absf(-3.6 + i * 1.8) > 1.5 else [0.14, 0.01], Sects.bone(), 6)
+
+## Where each land begins, a gate of its sect stands across the road: [x, z, the name on it].
+const DOOR := {righteous = [63.4, 821.9, "清光谷"], demonic = [-144.4, -754.0, "沉园"], beast = [803.5, 221.8, "啸荒"], blood = [-823.1, 115.9, "血源"], fang = [796.8, -151.4, "铁疆"]}
+## The nearest point of the road to it, and which way it faces: down the road, towards the sect.
+static func door(k: String) -> Transform3D:
+	var q := Vector2(DOOR[k][0], DOOR[k][1]); var at := q; var e := Vector2.DOWN; var best := 8.0; var home: Vector2 = Terrain.SECT_HOMES[k].pos if Terrain.SECT_HOMES.has(k) else Terrain.PATH_HALLS[k].pos
+	for l: PackedVector2Array in Terrain.paths:
+		for i in range(1, l.size()):
+			var c := Geometry2D.get_closest_point_to_segment(q, l[i - 1], l[i]); if c.distance_to(q) < best: best = c.distance_to(q); at = c; e = (l[i] - l[i - 1]).normalized()
+	if e.dot(home - at) < 0.0: e = -e
+	return Transform3D(Basis(Vector3.UP, atan2(e.x, e.y)), Vector3(at.x, Terrain.h(at.x, at.y), at.y))
+static func _entrance(w: World, k: String) -> void:
+	var t := door(k); var b := SiteKit.new(w, "Door_" + k); var d := SiteKit.new(w, "Door_%s_detail" % k); b.far = 420.0; d.far = 160.0; b.recolor = dress(k); d.recolor = b.recolor
+	var f := {w = w, b = b, d = d, c = t.origin, B = t.basis, yaw = t.basis.get_euler().y, fire = FIRE[k], glow = Mats.glow(FIRE[k], 1.0, 1.0, false), k = k, sign = DOOR[k][2],
+		L = func(x: float, z: float, y := 0.0) -> Vector3: var v: Vector3 = t * Vector3(x, 0, z - 24.0); return Vector3(v.x, (Terrain.h(v.x, v.z) if absf(x) > 5.5 else lerpf(t.origin.y, Terrain.h(v.x, v.z), 0.5)) + y, v.z)}
+	_portal(f, 1.0); World.mown.append([Vector2(t.origin.x, t.origin.z), 9.0]); _lights(f, [[0.0, 20.0], [0.0, 28.0]], 3.8, 1.5); b.commit(); d.commit()
 
 # ───────────── beside the roads ─────────────
 ## The part of a road from near `a` to near `z`: [] when no single road joins them.
@@ -240,7 +268,7 @@ static func _wayside(w: World, k: String) -> void:
 	var b := SiteKit.new(w, "Wayside_" + k); var d := SiteKit.new(w, "Wayside_%s_detail" % k); b.far = 300.0; d.far = 150.0; b.recolor = dress(k); d.recolor = b.recolor; var f := {w = w, b = b, d = d, fire = FIRE[k], glow = Mats.glow(FIRE[k], 1.0, 1.0, false), k = k}
 	var keep := []; for q: Array in Domains.LANDS[k].stops: keep.append([Vector2(q[0], q[1]), 29.0])
 	for q: Array in Domains.LANDS[k].hunts: keep.append([Vector2(q[0], q[1]), 22.0])
-	var t := Domains.town(k); keep.append([Vector2(t.x, t.z), 31.0]); for id: String in Terrain.PATH_HALLS: keep.append([Terrain.PATH_HALLS[id].pos, 60.0])
+	var t := Domains.town(k); keep.append([Vector2(t.x, t.z), 31.0]); keep.append([Vector2(DOOR[k][0], DOOR[k][1]), 13.0]); for id: String in Terrain.PATH_HALLS: keep.append([Terrain.PATH_HALLS[id].pos, 60.0])
 	for id: String in ["blood", "fang"]: keep.append([Terrain.SECT_HOMES[id].pos, 60.0])
 	for l: Array in Domains.WATERS.values(): keep.append([l[0], l[2] * 0.4])
 	var put := []; var n := 0
@@ -357,6 +385,11 @@ static func folk(w: World) -> Array:
 			var who: Array = WALKERS[k]
 			for l: PackedVector2Array in legs: for s: float in [-0.9, 0.9]:
 				var q: Array = who[n % who.size()]; out.append({id = "walker_%s_%d" % [k, n], xf = _start(l), look = Cast.look(q[0], n), name = "%s %s" % [q[1], _surname(n * 3 + kn)], anim = "Idle", beat = l, side = s}); n += 1
+	for k: String in DOOR:   # two at the gate each land begins with
+		var t := door(k); for i in 2:
+			var p: Vector3 = t * Vector3(-3.4 if i else 3.4, 0, 3.2); var xf := Transform3D(t.basis, Vector3(p.x, Terrain.h(p.x, p.z) + 0.05, p.z)); var n := 20 + i; var post := "Idle_FoldArms" if i else "Idle"
+			if GUARDS.has(k): out.append({id = "townguard_%s_%d" % [k, n], xf = xf, look = Cast.look(GUARDS[k][0], n), name = "%s %s" % [GUARDS[k][1], _surname(n * 3)], anim = post, duty = {kind = GUARDS[k][0], lv = (int(Domains.LANDS[k].hunts[0][3]) - 1) * G.MINORS + 4 + i, all = true}})
+			else: out.append({id = "walker_%s_%d" % [k, n], xf = xf, look = Cast.look(k + ("_f" if i else "_m"), n, {sheathed = true}), name = "%s %s" % [{righteous = "Gate Warden", demonic = "Garden Watch", beast = "Horn-blower"}[k], _surname(n * 3 + k.length())], anim = post})
 	for k: String in Domains.AT:   # and at every stop someone sits, and someone trains
 		for i in range(2, 8):
 			var a := Domains.qi_at(k, i); var r := Domains.ring_at(k, i); var m := Domains.stop(k, i); var mid := Vector2(m.x, m.z); var qa := a + (a - mid).normalized().rotated(0.5) * 3.1 if a.distance_to(mid) > 1.0 else a + Vector2(3.1, 0.0); var qr := r + (r - mid).normalized().rotated(-0.7) * 4.4 if r.distance_to(mid) > 1.0 else r + Vector2(4.4, 0.0); var va := a - qa; var vr := r - qr

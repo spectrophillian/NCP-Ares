@@ -35,6 +35,8 @@ func _spots() -> Dictionary:   # name -> [position, camera yaw, pitch, height ab
 		out["far_" + k] = [o + inn * 70.0, yaw, -0.1, 0.3]; out["in_" + k] = [o + inn * 24.0, yaw, -0.1, 0.3]
 	for k: String in Domains.AT:   # the lands behind the sects: from the way in to each stop, looking at it: s_<path>_<n>
 		for i in range(2, 8): var e: Vector2 = Domains._at(k, i, 0.0, 26.0); var c: Vector2 = Domains._at(k, i, 0.0, 0.0); out["s_%s_%d" % [k, i]] = [e, atan2(e.x - c.x, e.y - c.y), -0.1, 0.3]
+	for i in Terrain.settlements().size(): var o: Vector2 = Terrain.settlements()[i].pos + Vector2(0, 30); out["v_%d" % i] = [o, 0.0, -0.1, 3.0]   # the settlements, and those behind the sects: v_<n>, v_<path>
+	for k: String in Domains.TOWNS: var e := Domains.town_at(k, 0.0, 36.0); var c := Domains.town_at(k, 0.0, 0.0); out["v_" + k] = [e, atan2(e.x - c.x, e.y - c.y), -0.1, 0.3]
 	return out
 
 ## Render time of the last frame; the improved build draws 3D in a view of its own, the original in the window.

@@ -55,7 +55,7 @@ func _sect_lands(m: Main, own: Array) -> void:
 	var p := m.player; var said := {}
 	for k: String in Domains.TOWNS:
 		var c := Domains.town(k); p.global_position = c + Vector3(0, 90, 0); await wait(0.2); var n: String = Domains.TOWNS[k][0]
-		var men: Array = m.npcs.filter(func(v): return v.id.contains("_%s_" % k) and (v.id.begins_with("townfolk") or v.id.begins_with("townguard") or v.id.begins_with("trains") or "_sits" in v.id)); check(n + " has people", men.size() >= 5, men.size())
+		var men: Array = m.npcs.filter(func(v): return v.id.contains("_%s_" % k) and (v.id.begins_with("townfolk") or v.id.begins_with("townguard") or v.id.begins_with("walker") or v.id.begins_with("trains") or "_sits" in v.id)); check(n + " has people", men.size() >= 5, men.size())
 		for v: Npc in men:
 			if v.beat.size(): continue
 			var at := v.global_position; p.global_position = at + Vector3(0, 60, 0); p.velocity = Vector3.ZERO; for i in 3: await get_tree().physics_frame
