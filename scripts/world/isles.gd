@@ -12,8 +12,9 @@ const FIRST := 4          # the step of the first isle: Spirit Severing for the 
 const LASTING := [4, 6]   # these two sets never go: landmarks of the valley's sky
 const SPAN := 78.0        # from the middle of a cultivation isle to its hunting isle's: some 32 m of open air under the bridge
 ## Where the sets float (the cultivation isle's middle; the hunting isle lies SPAN to the east), each clear of the
-## peaks and of the others. The first two belong to the lasting sets, the rest are taken in turn.
-const BERTHS := [Vector3(140, 210, 186), Vector3(138, 210, -78), Vector3(-196, 222, -98), Vector3(-238, 206, 166),
+## peaks and of the others. The first two belong to the lasting sets and lie on opposite sides of the valley, the rest are
+## taken in turn. What each looks like: SkyIsle.theme.
+const BERTHS := [Vector3(140, 210, 186), Vector3(-268, 240, -206), Vector3(138, 214, -78), Vector3(-238, 206, 166),
 	Vector3(-62, 236, 246), Vector3(-66, 216, -296), Vector3(-330, 230, 26)]
 
 static var live := {}     # step -> {root, arr, tz, sz, sign, pk}
@@ -153,15 +154,16 @@ static func _build(w: World, t: int) -> void:
 	var fine: SiteKit = null
 	if remake:
 		fine = SiteKit.new(root, "Detail"); fine.far = 170.0; fine.live = true; (b as SiteKit).live = true
-		if not on_ground(t): fine.recolor = SkyIsle.dress(col); (b as SiteKit).recolor = fine.recolor
+		if not on_ground(t): fine.recolor = SkyIsle.dress_of(t, col); (b as SiteKit).recolor = fine.recolor
 	var ground := on_ground(t)
 	var hc := hunt_spot(t)
 	if not ground and remake:
-		SkyIsle.rock(b, c, 24.0, SkyIsle.turf(), col, r * 2)
-		SkyIsle.rock(b, hc, 22.0, SiteKit.tone("stony_dirt_path", 3.0, Color(1.15, 1.1, 1.06), "skydirt", 0.6, 0.0), Color("ff7a4a"), r * 2 + 1)
-		SkyIsle.span(b, fine, c + Vector3(21.5, 0.02, 0), hc + Vector3(-19.5, 0.02, 0), col, r)   # flush with both tops: there is no step-up
-		SkyIsle.cult(w, b, fine, c, col)
-		SkyIsle.hunt(b, fine, hc, col, r)
+		var look := SkyIsle.theme(t); var storm := look == "storm"; if storm: col = StormIsle.VIOLET
+		SkyIsle.rock(b, c, 24.0, SkyIsle.turf(), col, r * 2, 1.4 if storm else 1.0)   # (the storm's is a fang)
+		SkyIsle.rock(b, hc, 22.0, SiteKit.tone("stony_dirt_path", 3.0, Color(0.6, 0.56, 0.62) if storm else Color(1.15, 1.1, 1.06), "stormdirt" if storm else "skydirt", 0.6, 0.0), Color("d060ff") if storm else Color("ff7a4a"), r * 2 + 1, 1.3 if storm else 1.0)
+		SkyIsle.span(b, fine, c + Vector3(21.5, 0.02, 0), hc + Vector3(-19.5, 0.02, 0), col, r, storm)   # flush with both tops: there is no step-up
+		if storm: StormIsle.cult(w, b, fine, c, col); StormIsle.hunt(b, fine, hc, col, r)
+		else: SkyIsle.cult(w, b, fine, c, col, look); SkyIsle.hunt(b, fine, hc, col, r)
 	elif not ground:
 		var rock := Mats.pbr("cliff_side", 2.0, Color("9a948a")); var top := Mats.pbr("monastery_stone_floor", 3.0, Color("c8c2b6"))
 		_rock(b, c, 24.0, rock, top, r * 2)
@@ -192,7 +194,7 @@ static func _build(w: World, t: int) -> void:
 	# the qi array (World._array adds its nodes to the world: move them onto the isle)
 	var n0 := w.get_child_count()
 	var bname := title(t); var br := Tiers.req(t, true)
-	w._array(c + Vector3(8.0, 0.0, -4.0), 5.0, t, col, bname, Grounds.look("at_" + vista_of(t).kind if ground else "sky"))
+	w._array(c + Vector3(8.0, 0.0, -4.0), 5.0, t, col, bname, Grounds.look("at_" + vista_of(t).kind if ground else ("storm" if remake and SkyIsle.theme(t) == "storm" else "sky")))
 	var arr: Dictionary = w.arrays[-1]
 	for i in range(w.get_child_count() - 1, n0 - 1, -1):
 		var ch := w.get_child(i)

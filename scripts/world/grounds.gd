@@ -121,6 +121,7 @@ static func look(id: String) -> Dictionary:
 		"glade": return {rim = st.call(Color(0.82, 0.95, 0.66), 0.7, "mossy_stone_wall", 2.4), tint = Color(0.72, 0.84, 0.58), grime = 0.9, dark = Color("2c4630"), light = Color("dde4c0")}
 		"font": return {rim = st.call(Color(0.42, 0.34, 0.36)), tint = Color(0.52, 0.42, 0.44), motif = 3, dark = Color("22080c"), light = Color("a01c24")}
 		"sky": return {rim = st.call(Color(1.5, 1.58, 1.62), 0.4), tint = Color(1.2, 1.26, 1.3), grime = 0.4, dark = Color("4a7a90"), light = Color("ffffff")}
+		"storm": return {rim = StormIsle.copper(), tint = Color(0.5, 0.5, 0.64), motif = 3, dark = Color("1c1030"), light = Color("a884ff")}
 		"righteous": return {rim = st.call(Color(1.4, 1.38, 1.26), 0.4), tint = Color(1.16, 1.12, 1.0), grime = 0.4, motif = 1, dark = Color("4a7090"), light = Color("fff0c0")}
 		"demonic": return {rim = st.call(Color(0.4, 0.32, 0.42)), tint = Color(0.5, 0.4, 0.54), motif = 3, dark = Color("1a0820"), light = Color("a860d8")}
 		"beast": return {rim = st.call(Color(0.95, 0.8, 0.58), 0.6, "wood_floor_worn", 1.6), tex = "wood_floor_worn", scale = 2.2, tint = Color(1.1, 0.86, 0.6), motif = 4}

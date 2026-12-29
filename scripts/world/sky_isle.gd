@@ -24,6 +24,29 @@ static func dress(col: Color) -> Dictionary:
 		surf.call("paper"): lamp, surf.call("wick"): lamp, surf.call("lattice"): Mats.glow(Color("e8c890"), 0.75, 1.0, false),
 	}
 
+## The looks the floating pairs take in turn, so that no two near each other are alike. Spirit Severing Isle is the jade garden,
+## Tribulation Crossing Isle the storm (storm_isle.gd); those that come and go with your realm start with the autumn one.
+static func theme(t: int) -> String:
+	var i := (t - Isles.FIRST) / 2
+	return ["jade", "storm"][i] if i < 2 else ["autumn", "frost", "jade", "storm"][(i - 2) % 4]
+## The two trees (kind, tint, how much of it) each garden isle has twice.
+const WOODS := {jade = [["pine", Color.WHITE, 0.0], ["blossom", Color(1.75, 1.05, 1.3), 0.92]], autumn = [["blossom", Color(1.75, 0.42, 0.1), 1.0], ["blossom", Color(1.8, 0.95, 0.16), 1.0]], frost = [["pine", Color(1.5, 1.75, 1.9), 0.8], ["blossom", Color(1.9, 1.95, 2.1), 0.95]]}
+static func dress_of(t: int, col: Color) -> Dictionary:
+	var k := theme(t)
+	if k == "storm": return StormIsle.dress(col)
+	var out := dress(col); var surf := SiteKit.PIECE._surface; var rock_ := SiteKit.crag_rock(); var vine := SiteKit.tone("leafy_grass", 1.6, Color(0.62, 0.78, 0.45), "vine", 0.4, 0.0)
+	if k == "autumn":   # amber glaze, vermilion posts, sandstone, under maples
+		var tile := SiteKit.tone("grey_roof_tiles", 2.2, Color(1.6, 1.05, 0.5), "autumn", 0.4, 0.0); var sand := SiteKit.tone("monastery_stone_floor", 3.0, Color(1.36, 1.2, 0.98), "autumn", 0.4, 0.0)
+		out.merge({surf.call("tile"): tile, Mats.roof(): tile, Mats.lacquer(): SiteKit.tone("wood_floor_worn", 2.0, Color(1.3, 0.34, 0.2), "autumn", 0.3, 0.0), surf.call("trim"): SiteKit.tone("wood_floor_worn", 1.75, Color(0.45, 0.62, 0.5), "autumn", 0.4, 0.0),
+			Mats.court_floor(): sand, Mats.stone(): sand, Mats.wall_stone(): SiteKit.tone("mossy_stone_wall", 2.6, Color(1.35, 1.18, 0.94), "autumn", 0.5, 0.0), rock_: SiteKit.tone("cliff_side", 5.0, Color(1.12, 0.92, 0.74), "autumn", 0.5, 0.0),
+			turf(): SiteKit.tone("leafy_grass", 3.0, Color(1.16, 0.9, 0.46), "autumnturf", 0.5, 0.0), vine: SiteKit.tone("leafy_grass", 1.6, Color(1.15, 0.48, 0.24), "autumnvine", 0.4, 0.0)}, true)
+	elif k == "frost":   # snow on everything, ice-blue glaze
+		var tile := SiteKit.tone("grey_roof_tiles", 2.2, Color(1.3, 1.55, 1.75), "frost", 0.3, 0.0); var ice := SiteKit.tone("monastery_stone_floor", 3.0, Color(1.3, 1.5, 1.7), "frost", 0.3, 0.0)
+		out.merge({surf.call("tile"): tile, Mats.roof(): tile, Mats.lacquer(): SiteKit.tone("wood_floor_worn", 2.0, Color(0.42, 0.52, 0.7), "frost", 0.3, 0.0), surf.call("gold"): SiteKit.tone("monastery_stone_floor", 0.65, Color(1.3, 1.45, 1.6), "frostsilver", 0.3, 0.0),
+			Mats.court_floor(): ice, Mats.stone(): ice, Mats.wall_stone(): SiteKit.tone("mossy_stone_wall", 2.6, Color(1.2, 1.4, 1.6), "frost", 0.4, 0.0), rock_: SiteKit.tone("cliff_side", 5.0, Color(1.05, 1.4, 1.8), "frost", 0.4, 0.0),
+			turf(): SiteKit.snow(), vine: SiteKit.snow()}, true)
+	return out
+
 ## A mountain top torn loose: a flat crown at c, ledges and clefts below it narrowing to a point, spurs, drifting stones,
 ## crystal in its roots. `turf` covers the crown and spills over the lip. All of it but the small stones is solid.
 static func rock(b: SiteKit, c: Vector3, rad: float, turf: Material, col: Color, seed: int, thin := 1.0) -> void:
@@ -66,33 +89,35 @@ static func rock(b: SiteKit, c: Vector3, rad: float, turf: Material, col: Color,
 		b.lump(c + _dir(a) * rad * 0.975 + Vector3(0, 0.05, 0), Vector3(rng.randf_range(1.4, 2.6), rng.randf_range(0.9, 1.7), rng.randf_range(1.2, 2.2)), seed * 17 + i, stone, turf, 7)
 
 ## A spring on the isle and the brook it sends over the edge at angle a: one sheet of water from the pond to where it is spray.
-static func waterfall(b: SiteKit, c: Vector3, rad: float, a: float, drop: float, width := 2.6) -> void:
+static func waterfall(b: SiteKit, c: Vector3, rad: float, a: float, drop: float, width := 2.6, look := Cataract.CLEAR) -> void:
 	var e := _dir(a); var side := e.cross(Vector3.UP); var pool := c + e * (rad - 5.2) + Vector3(0, 0.07, 0); var hw := width * 0.5; var bed := SiteKit.tone("monastery_stone_floor", 1.8, Color(0.42, 0.46, 0.44), "skybed", 0.9, 0.0); var stone := SiteKit.crag_rock()
 	var shore := func(t: float) -> float: return 2.3 * (1.0 + 0.15 * sin(t * 2.0 + 0.7) + 0.09 * sin(t * 5.0 + 2.0)) + 0.8 * pow(maxf(cos(t - a), 0.0), 5.0)   # drawn out towards its outlet
 	var ground := []; for y: float in [-0.5, -0.04]: ground.append(PackedVector3Array(range(26).map(func(i: int) -> Vector3: return pool + _dir(i * TAU / 26.0) * (float(shore.call(i * TAU / 26.0)) + 0.25) + Vector3(0, y, 0))))
 	b.skin(ground, bed); b.box(Vector3(width * 1.25, 0.5, 4.4), c + e * (rad - 1.75) - Vector3(0, 0.22, 0), bed, atan2(e.x, e.z), false)
 	var lip := c + e * (rad + 0.35) + Vector3(0, 0.02, 0); var line := [c + e * (rad - 3.9) + Vector3(0, 0.08, 0), c + e * (rad - 2.4) + side * 0.12 + Vector3(0, 0.08, 0), c + e * (rad - 1.0) - side * 0.08 + Vector3(0, 0.07, 0), lip]; var half := [hw * 1.5, hw * 0.92, hw * 0.8, hw * 0.95]
 	for p: Vector3 in Cataract.leap(lip, e, 1.7, drop): line.append(p); half.append(hw * lerpf(0.95, 1.7, (lip.y - p.y) / drop))
-	Cataract.pond(b.root, pool, shore, c + e * (rad - 3.9), 0.0, Cataract.CLEAR, {far = 420.0}); Cataract.pour(b.root, line, half, Cataract.CLEAR, {fray = 0.6, from = 1.2, lift = 0.012})
+	Cataract.pond(b.root, pool, shore, c + e * (rad - 3.9), 0.0, look, {far = 420.0}); Cataract.pour(b.root, line, half, look, {fray = 0.6, from = 1.2, lift = 0.012})
 	for i in 15:   # stones round the pond and along the brook, the largest where it goes over
 		var t := a + 0.42 + (TAU - 0.84) * i / 14.0; b.lump(pool + _dir(t) * (float(shore.call(t)) + 0.2) + Vector3(0, 0.05, 0), Vector3(0.75 + 0.35 * (i % 3), 0.45 + 0.2 * (i % 2), 0.7 + 0.2 * (i % 4)), 50 + i, stone, null, 8)
 	for s: float in [-1.0, 1.0]:
 		for q: Array in [[3.0, 0.7, 0.5], [1.9, 0.8, 0.55], [0.9, 1.2, 0.8]]: b.lump(c + e * (rad - q[0]) + side * s * (hw * 0.85 + q[1] * 0.5) + Vector3(0, 0.1, 0), Vector3(q[1] * 1.25, q[2], q[1] * 1.4), 80 + int(q[0] * 10.0) + int(s), stone, null, 9)
 		b.lump(c + e * (rad + 0.5) + side * s * (hw + 0.75) - Vector3(0, 0.45, 0), Vector3(1.9, 1.7, 2.0), 95 + int(s), stone, turf(), 10)
 
-static var _cloud_mat: StandardMaterial3D
+static var _cloud_mats := {}
+const FAIR := Color(0.74, 0.79, 0.8, 0.34)
 ## Cloud lying against the isle's roots: a few soft cards, drawn as one.
-static func clouds(b: SiteKit, c: Vector3, rad: float, seed: int, count := 12) -> void:
+static func clouds(b: SiteKit, c: Vector3, rad: float, seed: int, count := 12, tint := FAIR) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = seed; var out := []
 	for i in count:
 		var a := i * TAU / count + rng.randf_range(-0.2, 0.2); var w := rad * rng.randf_range(0.6, 1.05)
 		var tall := rng.randf_range(0.24, 0.36); out.append([c + _dir(a) * rad * rng.randf_range(0.75, 1.15) + Vector3(0, -rad * rng.randf_range(0.24, 0.5), 0), w, tall])
-	cards(b, out)
+	cards(b, out, tint)
 ## Soft cards of cloud: [middle, width, height against width].
-static func cards(b: SiteKit, puffs: Array) -> void:
+static func cards(b: SiteKit, puffs: Array, tint := FAIR) -> void:
+	var _cloud_mat: StandardMaterial3D = _cloud_mats.get(tint)
 	if _cloud_mat == null:
-		_cloud_mat = StandardMaterial3D.new(); _cloud_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _cloud_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_cloud_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; _cloud_mat.billboard_keep_scale = true; _cloud_mat.albedo_texture = World._soft_tex(); _cloud_mat.albedo_color = Color(0.74, 0.79, 0.8, 0.34)
+		_cloud_mat = StandardMaterial3D.new(); _cloud_mats[tint] = _cloud_mat; _cloud_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _cloud_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_cloud_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; _cloud_mat.billboard_keep_scale = true; _cloud_mat.albedo_texture = World._soft_tex(); _cloud_mat.albedo_color = tint
 		_cloud_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA; _cloud_mat.distance_fade_min_distance = 4.0; _cloud_mat.distance_fade_max_distance = 22.0
 	var q := QuadMesh.new(); q.size = Vector2.ONE; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = q; mm.instance_count = puffs.size()
 	for i in puffs.size():
@@ -109,7 +134,7 @@ static func hoop(b: SiteKit, p: Vector3, B: Basis, r: float, w: float, mat: Mate
 
 ## The cultivation isle: a retreat hall, a pavilion, a moon gate at the bridge, gardens, a spring falling into the sky.
 ## Kept clear of the array (+8, -4) and the training ring (-10, +6).
-static func cult(w: World, b: SiteKit, d: SiteKit, c: Vector3, col: Color) -> void:
+static func cult(w: World, b: SiteKit, d: SiteKit, c: Vector3, col: Color, look := "jade") -> void:
 	var jade := Mats.stone(); var edge := Mats.wall_stone(); var gold := SiteKit.PIECE._surface("gold")
 	b.turn(c + Vector3(8.0, 0, -4.0), [[-0.1, 8.4], [0.03, 8.4]], jade, 36)
 	b.ring(c + Vector3(8.0, 0.045, -4.0), 7.9, 8.45, edge, 0.1, 36)
@@ -140,8 +165,8 @@ static func cult(w: World, b: SiteKit, d: SiteKit, c: Vector3, col: Color) -> vo
 		bush.append([p, Vector3(1.5, 1.0, 1.4), a])
 	Landmarks.bushes(d.root, bush, 90.0)
 	if w.flora:
-		for q: Array in [["pine", Vector3(-9.0, 0, 18.4), 0.6, Color.WHITE, 0.0], ["blossom", Vector3(15.2, 0, 13.6), 0.62, Color(1.75, 1.05, 1.3), 0.92], ["pine", Vector3(-18.4, 0, -4.4), 0.55, Color.WHITE, 0.0], ["blossom", Vector3(9.4, 0, -18.0), 0.55, Color(1.75, 1.05, 1.3), 0.92]]:
-			var tr := w.flora.tree(q[0], c + q[1], q[2], q[3], q[4])
+		for q: Array in [[0, Vector3(-9.0, 0, 18.4), 0.6], [1, Vector3(15.2, 0, 13.6), 0.62], [0, Vector3(-18.4, 0, -4.4), 0.55], [1, Vector3(9.4, 0, -18.0), 0.55]]:
+			var wood: Array = WOODS[look][q[0]]; var tr := w.flora.tree(wood[0], c + q[1], q[2], wood[1], wood[2])
 			if tr: tr.reparent(b.root)   # goes when the isle goes
 
 ## A six-posted pavilion with benches between the posts, open to the north. (Builder's own opens to the south-east.)
@@ -185,7 +210,7 @@ static func hunt(b: SiteKit, d: SiteKit, c: Vector3, col: Color, seed: int) -> v
 
 ## The bridge between the two isles: a long, low arch of jade you can stroll across, with lamps along its railings and
 ## gilded ribs beneath. A stone that never fell carries the middle of it.
-static func span(b: SiteKit, d: SiteKit, a: Vector3, z: Vector3, col: Color, seed: int) -> void:
+static func span(b: SiteKit, d: SiteKit, a: Vector3, z: Vector3, col: Color, seed: int, storm := false) -> void:
 	var arch := 2.6; var w := 4.8; var gold := SiteKit.PIECE._surface("gold"); var stone := SiteKit.crag_rock()
 	b.bridge(a, z, w, arch)
 	var at := func(t: float) -> Vector3: return a.lerp(z, t) + Vector3(0, sin(t * PI) * arch, 0)
@@ -198,7 +223,11 @@ static func span(b: SiteKit, d: SiteKit, a: Vector3, z: Vector3, col: Color, see
 		for i in 5:   # lamps on the railing posts, lit all the way across
 			var p: Vector3 = at.call((i + 0.5) / 5.0) + e * (w * 0.5 - 0.12)
 			d.turn(p, [[0.7, 0.24], [0.9, 0.3], [1.0, 0.14], [1.9, 0.1], [2.0, 0.26]], Mats.wall_stone(), 8); d.fire(p + Vector3(0, 1.95, 0), 0.34, col, 0.0)
-		for i in 4:   # silk between them, stirring over the drop
+		if storm:   # iron chains from pylon to pylon instead of silk
+			for q: Array in [[a, 1.0], [z, -1.0]]:
+				var foot: Vector3 = q[0] + Vector3(q[1] * 0.6, 0, s * (w * 0.5 + 0.7)); b.turn(foot, [[-1.2, 0.8], [0.5, 0.75], [0.7, 0.5], [5.2, 0.34], [5.4, 0.55], [5.8, 0.1]], SiteKit.PIECE._surface("iron"), 7)
+				b.chain(foot + Vector3(0, 5.1, 0), (at.call(0.5) as Vector3) + e * (w * 0.5 + 0.2) + Vector3(0, 1.0, 0), 1.6, SiteKit.PIECE._surface("iron"), 1.1, 0.22)
+		for i in (0 if storm else 4):   # silk between them, stirring over the drop
 			var p: Vector3 = at.call((i + 1.0) / 5.0) + e * (w * 0.5 + 0.1)
 			d.box(Vector3(0.9, 1.5, 0.04), p + Vector3(0, -0.75, 0), SiteKit.PIECE._surface("silk"), 0.0, false); d.box(Vector3(1.0, 0.1, 0.1), p + Vector3(0, 0.0, 0), gold, 0.0, false)
 		for p: Vector3 in [a, z]: d.path_light(p + Vector3(-1.2 if p == a else 1.2, 0, s * 3.4), 1.25, col)
@@ -206,7 +235,7 @@ static func span(b: SiteKit, d: SiteKit, a: Vector3, z: Vector3, col: Color, see
 	b.turn(m, [[-3.4, 1.5], [-3.0, 1.3], [-1.4, 1.1], [-0.6, 1.9]], Mats.wall_stone(), 8)
 	b.crag(m + Vector3(0, -3.1, 0), 3.6, -9.0, seed * 11 + 3, stone); b.lump(m + Vector3(0, -3.3, 0), Vector3(4.0, 0.9, 3.8), seed, stone, turf(), 9)
 	for i in 5: b.lump(m + _dir(i * 1.3 + 0.4) * (4.6 + i * 0.5) + Vector3(0, -5.0 - i * 1.1, 0), Vector3(0.7, 1.1, 0.7), seed * 3 + i, stone, null, 6)
-	clouds(b, m + Vector3(0, -3.0, 0), 8.0, seed + 2, 5)
+	clouds(b, m + Vector3(0, -3.0, 0), 8.0, seed + 2, 5, StormIsle.STORM_CLOUD if storm else FAIR)
 
 ## The training ring's posts: jade stubs with a light in the cap.
 static func ring_post(b: SiteKit, p: Vector3, cap: Material, stone: Material = null) -> void:

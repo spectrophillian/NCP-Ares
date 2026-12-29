@@ -16,9 +16,12 @@ func _places() -> Dictionary:
 			altar = [Vector3(-7.5, 2.4, 5.5), Vector3(2.5, 3.4, -4)], temple = [Vector3(1.8, 2.8, -3.2), Vector3(8.6, 4.6, -16.5)], idol = [Vector3(6.6, 2.7, -10.2), Vector3(8.6, 4.2, -17.5)], side = [Vector3(-20, 4, 20), Vector3(0, 3, 0)], back = [Vector3(28, 12, -26), Vector3(6, 3, -10)], font = [Vector3(-4, 4, -12), Vector3(-11, 1.5, -26)]}],
 		isles = [Isles.spot(4), {far = [Vector3(-46, 16, 58), Vector3(22, -4, 0)], air = [Vector3(-22, 26, 34), Vector3(6, -1, -2)], hall = [Vector3(6, 3, 6), Vector3(-4, 4, -15)], pavilion = [Vector3(-9, 3.4, 4), Vector3(4, 3, 15)],
 			gate = [Vector3(3, 3, 3), Vector3(20, 4, 0)], bridge = [Vector3(28, 12, 34), Vector3(42, -3, 0)], deck = [Vector3(23.5, 2.2, 0.6), Vector3(60, -1, 0)], hunt = [Vector3(62, 0.4, 3), Vector3(84, -2, 0)], huntair = [Vector3(106, 18, 26), Vector3(78, -4, 0)], pair = [Vector3(30, 26, 92), Vector3(38, -6, 0)], under = [Vector3(-20, -26, 40), Vector3(10, -8, 0)]}],
+		storm = [Isles.spot(6), {far = [Vector3(-46, 16, 58), Vector3(22, -4, 0)], air = [Vector3(-24, 24, 32), Vector3(4, 0, -4)], hall = [Vector3(4, 3, 8), Vector3(2, 5, -16)], gate = [Vector3(3, 3, 3), Vector3(20, 4, 0)], ring = [Vector3(2, 3.4, 4), Vector3(-15, 1, 10)], stone = [Vector3(3, 2.6, 5), Vector3(5, 2.4, 15)],
+			bridge = [Vector3(28, 12, 34), Vector3(42, -3, 0)], hunt = [Vector3(62, 0.4, 3), Vector3(84, 1, -4)], huntair = [Vector3(106, 18, 26), Vector3(78, 0, -4)], pair = [Vector3(30, 26, 92), Vector3(38, -6, 0)], under = [Vector3(-20, -26, 40), Vector3(10, -8, 0)], sect = [Vector3(268, -190, 60), Vector3(38, -6, 0)]}],
 		terrace = [Vector3(120, 96, -150), {far = [Vector3(-34, 4, 34), Vector3(0, -4, 0)], air = [Vector3(16, 14, 20), Vector3(0, 0, 0)], on = [Vector3(-9, 2.2, 5), Vector3(4, 3, -4)]}],
 		sect = [Vector3(0, Terrain.SECT_H + 0.15, -175), {hall = [Vector3(5, 4, 34), Vector3(0, 9, -20)], gate = [Vector3(3, 4, 40), Vector3(0, 8, 72)], garden = [Vector3(16, 4, 14), Vector3(30, 4, -14)], air = [Vector3(50, 34, 60), Vector3(0, 0, -5)]}],
 	}
+	for i: int in [8, 10]: out["isle%d" % i] = [Isles.spot(i), out.isles[1]]   # with build=8,10
 	# every training and cultivation ground: from the air and from a walker's height
 	var g := {yard = Vector2(24, -122), ford = Vector2(-28.3, 7.5), ember = Vector2(94, 102.8), scorch = Vector2(-223.5, 279), frost = Vector2(36, 278), glade = Vector2(234.7, -52.3), font = Vector2(194, 125.3), camp = Terrain.CAMP}
 	for t in Terrain.settlements(): g[(t.n as String).get_slice(" ", 0).to_lower()] = t.pos
@@ -102,7 +105,8 @@ func _ready() -> void:
 	var places := _places()
 	var names: Array = args.places.split(",") if args.has("places") else places.keys()
 	var only: Array = args.only.split(",") if args.has("only") else []
-	for r in Isles.LASTING: if not Isles.live.has(r) and ("isles" in names or "terrace" in names): Isles._build(m.world, r)
+	for r in str(args.get("build", "")).split(",", false): Isles._build(m.world, int(r))
+	for r in Isles.LASTING: if not Isles.live.has(r) and ("isles" in names or "storm" in names or "terrace" in names): Isles._build(m.world, r)
 	for r in range(Isles.FIRST, Isles.FIRST + 14): if Isles.on_ground(r) and "r_" + Isles.vista_of(r).kind in names and not Isles.live.has(r): Isles._build(m.world, r)
 	for n: String in names:
 		var c: Vector3 = places[n][0]; var first := true
