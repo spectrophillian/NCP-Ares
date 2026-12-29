@@ -68,7 +68,7 @@ func build(progress: Callable) -> void:
 	progress.call(0.55, "Carving the great sights")
 	await get_tree().process_frame
 	await Vistas.build(self)
-	if valley_remake: RiverEnds.build(self); Grounds.build(self)
+	if valley_remake: RiverEnds.build(self); Grounds.build(self); LandSites.build(self)
 	folk = Outlands.folk_of(self) + Outlands.path_folk(self) + LongWall.folk()
 	print("outlands in %d ms" % (Time.get_ticks_msec() - to))
 	_mist()

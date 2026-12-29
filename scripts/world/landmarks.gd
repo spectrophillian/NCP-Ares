@@ -263,7 +263,7 @@ static func cascade(b: SiteKit, line: Array, side: Vector3, w0: float, w1: float
 
 static var _still := {}
 ## The surface of a lake, in the river's own water.
-static func sheet(w: World, b: SiteKit, kind: String, deep: Color, shallow: Color, sky: Color) -> void:
+static func sheet(w: World, b: SiteKit, kind: String, deep: Color, shallow: Color, sky: Color, murk := 1.0) -> void:
 	var q: Dictionary = lakes.filter(func(l): return l.kind == kind)[0]; var f: Dictionary = frames[kind]; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var R := int(q.r / 4.0)
 	for i in range(-R, R):
 		for j in range(-R, R):
@@ -273,7 +273,8 @@ static func sheet(w: World, b: SiteKit, kind: String, deep: Color, shallow: Colo
 			var c := []
 			for e: Vector2 in [Vector2(0, 0), Vector2(4, 0), Vector2(4, 4), Vector2(0, 4)]: var g: Vector2 = f.ax * (i * 4.0 + e.x) + f.az * (j * 4.0 + e.y); c.append(Vector3(g.x, 0, g.y))
 			for k: int in [0, 1, 2, 0, 2, 3]: st.set_normal(Vector3.UP); st.add_vertex(c[k])
-	var m: ShaderMaterial = w.water_mat.duplicate(); m.set_shader_parameter("deep", deep); m.set_shader_parameter("shallow", shallow); m.set_shader_parameter("sky_col", sky); m.set_shader_parameter("speed", 0.14)
+	var m: ShaderMaterial = w.water_mat.duplicate(); m.set_shader_parameter("deep", deep); m.set_shader_parameter("shallow", shallow); m.set_shader_parameter("sky_col", sky); m.set_shader_parameter("speed", 0.14); m.set_shader_parameter("murk", murk)
+	if murk > 1.0: m.set_shader_parameter("flecks", 0.12); m.set_shader_parameter("foam", Vector3(0.05, 0.04, 0.06))
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = m; mi.position = Vector3(f.p.x, q.y, f.p.y); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; b.root.add_child(mi)
 
 ## An eight-sided roof with its corners swept up.

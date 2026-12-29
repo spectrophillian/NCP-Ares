@@ -46,6 +46,9 @@ func _places() -> Dictionary:
 		for i in L.hunts.size():
 			var q: Array = L.hunts[i]; var c := Vector3(q[0], Terrain.h(q[0], q[1]), q[1])
 			out["h_%s_%d" % [k, i]] = [c, {air = [Vector3(20, 20, 26), Vector3.ZERO], eye = [Vector3(24, 3.0, 6), Vector3(0, 1.8, 0)]}]
+	out["w_vale"] = [Vector3(115, 29.6, 1045), {air = [Vector3(-60, 34, -80), Vector3(0, 0, 0)], eye = [Vector3(-40, 4, -44), Vector3(10, 0, 4)]}]
+	out["w_abyss"] = [Vector3(-150, 15.4, -1035), {air = [Vector3(40, 60, -130), Vector3(0, -4, 0)], eye = [Vector3(6, 6, -100), Vector3(0, 0, 0)]}]
+	out["w_stream"] = [Vector3(-985, 50.8, 12), {air = [Vector3(70, 34, 60), Vector3(-20, 0, 0)], eye = [Vector3(8, 3.2, 11), Vector3(-40, 1, -8)], lip = [Vector3(130, 10, 50), Vector3(196, -6, 62)], fall = [Vector3(300, -24, 60), Vector3(200, -12, 63)], spring = [Vector3(-170, 17, -20), Vector3(-222, 9, -64)]}]
 	for v in Vistas.list(): out["r_" + v.kind] = [Vistas.ground(v), {air = [Vector3(4, 15, 24), Vector3(-1, 0, 0)]}]   # a realm's own grounds there
 	var sight := {righteous = {front = [Vector3(1.8, 3.2, 56), Vector3(0, 9, 0)], air = [Vector3(-46, 40, 62), Vector3(0, 6, -12)], court = [Vector3(-9, 3, 17), Vector3(3, 8, -20)], hall = [Vector3(9, 5.6, -11), Vector3(-3, 8, -30)], side = [Vector3(-33, 3, 14), Vector3(-14, 4, -10)], top = [Vector3(0, 95, 0.5), Vector3(0, 0, 0)]},
 		demonic = {front = [Vector3(1.8, 3.2, 52), Vector3(0, 9, 0)], air = [Vector3(-52, 44, 48), Vector3(0, 2, -14)], bridge = [Vector3(1, 2.2, 14), Vector3(2, 8, -20)], isle = [Vector3(6, 3.4, 2), Vector3(1, 8, -24)], terrace = [Vector3(-9, 4, 2), Vector3(-24, 2, -6)], top = [Vector3(0, 100, -11.5), Vector3(0, 0, -12)]},

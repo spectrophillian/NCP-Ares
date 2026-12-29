@@ -306,6 +306,9 @@ static func water(x: float, z: float) -> float:
 		if absf(x - q.p.x) > q.r or absf(z - q.p.y) > q.r: continue
 		var l := Landmarks.local(Landmarks.frames[q.kind], Vector2(x, z))
 		if Landmarks.shore(q.kind, l.x, l.y) < 0.5: return q.y
+	if x < -776.0:
+		var s := Domains.stream_at(Vector2(x, z))
+		if s.x < Domains.STREAM_W: return s.y
 	return WATER
 
 static func normal(x: float, z: float) -> Vector3:
@@ -354,7 +357,7 @@ static func _splat_row(iz: int, n2: FastNoiseLite) -> void:
 			for t in towns_: road = maxf(road, 0.8 * (1.0 - _ss(t.r * 0.55, t.r * 0.95, p.distance_to(t.pos))))
 			for c: Vector2 in courts: paved = maxf(paved, 1.0 - _ss(RIVAL_R * 0.7, RIVAL_R * 0.82, p.distance_to(c)))
 			if not World.valley_remake: for v in Vistas.list(): paved = maxf(paved, 1.0 - _ss(Vistas.R * 0.75, Vistas.R * 0.9, p.distance_to(v.pos)))
-			river = maxf(river, Landmarks.strand(p)); paved *= 1.0 - river
+			river = maxf(river, maxf(Landmarks.strand(p), Domains.strand(p))); paved *= 1.0 - river
 			if r < 1060.0:
 				road = maxf(road, LongWall.trodden(p))
 				if Landmarks.barren(p): forest = 0.0; river = maxf(river, 0.62)   # the stone forest: gravel and bare rock

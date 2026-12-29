@@ -152,16 +152,22 @@ static func carve(p: Vector2, h: float, near: Array) -> float:
 				h = lerpf(PIT_Y, WATERS.abyss[1] + 1.5, smoothstep(PIT_R, PIT_R + 4.6, d)); if d > 35.0: h = lerpf(h, WATERS.abyss[1] + 0.3, smoothstep(35.0, RIM_R - 1.0, d))
 	return h
 
-static func _stream(p: Vector2, h: float) -> float:
-	if p.x > -776.0 or p.x < -1222.0: return h
+## The red stream at p: metres to the middle of its course, and the height of its water there (x is INF far from it).
+static func stream_at(p: Vector2) -> Vector2:
+	if p.x > -776.0 or p.x < -1222.0 or p.y < -75.0 or p.y > 100.0 or not on(): return Vector2(INF, 0.0)
 	var best := INF; var y := 0.0
 	for i in STREAM.size() - 1:
 		var a := Vector2(STREAM[i][0], STREAM[i][1]); var ab := Vector2(STREAM[i + 1][0], STREAM[i + 1][1]) - a; var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0); var d := p.distance_to(a + ab * t)
 		if d < best: best = d; y = lerpf(STREAM[i][2], STREAM[i + 1][2], t)
-	if p.x > -792.0: best = maxf(best, (p.x + 787.0) * 3.0 if p.x > -787.0 else 0.0)   # it ends at the lip of the fall
-	if best > STREAM_W + 13.0: return h
-	if best < STREAM_W: return y - 0.1 - 0.5 * (1.0 - best * best / (STREAM_W * STREAM_W))
-	return lerpf(y + 0.25, h, smoothstep(STREAM_W, STREAM_W + 13.0, best))
+	if p.x > -787.0: best = maxf(best, (p.x + 787.0) * 3.0)   # it ends at the lip of the fall
+	return Vector2(best, y)
+static func _stream(p: Vector2, h: float) -> float:
+	var q := stream_at(p)
+	if q.x > STREAM_W + 13.0: return h
+	if q.x < STREAM_W: return q.y - 0.1 - 0.8 * (1.0 - q.x * q.x / (STREAM_W * STREAM_W))
+	return lerpf(q.y + 0.25, h, smoothstep(STREAM_W, STREAM_W + 13.0, q.x))
+## How much of the ground at p is gravel: the bed and banks of the red stream.
+static func strand(p: Vector2) -> float: return 1.0 - smoothstep(STREAM_W + 0.4, STREAM_W + 3.0, stream_at(p).x)
 
 ## The cliff behind the Blood River's hall, over which its stream falls (q: in the sect's own frame, y0: the court's height).
 static func fall_cliff(q: Vector2, h: float, y0: float) -> float:
