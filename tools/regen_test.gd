@@ -43,7 +43,7 @@ func kills(p: Player, d: Node) -> void:
 			else: check("%s on the demonic path" % kind, x >= 0.0 and x <= 6.0, x)
 	G.path = ""
 	check("mission renown", is_equal_approx(G.mission_rep({merit = 3}), 75.0), G.mission_rep({merit = 3}))
-	for r: Array in [[0, 1.0], [1, 1.01], [10, 1.1], [1000, 11.0]]:
+	for r: Array in [[0, 1.0], [1, 1.01], [10, 1.1], [299, 3.99]]:
 		G.lvl = r[0] * 9; check("realm %d: renown x%.3f" % r, is_equal_approx(G.kill_renown("bandit"), 5.0 * r[1]) and is_equal_approx(G.mission_rep({merit = 3}), 75.0 * r[1]), "bandit %.3f, mission %.2f, guard %.0f" % [G.kill_renown("bandit"), G.mission_rep({merit = 3}), G.kill_renown("guard")])
 	for r: Array in [[0, 1.0], [1, 1.5], [10, 6.0]]:
 		G.lvl = r[0] * 9; G.rep = 0.0; G.on_innocent("innocent")

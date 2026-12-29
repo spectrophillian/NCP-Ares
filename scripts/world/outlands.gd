@@ -293,6 +293,9 @@ static func path_talk(id: String) -> String:
 	var rng := RandomNumberGenerator.new(); rng.seed = hash(id) + int(G.time / 30.0)
 	var lines: Array = PATH_TALK[k]
 	var s: String = lines[rng.randi() % lines.size()]
+	if "_s" in id:   # a disciple at a stop knows the place, and the next
+		var i := int(id.get_slice("_s", 1)); var nth := ["second", "third", "fourth", "fifth", "sixth", "last"][i - 2] as String
+		s = "This is %s, the %s of our seven stops. The array answers from %s on, the ring from %s." % [Domains.stop_name(k, i), nth, G.qname(Tiers.req(i, false)), G.bname(Tiers.req(i, true))] + (" The road goes on to %s." % Domains.stop_name(k, i + 1) if i < 7 else " Beyond it there is only the sky, and the great sights of the outer lands.") + "\n\n" + s
 	if G.path == k: return s + "\n\n(They nod to you as one of their own.)"
 	if G.path == "": return s + "\n\nYou walk no path yet. The master inside might change that."
 	return s + "\n\n(They watch your %s qi warily.)" % G.PATHS[G.path].n.to_lower()

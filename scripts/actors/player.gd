@@ -640,7 +640,7 @@ func _step_cultivation(dt: float) -> void:
 	if zone_note == "":   # hunting grounds: their foe levels, coloured by how they compare to you
 		for hz in w.spawn_zones:
 			if hz.has("lvr") and Vector2(global_position.x - hz.pos.x, global_position.z - hz.pos.y).length() < hz.r + 10.0:
-				zone_note = "Hunting ground  ·  foes %s – %s  ·  %s" % [Hud.foe_rank(hz.lvr[0]), Hud.foe_rank(hz.lvr[1]), "easy for you" if hz.lvr[1] < G.lvl - 3 else ("your match" if hz.lvr[0] <= G.lvl + 3 else "beyond you: beware")]
+				zone_note = "%s  ·  foes %s – %s  ·  %s" % [hz.get("name", "Hunting ground"), Hud.foe_rank(hz.lvr[0]), Hud.foe_rank(hz.lvr[1]), "easy for you" if hz.lvr[1] < G.lvl - 3 else ("your match" if hz.lvr[0] <= G.lvl + 3 else "beyond you: beware")]
 				break
 	var qz: Dictionary = w.qi_zone_at(global_position)
 	if qz.name != "":

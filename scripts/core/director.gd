@@ -499,6 +499,7 @@ func level_up() -> void:
 	if big:
 		p.dress()
 		Main.I.hud.banner(r.n, r.art, 5.0)
+		_new_grounds(false)
 	elif leapt > 0:
 		var fr: Dictionary = G.realm_data(from_lvl / G.MINORS)
 		Main.I.hud.banner("STAGE LEAP  ×%d" % leapt, "%d stage%s skipped!   %s %s  →  %s %s" % [leapt, "" if leapt == 1 else "s", fr.n, G.NUMERALS[from_lvl % G.MINORS], r.n, G.stage_name()], 5.0)
@@ -514,20 +515,33 @@ func body_up() -> void:
 	var p := player()
 	if G.blvl >= G.BLAST: return
 	if not G.bfull(): return   # hard requirement: Max Health must reach the stage's requirement
-	var raw := G.body_raw(); var bleapt := G.leaps(true)
+	var raw := G.body_raw(); var bleapt := G.leaps(true); var was := G.brealm()
 	G.blvl += 1 + bleapt   # health stays spent: the breakthrough cost it
 	# trained health stays exactly what it was, so bpts may fall below zero when bonuses carried you here. (Lifting
 	# it to the new stage's floor multiplied the bonuses in again: each breakthrough paid for the next.)
 	G.bpts = raw - G.body_floor(G.blvl)
 	if bleapt > 0: Main.I.hud.toast("Body leap: %d more stage%s tempered at once" % [bleapt, "" if bleapt == 1 else "s"], Color("ffb070"))
-	var big := G.blvl % G.MINORS == 0
+	var big := G.brealm() > was   # (a new body realm starts a stage or two in: see G.leaps)
 	var col := Color("ffb070")
 	Sfx.play("gong", -2.0, 0.8, 0.0); Sfx.play("hit_heavy", -4.0)
 	Fx.ascend(p.global_position, col, G.brealm(), big, G.path)
 	G.add_mast("body", 30.0 if big else 6.0)
-	if big: Main.I.hud.banner(G.bname(), "Your body is remade. Health and strength surge.", 4.0)
+	if big: Main.I.hud.banner(G.bname(), "Your body is remade. Health and strength surge.", 4.0); _new_grounds(true)
 	else: Main.I.hud.banner("Body Tempered", G.body_name(), 2.4)
 	G.changed.emit(); G.save()
+
+## A realm that opens the next step of the grounds says so, and names some of them: your own path's first.
+func _new_grounds(body: bool) -> void:
+	var t := Tiers.of(G.brealm() if body else G.realm(), body)
+	if t == 0 or Tiers.req(t, body) != (G.brealm() if body else G.realm()): return
+	var names := []
+	for z: Dictionary in (world().train_zones if body else world().arrays):
+		if z.step != t or (z.has("path") and z.path != G.path) or (Isles.live.has(t) and z in [Isles.live[t].arr, Isles.live[t].tz]): continue
+		if z.has("path"): names.push_front(z.name)
+		else: names.append(z.name)
+	if t >= Isles.FIRST: names.append(Isles.title(t).get_slice(" · ", 0))
+	var more := names.size() - 2
+	Main.I.hud.toast("%s ×%s open to you: %s%s" % ["Training grounds" if body else "Spirit arrays", G.fmt(Tiers.mult(t, body)), ", ".join(names.slice(0, 2)), " and %d more" % more if more > 0 else ""], Color("ffb070") if body else Color("8fe9cb"))
 
 func in_combat() -> bool:
 	var p := player()

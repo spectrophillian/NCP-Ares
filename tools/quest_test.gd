@@ -38,6 +38,11 @@ func _ready() -> void:
 	ab[0].pressed.emit(); await wait(0.2); check("abandoned", G.mission == "" and "m_bandits" in group("open"))
 	await tap(KEY_ESCAPE); await wait(0.3); check("Esc closes it", m.hud.screen == "game" and m.mode == "play", m.hud.screen)
 	await tap(KEY_TAB); await wait(0.3); await shot("sheet"); m.hud.toggle_quests(); await wait(0.2); check("from the record", m.hud.screen == "quests"); m.hud.close_dialog(); await wait(0.2)
+	for q: Array in [["beast", false, 3, "Old Claw Rock"], ["beast", true, 4, "Claw-Marked Ring"], ["", false, 11, "Palm of the Carved Sage"], ["demonic", false, 13, "Void Lord Isle"], ["demonic", false, 14, ""]]:   # a realm that opens stronger grounds names them
+		G.path = q[0]; m.hud.toasts.clear(); G.lvl = 9 * (q[2] - 1) + 8; G.blvl = G.lvl; G.cult = G.need() * 1.01; G.bpts = G.bneed() * 1.6; if q[1]: m.director.body_up()
+		else: m.director.level_up()
+		var said: Array = m.hud.toasts.map(func(x): return x.text).filter(func(x): return "open to you" in x); check("new grounds", said.size() == (1 if q[3] != "" else 0) and (q[3] == "" or q[3] in said[0]), "%s, realm %d: %s" % [q[0], q[2] + 1, said])
+	check("a disciple at a stop knows the place", "Howling Hollow, the third" in Outlands.path_talk("pathdisc_beast_s4") or "Howling Hollow, the fourth" in Outlands.path_talk("pathdisc_beast_s4"), Outlands.path_talk("pathdisc_beast_s4").left(170)); G.path = "demonic"; G.lvl = 20; G.blvl = 20; G.cult = 0.0; G.bpts = 0.0
 	G.mission = "bandits"; G.mission_n = 6; check("mission ready", m.hud.QuestLog.collect().any(func(q): return q.id == "m_bandits" and q.ready))
 	G.lvl = G.LAST; G.won = true; check("end of the ladder", not "main" in group("active") and "won" in group("done"))
 	# saves from the ladder of 1,012 realms (two shapes of it) keep realm and share of the stage; whoever stood above the 300th stands on it
