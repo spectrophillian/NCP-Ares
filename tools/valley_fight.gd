@@ -33,9 +33,9 @@ func _ready() -> void:
 	var H := Vector3(Terrain.SHRINE.x, Terrain.SHRINE_H + 0.4, Terrain.SHRINE.y); m.player.global_position = H + Vector3(0, 0, 12); await ticks(10)
 	for q: Array in [["fox, across the altar", Vector3(1, 0, -7), Vector3(-1, 0, 11)], ["fox, up into the temple", Vector3(4, 0, -5), Vector3(6.4, 1.4, -11.6)], ["fox, from the graves", Vector3(-14, 0, 16), Vector3(2, 0, 11.5)]]:
 		m.player.global_position = H + q[2]; var f: Foe = m.director.spawn("fox", H + q[1], 20, "shrine"); await ticks(5); await chase(q[0], f, H + q[2], 10.0, 6.0); if is_instance_valid(f): f.queue_free()
-	await ticks(120); var hc := Isles.hunt_spot(6); if not Isles.live.has(6): Isles._build(m.world, 6)
+	await ticks(120); var hc := Isles.hunt_spot(4); if not Isles.live.has(4): Isles._build(m.world, 4)
 	await ticks(5); m.player.global_position = hc + Vector3(-9, 0.5, 5); await ticks(5)
-	var g: Foe = m.director.spawn("tiger", hc + Vector3(9, 0.6, 2), 40, "isle6"); await ticks(5); await chase("tiger, across the hunting court", g, hc + Vector3(-9, 0.5, 5))
+	var g: Foe = m.director.spawn("tiger", hc + Vector3(9, 0.6, 2), 40, "isle4"); await ticks(5); await chase("tiger, across the hunting court", g, hc + Vector3(-9, 0.5, 5))
 	# the grounds near the bandits and the rival sects lie a way off, where nobody disturbs you; in the Blood River Sect's own
 	# court they come at you
 	for q: Array in [["camp", "camp"], ["blood", "bloodsect"], ["fang", "fangsect"]]:

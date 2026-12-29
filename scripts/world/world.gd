@@ -133,8 +133,9 @@ func _far_mountains() -> void:
 		add_child(mi)
 
 # ───────────── the sect ─────────────
-## `look` fits the dais to its place: rim (a material), tex / tint / scale / grime of its top, motif (see the shader), dark, light.
-func _array(pos: Vector3, radius: float, mult: float, col := Color("73f2c6"), title := "Spirit Array", req := 0, look := {}) -> void:
+## A place to cultivate, as strong as its step (see Tiers). `look` fits the dais to its place: rim (a material), tex / tint / scale / grime of its top, motif (see the shader), dark, light.
+func _array(pos: Vector3, radius: float, step: int, col := Color("73f2c6"), title := "Spirit Array", look := {}) -> void:
+	var mult := Tiers.qi_mult(step); var req := Tiers.req(step, false)
 	var rim: Material = look.get("rim", Mats.court_floor())
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/array.gdshader")
 	m.set_shader_parameter("stone_d", load("res://assets/textures/%s/%s_diff.jpg" % [look.get("tex", "monastery_stone_floor"), look.get("tex", "monastery_stone_floor")]))
@@ -160,7 +161,7 @@ func _array(pos: Vector3, radius: float, mult: float, col := Color("73f2c6"), ti
 	var body := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := ConvexPolygonShape3D.new(); sh.points = hull
 	cs.shape = sh; body.add_child(cs); body.position = pos; add_child(body)
 	var l := OmniLight3D.new(); l.light_color = col; l.light_energy = 0.8; l.omni_range = radius * 1.8; l.position = pos + Vector3(0, 1.2, 0); add_child(l)
-	arrays.append({pos = pos + Vector3(0, 0.36, 0), r = radius, mult = mult, mat = m, light = l, name = title, req = req})
+	arrays.append({pos = pos + Vector3(0, 0.36, 0), r = radius, mult = mult, mat = m, light = l, name = title, req = req, step = step})
 	zone_sign(pos + Vector3(0, 4.2, 0), func(): return "%s\nQi cultivation ×%s\n%s" % [title, G.fmt(mult), "open to all" if req <= 0 else "needs " + G.qname(req)], col.lightened(0.3), null, 120.0, radius + 6.0)
 
 ## A floating sign over a cultivation or training ground: its name, multiplier and the realm it asks for.
@@ -290,9 +291,9 @@ func _sect() -> void:
 	fire_spots.append(cp + Vector3(0, 0.4, 0))
 	_smoke(cp + Vector3(0, 2.3, 0))
 	# meditation arrays: sect array doubles refinement; a small one at the summit
-	_array(Vector3(0, cy + 0.15, -140), 7.0, 2.0, Color("73f2c6"), "Sect Spirit Array", 0)
+	_array(Vector3(0, cy + 0.15, -140), 7.0, 0, Color("73f2c6"), "Sect Spirit Array")
 	# training yard: dummies to strike while refining the body
-	_train_ring(Vector3(24, cy + 0.15, -122), 6.0, Color("ffb070"), "Sect Training Yard", 1.5, 0, 0.8, false, not valley_remake)
+	_train_ring(Vector3(24, cy + 0.15, -122), 6.0, Color("ffb070"), "Sect Training Yard", 0, false, not valley_remake)
 	for i in 3: _dummy(Vector3(20 + i * 4.0, cy + 0.15, -125 + (i % 2) * 2.0), PI * 0.5 * (i - 1) * 0.3)
 	npc_spots.elder = Transform3D(Basis(Vector3.UP, 0.0), Vector3(1.9, cy + 1.3, -194.2))   # on the main hall platform (top cy + 1.29), between the front columns
 	npc_spots.alchemist = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-32.5, cy + 0.15, -155))
@@ -541,7 +542,7 @@ func _shrine() -> void:
 func _summit() -> void:
 	if valley_remake:
 		InnerValley.summit(self)
-		_array(at(Terrain.SUMMIT.x, Terrain.SUMMIT.y) + Vector3(0, 0.05, -4), 5.0, 25.0, Color("ffd35a"), "Summit Golden Array", 3)
+		_array(at(Terrain.SUMMIT.x, Terrain.SUMMIT.y) + Vector3(0, 0.05, -4), 5.0, 3, Color("ffd35a"), "Summit Golden Array")
 		return
 	var b := Builder.new(self, "Summit")
 	var c := at(Terrain.SUMMIT.x, Terrain.SUMMIT.y)
@@ -567,7 +568,7 @@ func _summit() -> void:
 		b.box(Vector3(0.12, 0.5, 0.5), dp + Vector3(sx * 0.85, 1.85, 0), Mats.bronze(), 0.0, false)
 	_smoke(dp + Vector3(0, 1.7, 0))
 	b.commit()
-	_array(c + Vector3(0, 0.05, -4), 5.0, 25.0, Color("ffd35a"), "Summit Golden Array", 3)
+	_array(c + Vector3(0, 0.05, -4), 5.0, 3, Color("ffd35a"), "Summit Golden Array")
 	_summit_arena(c, st)
 
 ## The Crimson Elder's arena: an outer ring wall, colossal guardian statues at the gate, blood banners,
@@ -670,18 +671,18 @@ func _mist() -> void:
 ## Qi zones and body zones out in the valley. Harder places need a higher realm and pay far more.
 func _cultivation_sites() -> void:
 	npc_spots.veiled = Transform3D(Basis(Vector3.UP, PI * 0.8), at(188.0, 119.0, 0.05))
-	_array(at(234.7, -52.3, -0.1), 5.0, 4.0, Color("9ff0a8"), "Whispering Pine Glade", 1, Grounds.look("glade"))
-	_array(at(194.0, 125.3, -0.1), 5.0, 10.0, Color("ff6a8a"), "Sunken Ley Font", 2, Grounds.look("font"))
+	_array(at(234.7, -52.3, -0.1), 5.0, 1, Color("9ff0a8"), "Whispering Pine Glade", Grounds.look("glade"))
+	_array(at(194.0, 125.3, -0.1), 5.0, 2, Color("ff6a8a"), "Sunken Ley Font", Grounds.look("font"))
 	# the Cloud Sea Terrace floats east of the sect: reach it on the sword
 	var tp := Vector3(120, 96, -150)
 	if valley_remake: SkyIsle.terrace(self, tp)
 	else: _terrace_classic(tp)
-	_array(tp + Vector3(0, -0.25, 0), 6.0, 80.0, Color("bfe8ff"), "Cloud Sea Terrace", 5, Grounds.look("sky"))
+	_array(tp + Vector3(0, -0.25, 0), 6.0, 6, Color("bfe8ff"), "Cloud Sea Terrace", Grounds.look("sky"))
 	var own := not valley_remake   # the old posts; the remake's places mark their own rings
-	_train_ring(at(-28.3, 7.5), 6.0, Color("9fd8ff"), "Cold Torrent Ford", 3.0, 1, 1.0, false, own)
-	_train_ring(at(94.0, 102.8), 6.0, Color("ff9a5a"), "Ember Spring", 6.0, 2, 1.2, true, own)
-	_train_ring(at(-223.5, 279.0), 7.0, Color("ff5a2a"), "Scorched Ridge", 15.0, 3, 1.5, true, own)
-	_train_ring(at(36.0, 278.0), 7.0, Color("dff4ff"), "Frost Pass", 40.0, 5, 1.8, false, own)
+	_train_ring(at(-28.3, 7.5), 6.0, Color("9fd8ff"), "Cold Torrent Ford", 1, false, own)
+	_train_ring(at(94.0, 102.8), 6.0, Color("ff9a5a"), "Ember Spring", 2, true, own)
+	_train_ring(at(-223.5, 279.0), 7.0, Color("ff5a2a"), "Scorched Ridge", 4, true, own)
+	_train_ring(at(36.0, 278.0), 7.0, Color("dff4ff"), "Frost Pass", 6, false, own)
 	if valley_remake: Grounds.open(self)
 	_frost_stairs()
 
@@ -770,7 +771,8 @@ func _free_herbs() -> void:
 			if p.y < Terrain.water(o.x, o.y) + 0.6 or Terrain.in_sect(o.x, o.y, 1.4) or is_bare(o.x, o.y) or Terrain.road(o.x, o.y) > 0.2 or not free.call(p): continue
 			hp.position = p; break
 
-func _train_ring(pos: Vector3, r: float, col: Color, title: String, mult: float, req: int, tire: float, smoke: bool, posts := true) -> void:
+func _train_ring(pos: Vector3, r: float, col: Color, title: String, step: int, smoke: bool, posts := true) -> void:
+	var mult := Tiers.body_mult(step); var req := Tiers.req(step, true)
 	var b := Builder.new(self, title)
 	var cap := Mats.glow(col, 2.0)
 	for k in (10 if posts else 0):   # without posts, the place marks its own ring (see Grounds)
@@ -786,7 +788,7 @@ func _train_ring(pos: Vector3, r: float, col: Color, title: String, mult: float,
 	b.commit(false)
 	if smoke:
 		for k in 2: _smoke(pos + Vector3(randf_range(-2, 2), 0.3, randf_range(-2, 2)))
-	train_zones.append({pos = pos, r = r, mult = mult, req = req, tire = tire, name = title})
+	train_zones.append({pos = pos, r = r, mult = mult, req = req, tire = Tiers.tire(step), name = title, step = step})
 	zone_sign(pos + Vector3(0, 4.2, 0), func(): return "%s\nBody training ×%s\n%s" % [title, G.fmt(mult), "open to all" if req <= 0 else "needs " + G.bname(req)], col.lightened(0.3), null, 120.0, r + 6.0)
 
 func _dummy(pos: Vector3, yaw: float) -> void:

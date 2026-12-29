@@ -23,7 +23,7 @@ func _spots() -> Dictionary:   # name -> [position, camera yaw, pitch, height ab
 		camp = [Vector2(-172, 96), 1.2, -0.12, 0.3], town = [tw + Vector2(0, 14), 0.4, -0.12, 0.3],
 		frost = [Vector2(60, 280), 3.0, -0.1, 0.3], wood = [Vector2(232, -20), 2.4, 0.05, 0.3], wood2 = [Vector2(180, -75), 5.2, 0.0, 0.3], sky = [Vector2(0, 40), 0.0, -0.25, 70.0],
 		summit = [Vector2(30, 312), PI, -0.12, 0.3], tea = [Vector2(22, 90), -0.49, -0.12, 0.3], shrine = [Vector2(183, 132), -2.26, -0.12, 0.3],
-		isles = [Vector2(136, 189), -1.2, -0.12, Isles.spot(6).y - Terrain.h(136, 189) + 0.4]}
+		isles = [Vector2(136, 189), -1.2, -0.12, Isles.spot(4).y - Terrain.h(136, 189) + 0.4]}
 	for k: String in Grounds.spots:   # each landmark's own ground, seen from 14 m on the valley side: g_<id>
 		var o: Vector2 = Grounds.spots[k]; var q := o - o.normalized() * 14.0; out["g_" + k] = [q, atan2(q.x - o.x, q.y - o.y), -0.12, 0.3]
 	var far := {}   # the landmarks and sects of the outer lands, from the road in and from their middle: far_<kind>, in_<kind>

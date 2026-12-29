@@ -306,7 +306,7 @@ func _ready() -> void:
 	# hard requirements (Trello table): Max Qi / Max Health must reach the stage's requirement
 	print("qi requirements: ", [0, 1, 7, 8, 9, 18, 27, 36, 45, 54].map(func(l): return "%d:%s" % [l, G.fmt(G.qi_req(l))]))
 	print("body requirements: ", [0, 1, 7, 8, 9, 18, 27, 36].map(func(l): return "%d:%s" % [l, G.fmt(G.body_req(l))]))
-	print("endless ladder: qi req at 500 %s, at %d %s; body at %d %s" % [G.fmt(G.qi_req(500)), G.LAST, G.fmt(G.qi_req(G.LAST)), G.BLAST, G.fmt(G.body_req(G.BLAST))])
+	print("the long ladder: qi req at 500 %s, at %d %s; body at %d %s" % [G.fmt(G.qi_req(500)), G.LAST, G.fmt(G.qi_req(G.LAST)), G.BLAST, G.fmt(G.body_req(G.BLAST))])
 	G.lvl = 19; G.fatigue = 0.0; G.buffs = []
 	var nd0: float = G.need()
 	G.cult = nd0 * 0.6; var lv1 := G.lvl
@@ -631,14 +631,14 @@ func _ready() -> void:
 	for ci in 6:
 		await wait(3.0); print("  climb t=%d s: y %.0f ride %s state %s qi %.0f" % [(ci + 1) * 3, p.global_position.y, p.ride, p.state, p.qi])
 	Input.action_release("jump")
-	print("flight climb: reached %.0f m (isles float at %.0f-%.0f m)" % [p.global_position.y, Isles.spot(6).y, 280.0])
+	print("flight climb: reached %.0f m (isles float at %.0f-%.0f m)" % [p.global_position.y, Isles.spot(4).y, 280.0])
 	p.ride = false; p.god = false; tp(p, 60, 30, 0.0); await wait(0.5)
 	# batch D2: the Floating Isles and waystones
 	var lv_keep := G.lvl; var b_keep := G.blvl
 	G.lvl = 7 * 9 + 2; G.blvl = 7 * 9
 	Isles.update(m.world, 99)
 	print("isles live: ", Isles.live.keys(), "  qi zones %d, train zones %d, spawn zones %d" % [m.world.arrays.size(), m.world.train_zones.size(), m.world.spawn_zones.size()])
-	var isle_r: int = 7
+	var isle_r: int = 5
 	var ic := Isles.spot(isle_r)
 	var iz: Dictionary = Isles.live[isle_r].sz
 	for i in 4: m.director._spawn_in(iz)
@@ -656,9 +656,9 @@ func _ready() -> void:
 	for pk in m.world.pickups: if is_instance_valid(pk) and pk.kind == "waystone" and pk.id == "sect": ws0 = pk
 	print("waystones: %d" % wsn)
 	m.hud.open_waystone(ws0); await wait(0.3); await shot("waystone_menu"); m.hud.close_dialog()
-	# eepy batch 11: a floating isle (realm 8): solid underneath, dressed, bridged to its hunting isle
-	G.lvl = 8 * 9 + 1; G.blvl = 8 * 9; Isles.update(m.world, 99); await wait(0.3)
-	var fc := Isles.spot(8); var fh := Isles.hunt_spot(8)
+	# eepy batch 11: a floating isle (step 6): solid underneath, dressed, bridged to its hunting isle
+	G.lvl = 9 * 9 + 1; G.blvl = 9 * 9; Isles.update(m.world, 99); await wait(0.3)
+	var fc := Isles.spot(6); var fh := Isles.hunt_spot(6)
 	var ray := PhysicsRayQueryParameters3D.create(fc + Vector3(10.0, -16.0, 0.0), fc + Vector3(10.0, -3.0, 0.0))
 	var hit := p.get_world_3d().direct_space_state.intersect_ray(ray)
 	print("isle underside solid: %s (hit at %.1f m below the top)" % [not hit.is_empty(), fc.y - hit.position.y if hit else 0.0])
@@ -858,7 +858,7 @@ func _ready() -> void:
 		print("%s combo: %s" % [wk, played])
 	G.weapon = wpn_was; G.sheathed = sh_was; p.dress()
 	print("vistas: ", Vistas.list().map(func(v): return "%s @ (%d, %d)" % [v.n, int(v.pos.x), int(v.pos.y)]))
-	print("realm grounds: ", range(6, 14).map(func(r): return "%d:%s" % [r, "ground" if Isles.on_ground(r) else "isle"]))
+	print("the steps' grounds: ", range(4, 12).map(func(r): return "%d:%s" % [r, "ground" if Isles.on_ground(r) else "isle"]))
 	p.god = true; m.world.atmo.forced = ""; m.world.atmo.set_weather("clear"); m.world.atmo.wx.rain = 0.0; m.world.atmo.wx.dark = 0.0
 	G.time += fposmod(0.3 - m.world.atmo.clock_phase(), 1.0) * m.world.atmo.DAY_LEN
 	for vv in Vistas.list():

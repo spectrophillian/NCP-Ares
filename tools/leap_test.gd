@@ -32,7 +32,7 @@ func _init() -> void:
 				worst_old = maxi(worst_old, (l + 1 + old.call(l, rq * k, body)) / 9 - (l + 1) / 9) if k <= 10.0 else worst_old
 		check(past == 0, "%s: no breakthrough from any of the %d stages skips a realm (the old rule skipped up to %d)" % [what, G.LAST, worst_old])
 		check(most == G.LEAP_MAX and wrong == 0, "%s: at most %d stages skipped, never more than before" % [what, most])
-		for l: int in [2, 38, 101, 902]:
+		for l: int in [2, 38, 101, 902, 2600]:
 			var line := []
 			for n in [1, 2, 3]: line.append("%d: ×%.2f (was ×%.2f)" % [n, G.leap_need(l, n, body) / (G.body_req(l) if body else G.qi_req(l)), (G.body_req(l + n) / G.body_req(l)) if body else (G.qi_req(l + n) / G.qi_req(l))])
 			print("        surplus needed at %s stage %d to skip  " % [what, l + 1], "   ".join(line))

@@ -19,12 +19,12 @@ func _init() -> void:
 	world = load("res://scripts/world/world.gd").new(); root.add_child(world)
 	if not world.has_method("build"): push_error("world.gd does not compile"); quit(1); return
 	await world.build(func(_p, _s): pass)
-	load("res://scripts/world/isles.gd")._build(world, 6)
+	load("res://scripts/world/isles.gd")._build(world, 4)
 	await physics_frame; await physics_frame
 	walker = load("res://scripts/actors/actor.gd").new(); walker.collision_layer = 2; walker.collision_mask = 1; walker.make_shape(); root.add_child(walker)
 	query.collision_mask = 1; query.shape = walker.get_child(0).shape; space = root.world_3d.direct_space_state
 	var S := Vector3(terrain.SUMMIT.x, terrain.SUMMIT_H + 0.1, terrain.SUMMIT.y); var H := Vector3(terrain.SHRINE.x, terrain.SHRINE_H, terrain.SHRINE.y)
-	var c: Vector3 = load("res://scripts/world/isles.gd").spot(6); var hc: Vector3 = load("res://scripts/world/isles.gd").hunt_spot(6); var t := Vector3(120, 96, -150)
+	var c: Vector3 = load("res://scripts/world/isles.gd").spot(4); var hc: Vector3 = load("res://scripts/world/isles.gd").hunt_spot(4); var t := Vector3(120, 96, -150)
 	var gn := Vector3(cos(-1.6447), 0, sin(-1.6447)); var ge := Vector3(cos(0.0831), 0, sin(0.0831))
 	print("routes")
 	await walk("summit: east stair to the middle", S + ge * 40.0, [S + ge * 26.0, S + Vector3(4, 0, 0)])

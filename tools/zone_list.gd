@@ -11,17 +11,16 @@ func _ready() -> void:
 	var w = m.world
 	var q := []; var t := []
 	for a in w.arrays:
-		if int(a.req) < Isles.FIRST: q.append(a)
+		if not a in Isles.live.values().map(func(d): return d.arr): q.append(a)
 	for z in w.train_zones:
-		if int(z.req) < Isles.FIRST: t.append(z)
+		if not z in Isles.live.values().map(func(d): return d.tz): t.append(z)
 	q.sort_custom(func(a, b): return a.mult < b.mult)
 	t.sort_custom(func(a, b): return a.mult < b.mult)
 	print("ZONES qi")
 	for a in q: print("Z|qi|%s|%s|%s|%s" % [a.name, G.fmt(a.mult), G.qname(a.req), a.get("path", "")])
 	print("ZONES train")
 	for z in t: print("Z|train|%s|%s|%s|%s" % [z.name, G.fmt(z.mult), G.bname(z.req), z.get("path", "")])
-	for r in range(Isles.FIRST, Isles.FIRST + 12):
-		var where: String = ("%s (ground)" % Isles.vista_of(r).n) if Isles.on_ground(r) else "%s Isle (sky)" % G.qname(r)
-		print("Z|isle|%s|%s|%s|%s|%s" % [where, G.fmt(Isles.qi_mult(r)), G.fmt(Isles.body_mult(r)), G.qname(r), ""])
+	for r in range(Isles.FIRST, Tiers.N):
+		print("Z|isle|%s|%s|%s|%s|%s" % [Isles.title(r) + ("" if Isles.on_ground(r) else " (sky)"), G.fmt(Tiers.qi_mult(r)), G.fmt(Tiers.body_mult(r)), G.qname(Tiers.req(r, false)), G.bname(Tiers.req(r, true))])
 	G.wipe()
 	get_tree().quit()

@@ -6,7 +6,7 @@ signal toast(text: String, color: Color)
 signal changed
 
 # ───────────── tuning: change these to rebalance ─────────────
-# Qi realms: 12 major realms of 9 stages each. Requirements climb exponentially (see qi_need) and every
+# Both ladders: 300 major realms of 9 stages each, the first twelve written out here. Requirements climb exponentially (see qi_need) and every
 # major realm closes with a heavenly tribulation. Art unlocks key on the major realm index (ARTS.r).
 const REALMS := [
 	{n = "Mortal", z = "凡人", robe = Color("8d7a5c"), trim = Color("4a3526"), aura = Color("c8d8c0"), art = ""},
@@ -26,27 +26,27 @@ const REALMS := [
 	{n = "Golden Immortal", z = "金仙", robe = Color("fff6dc"), trim = Color("c8961e"), aura = Color("ffe070"), art = "Your name is written in the heavens."},
 ]
 const MINORS := 9
-# Past the twelve named realms the ladder runs on for a thousand more, with names composed from the tables below.
-const EXTRA_REALMS := 1000
-const NREALMS := 12 + EXTRA_REALMS
+# After the twelve realms written out above come 24 orders of twelve realms each, and the last realm of all has a name of its
+# own: 300 realms on either ladder. An order shares a title (QB, BB: they rise in rank), its realms have their epithets (QA, BA).
+const NREALMS := 300
 const LAST := NREALMS * 9 - 1     # the end of the Qi ladder
-const K_TAIL := 12 * 9            # first stage of the endless ladder: growth eases off from here so numbers stay finite
+const K_TAIL := 12 * 9            # first stage past the written realms: the qi requirement eases off from here so numbers stay finite
+const LAST_QI := {n = "True Ascendance", z = "真升", art = "The last gate of heaven stands open. There is no realm above you."}
+const LAST_BODY := {n = "True Divine Body", z = "真神体"}
 const QA := ["Starfall", "Void", "Chaos", "Primordial", "Nine Heavens", "Eternal", "Origin", "Dao", "Myriad", "Celestial",
 	"Moon-Swallowing", "Sun-Forging", "Star-Plucking", "World-Shaping", "Abyssal", "Thunder", "Samsara", "Boundless", "Ancient", "Supreme",
 	"Heaven-Defying", "Profound", "Yin-Yang", "Five Elements", "Sea-Boiling", "Mountain-Moving", "Soul-Splitting", "Time-Severing", "River-of-Stars", "Ten Thousand Dao",
 	"Desolate", "Radiant", "Silent", "Crimson", "Azure", "Golden", "Jade", "Ashen", "Frozen", "Burning"]
-const QB := ["Sovereign", "Monarch", "Ancestor", "Venerable", "Emperor", "Saint", "Lord", "Exalted", "Paragon", "Overlord",
-	"Immortal King", "Dao Lord", "Heavenly Emperor", "True Saint", "Ascendant", "Sage", "Transcendent", "Primeval", "Undying", "Patriarch",
-	"Divine King", "Star Lord", "Void King", "Chaos Saint", "Origin Lord"]
+const QB := ["Lord", "Overlord", "Patriarch", "Ancestor", "Venerable", "Exalted", "Sage", "Saint", "True Saint", "Monarch", "Sovereign", "Emperor",
+	"Paragon", "Undying", "Transcendent", "Primeval", "Immortal King", "Divine King", "Star Lord", "Void King", "Dharma King", "Dao Lord", "Origin Lord", "Heavenly Emperor"]
 const QZA := "星虚混太九永元道万天月日摘界渊雷轮无古至逆玄阴五沸移裂断河千荒耀寂赤苍金玉灰冰焚"
 const QZB := "尊君祖圣帝仙主皇极霸王道天真升贤超始灭宗神星虚混源"
 const BA := ["Starsteel", "Void-Iron", "Dragonbone", "Phoenix-Blood", "Thunder-Forged", "Mountain-Spine", "Black Tortoise", "Qilin", "Primal Chaos", "Nine-Sun",
 	"Stellar", "Abyssal", "Adamant", "Sky-Bearing", "World-Pillar", "Ancient Titan", "Unbreakable", "Heaven-Tempered", "Starfire", "Moonsilver",
 	"Obsidian", "Crimson Jade", "Golden Crow", "White Tiger", "Azure Dragon", "Vermilion Bird", "Earth Vein", "Sea-Deep", "Storm-Hide", "Ember-Heart",
 	"Glacier", "Sunstone", "Shadowsteel", "Bronze God", "Myriad-Scar", "Thousand-Blade", "Ironwood", "Rune-Etched", "Star-Marrow", "Eternal"]
-const BB := ["Body", "Frame", "Physique", "Vessel", "Form", "Flesh", "Bones", "Constitution", "Sinews", "Hide",
-	"Marrow", "Blood", "Skeleton", "Shell", "Husk", "Avatar", "Colossus", "Bulwark", "Titan Form", "Saint Body",
-	"God Body", "King Body", "Ancestor Body", "Dao Body", "Immortal Body"]
+const BB := ["Hide", "Flesh", "Sinews", "Bones", "Marrow", "Blood", "Shell", "Husk", "Frame", "Skeleton", "Form", "Vessel",
+	"Physique", "Constitution", "Bulwark", "Colossus", "Titan Form", "Avatar", "Saint Body", "King Body", "Ancestor Body", "Dao Body", "Immortal Body", "God Body"]
 
 ## What a realm is called on screen: its name, or (Options: realm numbers) "Qi Rank 7" / "Body Rank 7".
 static var rank_nums := false
@@ -62,22 +62,23 @@ func realm_data(r := -1) -> Dictionary:
 	if r < 0: r = realm()
 	if r < REALMS.size(): return REALMS[r]
 	var e := r - REALMS.size()
-	var a: String = QA[e % QA.size()]; var b: String = QB[(e / QA.size()) % QB.size()]
 	var h := fposmod(e * 0.137, 1.0)
-	return {n = "%s %s" % [a, b], z = QZA[e % QZA.length()] + QZB[(e / QA.size()) % QZB.length()],
+	var d := {n = "%s %s" % [QA[e % QA.size()], QB[e / 12 % QB.size()]], z = QZA[e % QZA.length()] + QZB[e / 12 % QZB.length()],
 		robe = Color.from_hsv(h, 0.12, 0.92), trim = Color.from_hsv(h, 0.6, 0.45), aura = Color.from_hsv(h, 0.45, 1.0),
-		art = "Realm %d of the endless ladder. The heavens grow quieter, and harder." % (r + 1)}
+		art = "Realm %d of %d. The heavens grow quieter, and harder." % [r + 1, NREALMS]}
+	if r >= NREALMS - 1: d.merge(LAST_QI, true)
+	return d
 func body_data(r := -1) -> Dictionary:
 	if r < 0: r = brealm()
 	if r < BODY.size(): return BODY[r]
 	var e := r - BODY.size()
-	return {n = "%s %s" % [BA[e % BA.size()], BB[(e / BA.size()) % BB.size()]], z = QZA[(e + 7) % QZA.length()] + "身"}
-## a stage index split into the steep named part and the gentle endless tail
+	return LAST_BODY if r >= NREALMS - 1 else {n = "%s %s" % [BA[e % BA.size()], BB[e / 12 % BB.size()]], z = QZA[(e + 7) % QZA.length()] + "身"}
+## a stage index split into the steep written part and the gentle rest
 static func _ex(x: int, base: float, tail: float) -> float:
 	return pow(base, mini(x, K_TAIL - 1)) * pow(tail, maxi(0, x - K_TAIL + 1))
 const NUMERALS := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"]
 const BOSS_LVL := 27        # Golden Core I: the Crimson Elder comes down to meet you
-const BOSS_FIGHT_LVL := 99 * 9 # ...but he fights at Qi Rank 100, deep in the endless ladder: only a cultivator who has climbed that far can win
+const BOSS_FIGHT_LVL := 99 * 9 # ...but he fights at Qi Rank 100, a third of the way up: only a cultivator who has climbed that far can win
 
 # Body realms: a separate ladder (health and damage), raised by training, fighting and taking blows.
 const BODY := [
@@ -187,9 +188,11 @@ func brealm(b := -1) -> int:
 # ── hard requirements: Max Qi / Max Health needed to break out of a stage ──
 # Qi: 61 to leave Mortal I, ×1.378 a minor stage, ×3.72 more into the next realm (×49 a realm: 61, 3.0K, 148K,
 # 7.3M, 360M, 17.8B, 878B ...). Body: 50 health, ×1.118 a stage, ×2.79 more into the next realm (×5.66 a realm).
-# Past the twelve named realms they grow gently (QI_TAIL, BODY_TAIL a stage) so the numbers stay finite.
-const QI_TAIL := 1.075           # near the ceiling: the last qi requirement is ~1e305, and numbers end at 1.8e308
-const BODY_TAIL := 1.0375
+# The body climbs like that all the way up. The qi does so for the twelve written realms and then by ×9.2 a realm: at ×49 the
+# last of the 300 would need far more than the largest number there is (1.8e308; it comes to about 1e300).
+const QI_HIGH_MINOR := 1.3
+const QI_HIGH_PEAK := 1.1057      # 9.2 / 1.3^8 / 1.02: a realm starts a hair above the last one's end, as below
+const QI_HIGH_REALM := 9.2
 const QI_REQ0 := 61.0
 const QI_MINOR := 1.378
 const QI_PEAK := 3.72
@@ -198,17 +201,17 @@ const BODY_REQ0 := 50.0
 const BODY_MINOR := 1.118247
 const BODY_PEAK := 2.7934
 const BODY_REALM := 5.6585       # 1.118247^8 × 2.7934 × 0.82843
-static func _req(l: int, r0: float, minor: float, peak: float, per_realm: float, tail: float) -> float:
+static func _req(l: int, r0: float, minor: float, peak: float, per_realm: float) -> float:
 	if l < 0: return r0 / minor
-	if l >= K_TAIL: return _req(K_TAIL - 1, r0, minor, peak, per_realm, tail) * pow(tail, l - K_TAIL + 1)
 	var s := l % MINORS
-	return r0 * pow(per_realm, l / MINORS) * pow(minor, s) * (minor * peak if s == MINORS - 1 else 1.0) / (minor if s == MINORS - 1 else 1.0)
+	return r0 * pow(per_realm, l / MINORS) * pow(minor, s) * (peak if s == MINORS - 1 else 1.0)
 ## Max qi needed to break out of qi stage l.
 static func qi_req(l: int) -> float:
-	return _req(l, QI_REQ0, QI_MINOR, QI_PEAK, QI_REALM, QI_TAIL)
+	if l < K_TAIL: return _req(l, QI_REQ0, QI_MINOR, QI_PEAK, QI_REALM)
+	return _req(l - K_TAIL, QI_REQ0 * pow(QI_REALM, K_TAIL / MINORS), QI_HIGH_MINOR, QI_HIGH_PEAK, QI_HIGH_REALM)
 ## Max health needed to break out of body stage b.
 static func body_req(b: int) -> float:
-	return _req(b, BODY_REQ0, BODY_MINOR, BODY_PEAK, BODY_REALM, BODY_TAIL)
+	return _req(b, BODY_REQ0, BODY_MINOR, BODY_PEAK, BODY_REALM)
 ## Where a stage starts: the requirement you met to reach it.
 static func qi_floor(l: int) -> float:
 	return qi_req(l - 1)
@@ -221,53 +224,47 @@ static func body_need(b: int) -> float:
 	return body_req(b) - body_floor(b)
 ## A smooth health curve over the body ladder (stage starts, without the jump at each new realm): rates foes.
 static func body_curve(b: int) -> float:
-	var r := mini(b, K_TAIL - 1) / MINORS
-	var base := BODY_REQ0 / BODY_MINOR * pow(BODY_REALM, r) * pow(BODY_REALM, float(mini(b, K_TAIL - 1) % MINORS) / MINORS)
-	return base * pow(BODY_TAIL, maxi(0, b - K_TAIL + 1))
-## The old (pre-requirement) needs, only to carry old saves' progress over.
+	return BODY_REQ0 / BODY_MINOR * pow(BODY_REALM, float(b) / MINORS)
+## The old needs, only to carry old saves' progress over: before there were requirements, and on the ladder of 1,012 realms.
+static func _old_need(l: int, body: bool, tail: float) -> float:
+	var last := body_req(K_TAIL - 1) if body else qi_req(K_TAIL - 1)
+	return last * pow(tail, l - K_TAIL + 1) * (1.0 - 1.0 / tail)
 static func _old_qi_need(l: int) -> float:
 	return 30.0 * _ex(l, 1.45, 1.03) * pow(2.8, mini(l, K_TAIL - 1) / 9) * pow(1.3, maxi(0, l - K_TAIL + 1) / 9)
 static func _old_body_need(b: int) -> float:
 	return 60.0 * _ex(b, 1.34, 1.03) * pow(2.6, mini(b, K_TAIL - 1) / 9) * pow(1.3, maxi(0, b - K_TAIL + 1) / 9)
-## Base seconds of plain meditation / training per stage: grows exponentially with every breakthrough
-## (gently on the endless ladder, where far richer grounds make up the difference).
-##
-## Pace: a stage takes target_secs() at the best public grounds of its realm with a decent method (×2):
-## 40 s at first, 4.2% longer each stage, ~54 min by the last named stage (Golden Immortal IX). The endless
-## ladder carries on from there (tail_start), 0.05% longer each stage. Poorer grounds are proportionally slower, path halls and pills faster.
+## Pace: a stage takes target_secs() at the best public grounds of its realm with a decent method (×2): 40 s at first, 4.2%
+## longer each stage, 34 min for the last stage of the twelfth realm. From there on every realm takes about as long as the
+## one before it, some 100 minutes: about 500 hours for either ladder. Poorer grounds are proportionally slower, pills faster.
 const PACE_K := 2.0
-const PACE_TAIL := 1.0005
+const HIGH_REALM_SECS := 5900.0   # the thirteenth realm, from end to end
+const PACE_TAIL := 1.00003        # and each stage after it this much longer than the last: 8% in all
 static func target_secs(l: int, body := false) -> float:
 	return 40.0 * pow(1.042, l) if l < K_TAIL else tail_start(body) * pow(PACE_TAIL, l - K_TAIL)
-## Where the endless ladder's pace starts: so that its first ninth stage follows on from the twelfth realm's.
+## The base pace that makes the thirteenth realm last HIGH_REALM_SECS (its ninth stage goes by faster: see peak_surge).
 static var _tail_cache := {}
 static func tail_start(body: bool) -> float:
 	if not _tail_cache.has(body):
-		var r := K_TAIL / MINORS
-		var place := PACE_K * (body_ref(r - 1) if body else qi_ref(r - 1))
-		var peak := (body_need(K_TAIL - 1) if body else qi_need(K_TAIL - 1)) / (realm_rate(r - 1, body) * peak_surge(K_TAIL - 1, body) * place)
-		var need_sum := 0.0; var pace := 0.0
+		var whole := 0.0; var spent := 0.0
 		for i in MINORS:
-			need_sum += body_need(K_TAIL + i) if body else qi_need(K_TAIL + i)
-			pace += pow(PACE_TAIL, i)
-		var last := body_need(K_TAIL + MINORS - 1) if body else qi_need(K_TAIL + MINORS - 1)
-		_tail_cache[body] = peak * pow(PACE_TAIL, MINORS) * need_sum / (last * pace)
+			var n := body_need(K_TAIL + i) if body else qi_need(K_TAIL + i)
+			whole += n; spent += n / peak_surge(K_TAIL + i, body)
+		_tail_cache[body] = HIGH_REALM_SECS / MINORS * whole / spent
 	return _tail_cache[body]
-## The best public qi pool / training ground multiplier for realm r (valley, then the Floating Isles).
+## The multiplier of the best grounds open to realm r (see Tiers).
 static func qi_ref(r: int) -> float:
-	return [2.0, 4.0, 10.0, 25.0, 25.0, 80.0][r] if r < Isles.FIRST else Isles.qi_mult(r)
+	return Tiers.qi_mult(Tiers.qi_of(r))
 static func body_ref(r: int) -> float:
-	return [1.5, 3.0, 6.0, 15.0, 15.0, 40.0][r] if r < Isles.FIRST else Isles.body_mult(r)
+	return Tiers.body_mult(Tiers.body_of(r))
 static func stage_secs(l: int) -> float:
 	return target_secs(l) * PACE_K * qi_ref(l / MINORS)
 static func body_secs(b: int) -> float:
 	return target_secs(b, true) * PACE_K * body_ref(b / MINORS)
-## Share of a stage a kill is worth, shrinking as stages lengthen (measured against the old pace, so hunting
-## keeps its worth beside the grounds).
+## Share of a stage a kill is worth: it shrinks as stages lengthen, and stays the same once they no longer do.
 static func kill_scale(l: int) -> float:
-	return 25.0 * _ex(l, 1.045, 1.0) / (40.0 * _ex(l, 1.08, 1.004))
+	return 25.0 * _ex(l, 1.045, 1.0) / (40.0 * _ex(l, 1.08, 1.0))
 static func kill_scale_body(b: int) -> float:
-	return 25.0 * _ex(b, 1.045, 1.0) / (40.0 * _ex(b, 1.07, 1.004))
+	return 25.0 * _ex(b, 1.045, 1.0) / (40.0 * _ex(b, 1.07, 1.0))
 func need() -> float:
 	return qi_need(lvl)
 func bneed() -> float:
@@ -1135,7 +1132,7 @@ func random_name() -> String:
 	return "%s %s" % [NAME_A[randi() % NAME_A.size()], NAME_B[randi() % NAME_B.size()]]
 
 func to_dict() -> Dictionary:
-	return {ver = 4, char_name = char_name, lvl = lvl, cult = cult, ess = ess, blvl = blvl, bpts = bpts, fatigue = fatigue, path = path, sub = sub, rep = rep, core = core,
+	return {ver = 5, char_name = char_name, lvl = lvl, cult = cult, ess = ess, blvl = blvl, bpts = bpts, fatigue = fatigue, path = path, sub = sub, rep = rep, core = core,
 		blood = blood, blood_boost = blood_boost, blood_t = blood_t, method = method, methods = methods, dark = dark, dark_n = dark_n,
 		kills = kills, time = time, won = won, sat = sat, stones = stones, merit = merit,
 		manuals = manuals, mission = mission, mission_n = mission_n, missions_done = missions_done, female = female, met_elder = met_elder,
@@ -1187,15 +1184,24 @@ func load_game() -> bool:
 	if int(d.get("ver", 1)) < 2:
 		# old saves: 4 realms of 3 stages. Map each old stage onto three new ones and start the body where it was.
 		lvl = lvl * 3; cult = 0.0; ess = 0.0; blvl = lvl / 2
+	var ver := int(d.get("ver", 1))
+	if ver < 5:   # the ladder of 1,012 realms became one of 300: the file as it was stays beside the new one
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(PATH), ProjectSettings.globalize_path(PATH + ".before300"))
+		if lvl > LAST: cult = 0.0
+		if blvl > BLAST: bpts = 0.0
+		for w: String in ways.keys():   # isles were numbered by realm, now by step
+			if not w.begins_with("isle"): continue
+			var t := Tiers.qi_of(mini(int(w.trim_prefix("isle")), NREALMS - 1)); ways.erase(w)
+			if t >= Isles.FIRST: ways["isle%d" % t] = true
 	lvl = clampi(lvl, 0, LAST); blvl = clampi(blvl, 0, BLAST)
-	if int(d.get("ver", 1)) < 3:
+	if ver < 3:
 		# before hard requirements: carry the share of the stage gathered over to the new needs
 		cult = clampf(cult / _old_qi_need(lvl), 0.0, 1.0) * need()
 		bpts = clampf(bpts / _old_body_need(blvl), 0.0, 1.0) * bneed()
-	elif int(d.get("ver", 1)) < 4:
-		# the endless ladder's requirements grew steeper: keep the share of the stage gathered
-		if lvl >= K_TAIL: cult *= need() / (_req(lvl, QI_REQ0, QI_MINOR, QI_PEAK, QI_REALM, 1.06) - _req(lvl - 1, QI_REQ0, QI_MINOR, QI_PEAK, QI_REALM, 1.06))
-		if blvl >= K_TAIL: bpts *= bneed() / (_req(blvl, BODY_REQ0, BODY_MINOR, BODY_PEAK, BODY_REALM, 1.03) - _req(blvl - 1, BODY_REQ0, BODY_MINOR, BODY_PEAK, BODY_REALM, 1.03))
+	elif ver < 5:
+		# past the twelfth realm the requirements changed (twice): keep the share of the stage gathered
+		if lvl >= K_TAIL: cult *= need() / _old_need(lvl, false, 1.06 if ver < 4 else 1.075)
+		if blvl >= K_TAIL: bpts *= maxf(0.0, bneed()) / _old_need(blvl, true, 1.03 if ver < 4 else 1.0375)
 	# the permanent stat pills were removed: their bonuses go, leftover pills crumble (the count stays, see pink())
 	perm = {hp = 1.0, qi = 1.0, str = 1.0}
 	var pk := {}   # every pill key as recipe:grade:quality (older keys had no quality: take the grade's least)

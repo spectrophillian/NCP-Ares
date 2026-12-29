@@ -248,10 +248,10 @@ static func _path_hall(world: World, k: String) -> void:
 		pole.commit(false)
 	# the path's own grounds: rich, but only for its walkers
 	var pname: String = G.PATHS[k].n
-	world._array(cp + B * Vector3(-14.0, 0.0, -2.0), 5.0, 30.0, fire, "%s Meditation Terrace" % pname.replace(" Path", ""), 1, Grounds.look(k))
+	world._array(cp + B * Vector3(-14.0, 0.0, -2.0), 5.0, 1, fire, "%s Meditation Terrace" % pname.replace(" Path", ""), Grounds.look(k))
 	world.arrays[-1].path = k
 	# (the remake sets the ring on the other side of the court, well away from the terrace)
-	world._train_ring(cp + B * (Vector3(15.0, 0.0, 18.0) if World.valley_remake else Vector3(-13.0, 0.0, 14.0)), 5.5, fire, "%s Proving Ring" % pname.replace(" Path", ""), 6.0, 1, 1.0, false, not World.valley_remake)
+	world._train_ring(cp + B * (Vector3(15.0, 0.0, 18.0) if World.valley_remake else Vector3(-13.0, 0.0, 14.0)), 5.5, fire, "%s Proving Ring" % pname.replace(" Path", ""), 1, false, not World.valley_remake)
 	world.train_zones[-1].path = k
 
 const PATH_TALK := {

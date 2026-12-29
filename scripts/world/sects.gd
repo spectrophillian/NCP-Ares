@@ -54,8 +54,8 @@ static func build(w: World, k: String) -> void:
 	b.commit(); d.commit(); World.mown.append([Landmarks.frames[k].p, 42.0])
 	if not Terrain.PATH_HALLS.has(k): return
 	var ph: Dictionary = Terrain.PATH_HALLS[k]; var n: String = (G.PATHS[k].n as String).replace(" Path", ""); var t: Vector2 = PLAN[k].terrace; var r: Vector2 = PLAN[k].ring
-	w._array(spot(k, t.x, t.y), 5.0, 30.0, ph.fire, "%s Meditation Terrace" % n, 1, Grounds.look(k)); w.arrays[-1].path = k
-	w._train_ring(spot(k, r.x, r.y), 5.5, ph.fire, "%s Proving Ring" % n, 6.0, 1, 1.0, false, false); w.train_zones[-1].path = k
+	w._array(spot(k, t.x, t.y), 5.0, 1, ph.fire, "%s Meditation Terrace" % n, Grounds.look(k)); w.arrays[-1].path = k
+	w._train_ring(spot(k, r.x, r.y), 5.5, ph.fire, "%s Proving Ring" % n, 1, false, false); w.train_zones[-1].path = k
 	if k == "righteous": w.arrays[-1].near = 14.0; w.train_zones[-1].near = 14.0   # the hall's own guards walk their rounds between the grounds
 
 ## A level stage of dressed stone: middle of its floor, half width, half depth, how far down its sides go.

@@ -164,11 +164,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 		_: return
 	get_viewport().set_input_as_handled()
 
-## Which realms' grounds lie at a vista (the first few).
+## Which realms' grounds lie at a vista (the next two from yours on).
 func _vista_realms(v: Dictionary) -> String:
 	var rs := []
-	for r in range(Isles.FIRST, Isles.FIRST + 40):
-		if Isles.on_ground(r) and Isles.vista_of(r) == v: rs.append(G.qname(r))
+	for t in range(maxi(Isles.FIRST, Tiers.qi_of(G.realm())), Tiers.N):
+		if Isles.on_ground(t) and Isles.vista_of(t) == v: rs.append(G.qname(Tiers.req(t, false)))
 		if rs.size() >= 2: break
 	return ("  ·  grounds of %s" % " and ".join(rs)) if rs.size() else ""
 
@@ -182,22 +182,22 @@ func _cycle_best(d: int) -> void:
 	best_for = order[posmod(i + d, order.size())]
 	_relabel()
 
-## Best grounds for major realm r (as both qi and body realm): [label, world xz, colour].
+## Best grounds for major realm r (as both qi and body realm): [label, world xz, colour]. Grounds of one step are equally
+## strong, so all of them are shown.
 func _best_spots(r: int) -> Array:
 	var w: World = Main.I.world
 	var out := []
-	if r >= Isles.FIRST:   # from here on the Floating Isles are the richest grounds
-		var c := Isles.spot(r); var hs := Isles.hunt_spot(r)
-		out.append(["Qi and body: %s" % (Isles.vista_of(r).n if Isles.on_ground(r) else "%s isle" % G.qname(r)), Vector2(c.x, c.z), hud.JADE])
-		out.append(["Hunting ground" if Isles.on_ground(r) else "Hunting isle", Vector2(hs.x, hs.z), Color("ff8a6a")])
+	for body: bool in [false, true]:
+		var t := Tiers.of(r, body); var col: Color = Color("ffb070") if body else hud.JADE; var what := "Best training" if body else "Best qi pool"
+		for z in (w.train_zones if body else w.arrays):
+			if z.step == t and (not z.has("path") or z.path == G.path): out.append(["%s: %s" % [what, z.name], Vector2(z.pos.x, z.pos.z), col])
+		if t >= Isles.FIRST and not Isles.live.has(t):   # not built yet: where it will stand
+			var c := Isles.spot(t); out.append(["%s: %s" % [what, Isles.title(t)], Vector2(c.x, c.z), col])
+	var step := Tiers.qi_of(r)
+	if step >= Isles.FIRST:   # from here on the best foes to hunt are there too
+		var hs := Isles.hunt_spot(step)
+		out.append(["Hunting ground" if Isles.on_ground(step) else "Hunting isle", Vector2(hs.x, hs.z), Color("ff8a6a")])
 		return out
-	var bq := {}; var bt := {}
-	for a in w.arrays:
-		if a.req <= r and (not a.has("path") or a.path == G.path) and (bq.is_empty() or a.mult > bq.mult): bq = a
-	for z in w.train_zones:
-		if z.req <= r and (not z.has("path") or z.path == G.path) and (bt.is_empty() or z.mult > bt.mult): bt = z
-	if not bq.is_empty(): out.append(["Best qi pool: %s" % bq.name, Vector2(bq.pos.x, bq.pos.z), hud.JADE])
-	if not bt.is_empty(): out.append(["Best training: %s" % bt.name, Vector2(bt.pos.x, bt.pos.z), Color("ffb070")])
 	var lo := r * G.MINORS; var hi := lo + G.MINORS - 1
 	var bh := {}; var bd := 1e9
 	for z in w.spawn_zones:
@@ -234,11 +234,11 @@ func _marks() -> Array:
 	for z in w.arrays:
 		var ok: bool = G.realm() >= z.req
 		out.append(["气", z.name, Vector2(z.pos.x, z.pos.z), hud.JADE if ok else Color(1, 1, 1, 0.4),
-			"Qi pool  ·  meditation ×%s%s" % [str(z.mult), "" if ok else "  ·  needs %s" % G.qname(z.req)], 26])
+			"Qi pool  ·  meditation ×%s%s" % [G.fmt(z.mult), "" if ok else "  ·  needs %s" % G.qname(z.req)], 26])
 	for z in w.train_zones:
 		var ok: bool = G.brealm() >= z.req
 		out.append(["练", z.name, Vector2(z.pos.x, z.pos.z), Color("ffb070") if ok else Color(1, 1, 1, 0.4),
-			"Training ground  ·  body ×%s%s" % [str(z.mult), "" if ok else "  ·  needs %s (it only hurts below that)" % G.bname(z.req)], 26])
+			"Training ground  ·  body ×%s%s" % [G.fmt(z.mult), "" if ok else "  ·  needs %s (it only hurts below that)" % G.bname(z.req)], 26])
 	for n in Main.I.npcs:
 		if not is_instance_valid(n) or n.title == "" or n.up: continue
 		out.append(["人", n.title, Vector2(n.global_position.x, n.global_position.z), hud.PAPER, "Speak with them (F)", 20])

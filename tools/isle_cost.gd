@@ -43,7 +43,7 @@ func _ready() -> void:
 		"lantern": func(b): b.lantern_post(c),
 		"roof": func(b): b.roof(c, 0.0, 3.0, 3.0, 2.0, 0.5, false),
 		"wall": func(b): b.wall(c, c + Vector3(6, 0, 0), 2.0),
-		"array": func(_b): w._array(c + Vector3(8.0, 0.0, -4.0), 5.0, 100.0, Color.WHITE, "x", 10),
+		"array": func(_b): w._array(c + Vector3(8.0, 0.0, -4.0), 5.0, 10, Color.WHITE, "x"),
 	}
 	for k in steps:
 		var holder := Node3D.new(); w.add_child(holder)

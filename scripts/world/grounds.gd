@@ -6,29 +6,27 @@ extends RefCounted
 ## survey (before the terrain: level ground), build (before the grass) and open (after the trees).
 ## `-- valley_classic` has none of this.
 
-## id -> [name, radius, multiplier, realm it needs, colour]. None beats the best public ground of its realm
-## (G.qi_ref, G.body_ref), so they give a choice of place, not a faster climb.
+## id -> [name, radius, step, colour]. The step says how strong a ground is and which realm opens it (see Tiers).
 const QI := {
-	tea = ["Steeping Garden", 4.0, 2.0, 0, Color("b8f0a0")],
-	well = ["Listening Well", 4.5, 4.0, 1, Color("8fd8ff")],
-	willow = ["Willow Moon Pool", 4.5, 4.0, 1, Color("a8f0d8")],
-	fangroot = ["Elder Root Hollow", 4.5, 4.0, 1, Color("b4f070")],
-	misty = ["Misty Hollow Springs", 5.0, 10.0, 2, Color("c4f0f4")],
-	terraces = ["Rain-Listening Pavilion", 4.0, 10.0, 2, Color("a8e0ff")],
-	pagoda = ["Moonlit Islet", 5.0, 25.0, 3, Color("d4e0ff")],
-	blood = ["Blood River Basin", 5.0, 25.0, 3, Color("ff4a3a")],
-	colossus = ["Palm of the Carved Sage", 4.0, 80.0, 5, Color("ffd890")],
+	tea = ["Steeping Garden", 4.0, 0, Color("b8f0a0")],
+	well = ["Listening Well", 4.5, 1, Color("8fd8ff")],
+	willow = ["Willow Moon Pool", 4.5, 1, Color("a8f0d8")],
+	fangroot = ["Elder Root Hollow", 4.5, 2, Color("b4f070")],
+	misty = ["Misty Hollow Springs", 5.0, 3, Color("c4f0f4")],
+	terraces = ["Rain-Listening Pavilion", 4.0, 4, Color("a8e0ff")],
+	blood = ["Blood River Basin", 5.0, 4, Color("ff4a3a")],
+	pagoda = ["Moonlit Islet", 5.0, 5, Color("d4e0ff")],
+	colossus = ["Palm of the Carved Sage", 4.0, 7, Color("ffd890")],
 }
-## id -> [name, radius, multiplier, realm it needs, colour, how fast it tires you]
 const BODY := {
-	camp = ["Black Ridge Fighting Pit", 8.0, 3.0, 1, Color("ff8a40"), 1.0],
-	pine = ["Woodcutters' Yard", 6.5, 3.0, 1, Color("ffc070"), 1.0],
-	red = ["Red Lantern Stage", 6.5, 6.0, 2, Color("ff5a3a"), 1.2],
-	ashen = ["Cinder Kilns", 6.5, 6.0, 2, Color("ff7a30"), 1.2],
-	hanging = ["Iron Bell Court", 6.5, 15.0, 3, Color("ffc890"), 1.5],
-	wall = ["Garrison Drill Yard", 7.0, 15.0, 3, Color("ffa050"), 1.5],
-	fang = ["Iron Fang Beast Pit", 7.0, 15.0, 3, Color("ffb040"), 1.5],
-	plum = ["Plum Blossom Poles", 6.5, 40.0, 5, Color("ffd0b0"), 1.8],
+	pine = ["Woodcutters' Yard", 6.5, 1, Color("ffc070")],
+	camp = ["Black Ridge Fighting Pit", 8.0, 2, Color("ff8a40")],
+	red = ["Red Lantern Stage", 6.5, 3, Color("ff5a3a")],
+	ashen = ["Cinder Kilns", 6.5, 3, Color("ff7a30")],
+	wall = ["Garrison Drill Yard", 7.0, 4, Color("ffa050")],
+	hanging = ["Iron Bell Court", 6.5, 5, Color("ffc890")],
+	fang = ["Iron Fang Beast Pit", 7.0, 5, Color("ffb040")],
+	plum = ["Plum Blossom Poles", 6.5, 7, Color("ffd0b0")],
 }
 
 ## Grounds that lie in the open country: a way off from the bandits' camp and from the Iron Fang's gate (nobody trains in
@@ -108,9 +106,9 @@ static func open(w: World) -> void:
 	Landmarks.open(w)
 
 static func _array(w: World, id: String, p: Vector3, near := 32.0) -> void:
-	var q: Array = QI[id]; w._array(p + Vector3(0, -0.06, 0), q[1], q[2], q[4], q[0], q[3], look(id)); w.arrays[-1].near = near
+	var q: Array = QI[id]; w._array(p + Vector3(0, -0.06, 0), q[1], q[2], q[3], q[0], look(id)); w.arrays[-1].near = near
 static func _ring(w: World, id: String, p: Vector3, near := 32.0) -> void:
-	var q: Array = BODY[id]; w._train_ring(p, q[1], q[4], q[0], q[2], q[3], q[5], false, false); w.train_zones[-1].near = near
+	var q: Array = BODY[id]; w._train_ring(p, q[1], q[3], q[0], q[2], false, false); w.train_zones[-1].near = near
 
 ## What an array's dais is cut from (see World._array).
 static func look(id: String) -> Dictionary:

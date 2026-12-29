@@ -4,21 +4,22 @@ extends "res://tools/valley_test.gd"
 ## its realm's own grounds, a floor to stand on, a way in on foot, and room left for foes, herbs and people around them.
 func _init() -> void:
 	await process_frame
-	terrain = load("res://scripts/world/terrain.gd"); var W = load("res://scripts/world/world.gd"); var Gr = load("res://scripts/world/grounds.gd"); var Is = load("res://scripts/world/isles.gd"); var Vi = load("res://scripts/world/vistas.gd")
+	terrain = load("res://scripts/world/terrain.gd"); var W = load("res://scripts/world/world.gd"); var Gr = load("res://scripts/world/grounds.gd"); var Is = load("res://scripts/world/isles.gd"); var Ti = load("res://scripts/core/tiers.gd")
 	world = W.new(); root.add_child(world); if not world.has_method("build"): push_error("world.gd does not compile"); quit(1); return
 	await world.build(func(_p, _s): pass)
 	var fixed: int = world.arrays.size() + world.train_zones.size()
 	for r in Is.LASTING: Is._build(world, r)
-	for r in range(Is.FIRST, Is.FIRST + 12): if Is.on_ground(r): Is._build(world, r)   # a realm's grounds at every sight of the outer lands
+	for t in range(Is.FIRST, Is.FIRST + 12): if Is.on_ground(t): Is._build(world, t)   # a step's grounds at every sight of the outer lands
 	await physics_frame; await physics_frame
 	walker = load("res://scripts/actors/actor.gd").new(); walker.collision_layer = 2; walker.collision_mask = 1; walker.make_shape(); root.add_child(walker)
 	query.collision_mask = 1; query.shape = walker.get_child(0).shape; space = root.world_3d.direct_space_state
 	var G = root.get_node("G"); var all := []
+	var moving: Array = Is.live.values().map(func(d): return d.arr) + Is.live.values().map(func(d): return d.tz)   # the isles' and the sights' own
 	for a in world.arrays: all.append([a, false])
 	for t in world.train_zones: all.append([t, true])
 	print("one ground to a landmark: %d fixed grounds" % fixed)
 	for id in Gr.spots:
-		var here := all.filter(func(q): return int(q[0].req) < Is.FIRST and Vector2(q[0].pos.x, q[0].pos.z).distance_to(Gr.spots[id]) < 40.0)
+		var here := all.filter(func(q): return not q[0] in moving and Vector2(q[0].pos.x, q[0].pos.z).distance_to(Gr.spots[id]) < 40.0)
 		check(here.size() == 1 and Gr.QI.has(id) != Gr.BODY.has(id), "%s: %s" % [id, ", ".join(here.map(func(q): return ("training " if q[1] else "cultivation ") + q[0].name))])
 	print("apart from each other")
 	var tight := 0; var least := INF; var pair := ""
@@ -31,7 +32,7 @@ func _init() -> void:
 	print("strength, floor, way in")   # the crown of the terraces and the islet have one way in, by stair and by bridge: tools/sights_test.gd walks those
 	for q in all:
 		var z: Dictionary = q[0]; var p: Vector3 = z.pos; var best: float = G.body_ref(z.req) if q[1] else G.qi_ref(z.req)
-		if int(z.req) < Is.FIRST and not z.has("path") and z.mult > best * 1.001: check(false, "%s gives x%s, its realm's own best is x%s" % [z.name, z.mult, best])
+		if absf(z.mult / best - 1.0) > 0.001 or z.step != Ti.of(z.req, q[1]): check(false, "%s gives x%s, its realm's own best is x%s" % [z.name, z.mult, best])
 		var stand := 0
 		for i in 40: if open_at(p + Vector3(cos(i * 2.4), 0.3, sin(i * 2.4)) * float(z.r) * 0.95 * sqrt((i + 0.5) / 40.0) * Vector3(1, 0, 1) + Vector3(0, 0.6, 0)): stand += 1
 		var g := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.6, p - Vector3.UP * 1.5, 1)); var ways := 0; var h := float(terrain.h(p.x, p.z))
@@ -61,7 +62,7 @@ func _init() -> void:
 			var x: float = z.pos.x + cos(i * 2.39996) * z.r * sqrt((i + 0.5) / 200.0) * 2.0; var y: float = z.pos.y + sin(i * 2.39996) * z.r * sqrt((i + 0.5) / 200.0) * 2.0; m += 1   # the director looks up to three times as far out when the middle is off limits
 			if terrain.h(x, y) < 1.0 or W.is_bare(x, y): continue
 			var shut := false
-			for q in all: if int(q[0].req) < Is.FIRST and Vector2(x - q[0].pos.x, y - q[0].pos.z).length() < q[0].r + q[0].get("near", 32.0): shut = true; break
+			for q in all: if not q[0] in moving and Vector2(x - q[0].pos.x, y - q[0].pos.z).length() < q[0].r + q[0].get("near", 32.0): shut = true; break
 			if not shut: ok += 1
 		var part := float(ok) / m; if part < least_room: least_room = part; worst = str(z.get("name", z.id))
 		if part < 0.3: print("    %s: %d%% of its ground" % [z.get("name", z.id), part * 100.0])

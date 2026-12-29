@@ -40,18 +40,23 @@ func _ready() -> void:
 	await tap(KEY_TAB); await wait(0.3); await shot("sheet"); m.hud.toggle_quests(); await wait(0.2); check("from the record", m.hud.screen == "quests"); m.hud.close_dialog(); await wait(0.2)
 	G.mission = "bandits"; G.mission_n = 6; check("mission ready", m.hud.QuestLog.collect().any(func(q): return q.id == "m_bandits" and q.ready))
 	G.lvl = G.LAST; G.won = true; check("end of the ladder", not "main" in group("active") and "won" in group("done"))
-	# a save from before the endless ladder grew steeper keeps its share of the stage
-	var keep := G.to_dict(); var old := keep.duplicate(true); old.ver = 3; old.lvl = 500; old.blvl = 700
-	old.cult = 0.5 * (G._req(500, G.QI_REQ0, G.QI_MINOR, G.QI_PEAK, G.QI_REALM, 1.06) - G._req(499, G.QI_REQ0, G.QI_MINOR, G.QI_PEAK, G.QI_REALM, 1.06))
-	old.bpts = 0.25 * (G._req(700, G.BODY_REQ0, G.BODY_MINOR, G.BODY_PEAK, G.BODY_REALM, 1.03) - G._req(699, G.BODY_REQ0, G.BODY_MINOR, G.BODY_PEAK, G.BODY_REALM, 1.03))
-	for d: Dictionary in [old, keep]:
-		var f := FileAccess.open(G.PATH, FileAccess.WRITE); f.store_string(JSON.stringify(d)); f.close(); G.load_game()
-		if d == old: check("old save keeps its share", absf(G.cult / G.need() - 0.5) < 0.001 and absf(G.bpts / G.bneed() - 0.25) < 0.001, "%.3f %.3f" % [G.cult / G.need(), G.bpts / G.bneed()])
+	# saves from the ladder of 1,012 realms (two shapes of it) keep realm and share of the stage; whoever stood above the 300th stands on it
+	var keep := G.to_dict()
+	for ver: int in [3, 4]:
+		var old := keep.duplicate(true); old.ver = ver; old.lvl = 500; old.blvl = 700; old.ways = {sect = true, isle6 = true, isle40 = true}
+		old.cult = 0.5 * G._old_need(500, false, 1.06 if ver == 3 else 1.075); old.bpts = 0.25 * G._old_need(700, true, 1.03 if ver == 3 else 1.0375)
+		_put(old); check("version %d save keeps its share" % ver, G.lvl == 500 and G.blvl == 700 and absf(G.cult / G.need() - 0.5) < 0.001 and absf(G.bpts / G.bneed() - 0.25) < 0.001, "%.3f %.3f" % [G.cult / G.need(), G.bpts / G.bneed()])
+		check("its isles' waystones too", G.ways.size() == 3 and G.ways.has("isle4") and G.ways.has("isle%d" % Tiers.qi_of(40)), G.ways)
+		old.lvl = 1012 * 9 - 1; old.blvl = 5000; old.cult = 1e300; old.bpts = 1e200; _put(old)
+		check("above the 300th", G.lvl == G.LAST and G.blvl == G.BLAST and G.cult == 0.0 and is_finite(G.max_hp()) and is_finite(G.qi_rate()) and G.rank_name(G.lvl, G.blvl) == "True Ascendance IX · True Divine Body IX", G.rank_name(G.lvl, G.blvl))
+		check("the old file is kept", JSON.parse_string(FileAccess.get_file_as_string(G.PATH + ".before300")).lvl == 1012 * 9 - 1); DirAccess.remove_absolute(ProjectSettings.globalize_path(G.PATH + ".before300"))
+	keep.lvl = 100; keep.cult = 0.3 * G.qi_need(100); _put(keep); check("a new save is left alone", G.lvl == 100 and absf(G.cult / G.need() - 0.3) < 0.001 and not FileAccess.file_exists(G.PATH + ".before300"))
 	G.lvl = 20; G.won = false
 	# the crew: 3 harvests every 10 s (a harvest may bring two herbs, so count patches)
 	G.hq_on = false; G.assistants = 3
 	var pk: Array = m.world.pickups.filter(func(p): return is_instance_valid(p) and p.kind == "herb"); var t0 := G.time
-	print("herb patches ", pk.size()); await wait(20.5)
+	print("herb patches ", pk.size())
+	while G.time < t0 + 20.5: await get_tree().process_frame   # by the game's clock: it runs behind the wall's when frames are slow
 	var got := pk.filter(func(p): return p.ready_t >= t0 + 60.0).size()
 	check("harvests in 20 s (want 6)", got in [6, 7], got)
 	var tt: Array = m.hud.toasts; check("see-through popups", tt.any(func(x): return x.a < 1.0 and x.text.begins_with("Assistant")))
@@ -61,3 +66,6 @@ func _ready() -> void:
 	check("faint ones make room first", m.hud.toasts.all(func(x): return x.a == 1.0), m.hud.toasts.map(func(x): return x.text))
 	G.wipe()
 	print("quest FAIL %d" % bad if bad else "quest PASS"); get_tree().quit(bad)
+
+func _put(d: Dictionary) -> void:
+	var f := FileAccess.open(G.PATH, FileAccess.WRITE); f.store_string(JSON.stringify(d)); f.close(); G.load_game()
