@@ -2,6 +2,31 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 29 December 2026: Three hundred realms and five new lands
+
+**New**
+- There are 300 realms now instead of 1,012, on both ladders. The last qi realm is True Ascendance, the last body realm True Divine Body.
+- Every path has a land of its own behind its hall: the Vale of Clear Light in the south (Righteous), the Drowned Garden in the north (Demonic) and the Roaring Wilds in the east (Beast). A road leads past the stops of each land. Counting the hall there are seven, each with a spirit array and a training ring that open one after another.
+- The Blood River Sect and the Iron Fang Hall have hunting lands behind them: the Crimson Headwaters and the Iron Marches.
+- 17 new hunting grounds, each with a boss, for the 4th to the 19th realm.
+- 11 new waystones, 10 new chests, new herbs, and disciples to talk to at every stop.
+- When a new realm opens stronger grounds to you, the game tells you which ones.
+- The circle under your character keeps growing to the very last realm, on both ladders: from 10 m at the 12th realm to over 30 m at the 300th. Every twelve realms begin a new ring with a richer pattern in your path's own style, a star spans the rings from the 37th realm on, and small seals gather on the rim one by one. The ninth comes only with True Ascendance or True Divine Body.
+
+**Changed**
+- The world is 2,560 m across instead of 1,792 m. Everything in the old lands is where it was.
+- Cultivation and training grounds grow stronger in 45 steps for each ladder. Before the 13th realm a new one opens every realm or two, so no path sits at one array for several realms any more. Near the top a new one opens every ten realms.
+- All grounds of one step are equally strong: your path's own, the public ones and the Floating Isles. You can choose the place you like best.
+- From the 13th realm on every realm takes about as long as the one before it.
+- The map shows the new lands, and numbers the stops of each path in the order they open. Zoom in to see both grounds of a stop.
+- The guidebook lists every ground open to your path and marks the best one for you.
+- The circle now lies on sloping ground instead of disappearing into it, and while you cultivate you can scroll out far enough to see all of it.
+- Chests, herbs and other small things are no longer drawn when they are too far away to be seen, which makes wide views faster.
+- The Crimson Elder still comes at Golden Core and still fights at the 100th realm.
+
+**Your save**
+- Characters are carried over when you load them, with their realm and their progress in it. Anyone above the 300th realm now stands on it. The old file is kept beside the new one.
+
 ## 28 December 2026: Cultivate in peace
 
 **Changed**

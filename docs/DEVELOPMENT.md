@@ -26,7 +26,7 @@ For playing, see the [README](../README.md). The project needs Godot 4.8; the fi
 | The lands behind the sects | `scripts/world/domains.gd` (where: valleys, stops, hunting grounds, water, names), `land_sites.gd` (what stands there) |
 | Floating isles | `scripts/world/isles.gd`, `sky_isle.gd` |
 | Shared building parts | `scripts/world/site_kit.gd`, `builder.gd` |
-| Cultivation circles | `scripts/fx/seal_art.gd`, `path_seals.gd`, `taiji.gd` |
+| Cultivation circles | `scripts/fx/taiji.gd` (the inner ten metres, realms 1 to 12), `seal_crown.gd` (the rings of realms 13 to 300), drawn by `seal_art.gd` and `path_seals.gd` |
 | HUD and menus | `scripts/ui/hud.gd`; touch: `touch.gd`; guidebook text: `guide.gd` |
 | Sound, all synthesised | `scripts/core/synth.gd` |
 
@@ -71,7 +71,7 @@ Add `--headless --audio-driver Dummy --fixed-fps 60 --path .` to the first two k
 |---|---|
 | `-s tools/<name>.gd` | `leap_test`, `valley_test`, `sights_test` (parts `sights`, `sects`, `ground`), `roads_test` (parts `walk`, `rest`), `wall_test` (the Long Wall walked end to end, the market's streets), `grounds_test`, `lands_test` (the lands behind the sects), `azure_sect_test`, `isles_window`, `gait_test`, `hero_test` |
 | `-- run=<name>` | `body_test`, `seal_test`, `regen_test` (add `part=kills`, `part=quiet`, `part=0`, `part=50` or `part=100` to run its parts side by side), `quest_test`, `travel_test`, `blade_test`, `lake_test`, `valley_fight` |
-| `-- run=<name>`, needs a display | `cast_test`, `garrison_test`, `moves_test`, `bug_test`; `perf` (frame times per place), `draw_census` (what is drawn, by distance), `place_shot`, `vista_shot`, `map_shot`, `sword_shot` (pictures) |
+| `-- run=<name>`, needs a display | `cast_test`, `garrison_test`, `moves_test`, `bug_test`; `perf` (frame times per place), `draw_census` (what is drawn, by distance), `place_shot`, `vista_shot`, `map_shot`, `sword_shot`, `seal_shot` (pictures) |
 | `-- autotest fast`, needs a display | a scripted play-through, pictures in `shots/play_*.png` |
 
 ## Saves
