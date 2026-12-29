@@ -795,10 +795,14 @@ static func _bush_mesh() -> ArrayMesh:
 		for t: Array in [[0, 1, 2], [0, 2, 3]]: tri.call([P[t[0]], P[t[1]], P[t[2]]], [U[t[0]], U[t[1]], U[t[2]]], [up, up, up])
 	_bush = st.commit(); return _bush
 ## `where`: [foot, size of the bush in metres, turn].
-static func bushes(root: Node3D, where: Array, far := 130.0) -> void:
-	var m := _bush_mesh(); var xf := []
+static var _bush_tints := {}
+static func bushes(root: Node3D, where: Array, far := 130.0, tint := Color.WHITE) -> void:
+	var m := _bush_mesh(); var xf := []; var mat := _bush_mat
+	if tint != Color.WHITE:
+		if not _bush_tints.has(tint): var t := _bush_mat.duplicate() as ShaderMaterial; t.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b)); _bush_tints[tint] = t
+		mat = _bush_tints[tint]
 	for q: Array in where: xf.append(Transform3D(Basis(Vector3.UP, q[2]) * Basis.from_scale(q[1]), (q[0] as Vector3) - Vector3(0, 0.05, 0)))
-	strew(root, m, _bush_mat, xf, far)
+	strew(root, m, mat, xf, far)
 
 ## A flat-bottomed boat, with or without a roof amidships.
 static func _boat(b: SiteKit, d: SiteKit, p: Vector3, yaw: float, s: float, covered: bool) -> void:

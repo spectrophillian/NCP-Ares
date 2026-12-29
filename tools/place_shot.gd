@@ -46,6 +46,7 @@ func _places() -> Dictionary:
 		for i in L.hunts.size():
 			var q: Array = L.hunts[i]; var c := Vector3(q[0], Terrain.h(q[0], q[1]), q[1])
 			out["h_%s_%d" % [k, i]] = [c, {air = [Vector3(20, 20, 26), Vector3.ZERO], eye = [Vector3(24, 3.0, 6), Vector3(0, 1.8, 0)]}]
+	out["s_pit"] = [Domains.stop("demonic", 7), {air = [Vector3(30, 44, -84), Vector3(0, 0, 0)], eye = [Domains.frame("demonic", 7) * Vector3(9, 2.6, 21), Vector3(0, 2, -6)], bridge = [Domains.frame("demonic", 7) * Vector3(5, 17.5, 97), Vector3(0, 13, 30)], rim = [Domains.frame("demonic", 7) * Vector3(6, 16, 35), Vector3(-3, 0, -6)]}]
 	out["w_vale"] = [Vector3(115, 29.6, 1045), {air = [Vector3(-60, 34, -80), Vector3(0, 0, 0)], eye = [Vector3(-40, 4, -44), Vector3(10, 0, 4)]}]
 	out["w_abyss"] = [Vector3(-150, 15.4, -1035), {air = [Vector3(40, 60, -130), Vector3(0, -4, 0)], eye = [Vector3(6, 6, -100), Vector3(0, 0, 0)]}]
 	out["w_stream"] = [Vector3(-985, 50.8, 12), {air = [Vector3(70, 34, 60), Vector3(-20, 0, 0)], eye = [Vector3(8, 3.2, 11), Vector3(-40, 1, -8)], lip = [Vector3(130, 10, 50), Vector3(196, -6, 62)], fall = [Vector3(300, -24, 60), Vector3(200, -12, 63)], spring = [Vector3(-170, 17, -20), Vector3(-222, 9, -64)]}]

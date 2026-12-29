@@ -7,7 +7,196 @@ static func _dir(a: float) -> Vector3: return Vector3(cos(a), 0, sin(a))
 
 static func build(w: World) -> void:
 	if not Domains.on(): return
+	for k: String in Domains.AT:
+		for i in range(2, 8): World.bare.append([Domains.qi_at(k, i), 7.6]); World.bare.append([Domains.ring_at(k, i), 7.6])
 	_waters(w)
+
+## The stops of the three paths, each with a qi array and a training ring of the same step.
+static func open(w: World) -> void:
+	if not Domains.on(): return
+	for k: String in Domains.AT:
+		for i in range(2, 8): _stop(w, k, i)
+
+static func _stop(w: World, k: String, i: int) -> void:
+	var c := Domains.stop(k, i); var B := Domains.frame(k, i); var fire: Color = Terrain.PATH_HALLS[k].fire; var q := Domains.qi_at(k, i); var t := Domains.ring_at(k, i)
+	var a := w.at(q.x, q.y); var r := w.at(t.x, t.y)
+	w._array(a + Vector3(0, -0.06, 0), 5.0, i, fire, Domains.qi_name(k, i), look(k, i)); w.arrays[-1].path = k
+	w._train_ring(r, 6.5, fire, Domains.ring_name(k, i), i, false, false); w.train_zones[-1].path = k
+	var b := SiteKit.new(w, "Stop_%s_%d" % [k, i]); var d := SiteKit.new(w, "Stop_%s_%d_detail" % [k, i]); b.far = 520.0; d.far = 190.0
+	match k:
+		"righteous": b.recolor = Sects.virtue_dress()
+		"demonic":
+			b.recolor = Sects.lotus_dress().duplicate()   # its reeds are as grey as its grass
+			b.recolor[SiteKit.tone("leafy_grass", 1.2, Color(0.7, 0.82, 0.45), "reed", 0.4, 0.0)] = SiteKit.tone("leafy_grass", 1.2, Color(0.5, 0.48, 0.5), "deadreed", 0.6, 0.0)
+		"beast": b.recolor = Sects.den_dress().duplicate(); b.recolor[Mats.court_floor()] = _earth()
+	d.recolor = b.recolor
+	var f := {w = w, b = b, d = d, c = c, B = B, yaw = B.get_euler().y, a = a, r = r, fire = fire, glow = Mats.glow(fire, 1.0, 1.0, false)}
+	if k == "beast": [_trampled, _claw_rock, _hollow, _ribs, _ancestor, _crown][i - 2].call(f)
+	if k == "demonic": [_reedbed, _sunken_gate, _orchids, _bell, _eclipse, _abyss][i - 2].call(f)
+	if k == "righteous": [_orchard, _mirrors, _ginkgo, _cranes, _stele, _undying][i - 2].call(f)
+	if k != "demonic" or i != 7: _marker(f, i); _walks(f, k, i)
+	b.commit(); d.commit()
+
+## What a stop's dais is cut from: its sect's stone, with a pattern of its own.
+static func look(k: String, i: int) -> Dictionary:
+	var l := Grounds.look(k).duplicate(); l.motif = {righteous = [1, 2, 5, 1, 2, 1], demonic = [3, 5, 3, 1, 2, 3], beast = [4, 4, 5, 4, 5, 4]}[k][i - 2]; if k == "righteous": l.tint = Color(1.62, 1.54, 1.42); l.rim = _white()
+	return l
+
+## A place in a stop's own frame, on the ground there.
+static func _p(f: Dictionary, x: float, z: float, y := 0.0) -> Vector3: var v: Vector3 = f.c + f.B * Vector3(x, 0, z); return Vector3(v.x, Terrain.h(v.x, v.z) + y, v.z)
+
+## The stone at the way in: which stop of the path this is, counted from the hall.
+static func _marker(f: Dictionary, i: int) -> void:
+	var b: SiteKit = f.b; var B: Basis = f.B
+	for s: float in [-1.0, 1.0]: f.d.path_light(_p(f, s * 4.4, 22.5), 1.1, f.fire)
+	var o := _p(f, 6.6, 21.0); var T := B * Basis(Vector3.UP, 0.25); b.turn(o, [[-0.3, 0.95], [0.3, 0.9], [0.4, 0.72]], Mats.wall_stone(), 8); b.mesh(Grounds._box(Vector3(0.95, 2.3, 0.34)), Mats.court_floor(), Transform3D(T, o + Vector3(0, 1.5, 0))); b.mesh(Grounds._box(Vector3(1.2, 0.2, 0.56)), Mats.wall_stone(), Transform3D(T, o + Vector3(0, 2.74, 0)))
+	Grounds._text(b, o + T * Vector3(0, 2.0, 0.18), T, "一二三四五六七"[i - 1], f.fire.darkened(0.45), 0.8); b.box(Vector3(0.5, 0.05, 0.03), o + T * Vector3(0, 1.3, 0.18), f.glow, f.yaw + 0.25, false); Landmarks.post(b, o, 0.75, 2.8)
+
+## The ways through a stop: from the road to a round in the middle, and from there to both grounds.
+static func _walks(f: Dictionary, k: String, i: int) -> void:
+	if k == "beast" and i == 4:   # down into the hollow, and along its edge to the ring
+		_climb(f, Vector2(0, 24.0), Vector2(0, 5.0), 3.2, Mats.wall_stone()); _climb(f, Vector2(-1.6, 18.5), Vector2(-10.2, 16.4), 2.4, Mats.wall_stone()); return
+	var at: Array = Domains.AT[k][i - 2]; var hub := Vector2(0, 8.0); var q := Vector2(at[0], at[1]); var t := Vector2(at[2], at[3])
+	if k == "righteous" and i == 5: q = Vector2(0, 10.5)   # to the foot of its stair
+	elif k == "righteous" and i == 3: q = q.move_toward(hub, 5.2)
+	_walk(f, k, Vector2(0, 24.5), hub, 3.4); _walk(f, k, hub, q.move_toward(hub, 6.2 if q.y != 10.5 else 0.0), 2.6); _walk(f, k, hub, t.move_toward(hub, 6.6), 2.6)
+	var h := _p(f, hub.x, hub.y); World.bare.append([Vector2(h.x, h.z), 3.2])
+	if k == "beast": f.b.turn(h, [[-0.3, 3.3], [0.035, 3.0]], Mats.court_floor(), 11)
+	else: f.b.turn(h, [[-0.3, 3.2], [0.07, 3.0]], Mats.court_floor(), 24); f.b.ring(h + Vector3(0, 0.085, 0), 2.5, 2.8, _s("gold"), 0.05, 24)
+
+static func _walk(f: Dictionary, k: String, a: Vector2, z: Vector2, w: float) -> void:
+	var L := a.distance_to(z)
+	if L < 1.0: return
+	for i in ceili(L / 1.6) + 1: World.bare.append([_xz2(f, a.move_toward(z, i * 1.6)), w * 0.62])
+	if k == "beast": f.b.box(Vector3(w, 0.2, L), (_p(f, a.x, a.y) + _p(f, z.x, z.y)) * 0.5 - Vector3(0, 0.07, 0), Mats.court_floor(), f.yaw + atan2(z.x - a.x, z.y - a.y), false)   # beaten earth
+	else: f.b.lane(_p(f, a.x, a.y, 0.05), _p(f, z.x, z.y, 0.05), w)
+static func _xz2(f: Dictionary, q: Vector2) -> Vector2: return _xz(f, q.x, q.y)
+
+## Steps laid on the slope of the ground from a to z (x, z of the stop's frame).
+static func _climb(f: Dictionary, a: Vector2, z: Vector2, w: float, mat: Material) -> void:
+	var n := roundi(a.distance_to(z) / 0.46); var yaw: float = f.yaw + atan2(z.x - a.x, z.y - a.y)
+	for i in n:
+		var q := a.lerp(z, (i + 0.5) / n); var p := _p(f, q.x, q.y); f.b.box(Vector3(w, 0.5, 0.5), p - Vector3(0, 0.19, 0), mat, yaw, false)
+		if i % 3 == 0: World.bare.append([_xz(f, q.x, q.y), w * 0.62])
+
+# ───────────── the Vale of Clear Light ─────────────
+static func _white() -> Material: return SiteKit.tone("white_plaster_rough_01", 2.2, Color(2.22, 1.92, 1.9), "virtuewall3", 0.4, 0.0)   # as the hall's own walls
+static func _s(slot: String) -> Material: return SiteKit.PIECE._surface(slot)
+
+## A stone lotus on a stalk with a flame in it.
+static func _lotus_lamp(b: SiteKit, p: Vector3, fire: Color, k := 1.0) -> void:
+	var white := _white(); b.turn(p, [[-0.1, 0.36 * k], [0.2 * k, 0.36 * k], [0.3 * k, 0.2 * k], [0.9 * k, 0.16 * k], [1.0 * k, 0.34 * k]], white, 9); b.fire(p + Vector3(0, 1.08 * k, 0), 0.5 * k, fire, 0.7)
+	for j in 6: b.lump(p + _dir(j * TAU / 6.0) * 0.24 * k + Vector3(0, 1.14 * k, 0), Vector3(0.2, 0.42, 0.34) * k, int(p.x) * 7 + j, white, null, 5)
+	Landmarks.post(b, p, 0.34 * k, 1.3 * k)
+
+## 2: fruit trees hung with lamps, one for everyone who ever took the vows.
+static func _orchard(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var white := _white(); Grounds._round(b, f.r, 6.8, Mats.court_floor(), _s("gold"), 0.16); var n := 0
+	for i in 8: var a := (i + 0.5) * TAU / 8.0; _lotus_lamp(d, f.r + _dir(a) * 6.9, f.fire, 0.8)
+	for q: Array in [[-7.5, -17.5], [2.0, -21.5], [11.5, -17.0], [-15.0, -11.0], [-9.0, 6.5], [-17.5, 3.0], [-14.0, 14.5], [-6.5, 15.5], [11.0, -5.5], [20.0, -9.5], [22.5, 0.5], [7.0, 17.0], [-20.5, -5.0]]:
+		var p := _p(f, q[0], q[1], -0.1); _round_tree(f, p, 6.4 + 0.8 * (n % 3), Color(3.3, 2.35, 1.75) if n % 3 else Color(3.5, 2.9, 2.2), 20 + n, 7, 3, 190.0)
+		for j in 5:   # lamps on cords from the boughs
+			var o := p + _dir(j * TAU / 5.0 + n) * (1.5 + 0.35 * (j % 2)); var y := 2.35 + 0.3 * ((n + j) % 3); d.beam(o + Vector3(0, y + 1.3, 0), o + Vector3(0, y + 0.3, 0), 0.025, Grounds._rope()); d.lantern(o + Vector3(0, y + 0.34, 0), n + j, 0.5, f.fire, 0.35)
+		n += 1
+	for q: Array in [[Vector2(-23.5, -9.0), Vector2(-22.0, -1.0)], [Vector2(-20.0, 10.0), Vector2(-15.0, 18.5)], [Vector2(16.0, -21.0), Vector2(23.0, -13.0)]]:
+		var o := _p(f, q[0].x, q[0].y); var z := _p(f, q[1].x, q[1].y); b.panel_wall(o, z, 1.5, 3.4)
+	d.stamp("censer", _p(f, 2.0, -18.6), f.yaw, Vector3.ONE * 1.1)
+static func _xz(f: Dictionary, x: float, z: float) -> Vector2: var p := _p(f, x, z); return Vector2(p.x, p.z)
+
+## 3: a pool so still that the array seems to float in the sky; bronze mirrors look on while you train.
+static func _mirrors(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var white := _white(); var gold := _s("gold"); var bronze := _s("bronze"); var B: Basis = f.B
+	b.turn(f.a, [[-0.3, 11.4], [0.03, 11.2]], Grounds._water(Color("7fb4c0")), 40); b.ring(f.a + Vector3(0, 0.12, 0), 11.1, 12.0, white, 0.4, 44); Grounds._pads(d, f.a, 7.6, 10.6, 16, 5)
+	for s: float in [-1.0, 1.0]: d.path_light(f.a + B * Vector3(11.6, 0.1, s * 2.0), 0.95, f.fire)
+	b.lane(f.a + B * Vector3(12.0, 0.16, 0), f.a + B * Vector3(6.0, 0.16, 0), 2.4)
+	Grounds._round(b, f.r, 6.8, Mats.court_floor(), gold, 0.16)
+	for i in 8:
+		var a := (i + 0.5) * TAU / 8.0; var o: Vector3 = f.r + _dir(a) * 7.6; var T := Basis(Vector3.UP, atan2(-cos(a), -sin(a))); var X := T * Basis(Vector3.RIGHT, PI * 0.5 - 0.08); var m := o + Vector3(0, 2.15, 0)
+		b.turn(o, [[-0.2, 0.62], [0.24, 0.58], [0.34, 0.34], [0.8, 0.22], [0.95, 0.3]], white, 9)
+		b.turn(m - T.z * 0.07, [[0, 1.12], [0.14, 1.12]], gold, 20, X); b.turn(m + T.z * 0.02, [[0, 0.98], [0.1, 0.96]], Mats.plain(Color("d8c49a"), 0.12, 0.85, "mirror"), 20, X); Landmarks.post(b, o, 0.6, 3.2)
+	for q: Array in [[-13, -16, 1.0], [-22, -8, 0.8], [18, -14, 0.9], [2, -21, 0.75], [-20, 12, 0.8]]: Grounds._willow_tree(b, _p(f, q[0], q[1]), 9.5 * q[2], int(q[0]) + 40)
+
+## 4: one tree, gold the whole year round. Its keepers train with the stones they lay about its roots.
+static func _ginkgo(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var white := _white(); var gold := Mats.plain(Color("e8b830"), 0.8, 0.0, "ginkgo"); var bark := SiteKit.tone("wood_floor_worn", 1.4, Color(0.78, 0.7, 0.58), "ginkgobark", 0.7); var o := _p(f, -9.0, -20.0)
+	_round_tree(f, o, 19.0, Color(2.9, 1.75, 0.42), 88, 14, 5, 520.0)
+	for i in 7: var a := i * TAU / 7.0 + 0.2; Grounds._limb(b, [o + _dir(a) * 1.2 + Vector3(0, 0.7, 0), o + _dir(a) * 2.8 + Vector3(0, 0.3, 0), o + _dir(a + 0.25) * 4.6 - Vector3(0, 0.25, 0)], [0.62, 0.4, 0.14], bark, 7)
+	b.ring(o + Vector3(0, 0.3, 0), 6.0, 6.7, white, 0.7, 30, 0.0)
+	Grounds._round(b, f.r, 6.8, Mats.court_floor(), _s("gold"), 0.16)
+	for i in 7: var a := i * TAU / 7.0 + 0.5; Grounds._weight(b, f.r + _dir(a) * 7.7, -a, 1.0 + 0.25 * (i % 3), i % 2 == 1)
+	for i in 4: var a := i * TAU / 4.0 + 0.1; _lotus_lamp(d, f.r + _dir(a) * 7.8, f.fire, 0.85)
+	var leaf := []   # leaves on the ground
+	for i in 260: var a := i * 2.39996; var r := 17.0 * sqrt((i + 0.5) / 260.0); var v := o + _dir(a) * r; leaf.append(Transform3D(Basis.from_euler(Vector3(0.12 * sin(i * 3.0), a, 0.1 * cos(i * 5.0))), Vector3(v.x, Terrain.h(v.x, v.z) + 0.05, v.z)))
+	var m := BoxMesh.new(); m.size = Vector3(0.3, 0.012, 0.24); Landmarks.strew(d.root, m, gold, leaf, 70.0)
+	b.balustrade(_p(f, 6.0, -23.0), _p(f, 21.0, -15.0)); d.stamp("meditation", _p(f, 8.5, -16.0), f.yaw + 0.6, Vector3.ONE * 0.8, false)
+
+## A broad tree `h` high: boughs that rise like a fan round its trunk, and `per` round heads of leaves on every one.
+static func _round_tree(f: Dictionary, p: Vector3, h: float, tint: Color, seed: int, boughs: int, per: int, far: float) -> void:
+	var b: SiteKit = f.b; var rng := RandomNumberGenerator.new(); rng.seed = seed; var bark := SiteKit.tone("wood_floor_worn", 1.4, Color(0.78, 0.7, 0.58), "ginkgobark", 0.7); var crown := []
+	b.tube([p - Vector3(0, 0.4, 0), p + Vector3(0, h * 0.05, 0), p + Vector3(0.2, h * 0.22, 0), p + Vector3(0.1, h * 0.45, 0.2), p + Vector3(0, h * 0.8, 0)], [h * 0.115, h * 0.085, h * 0.066, h * 0.05, h * 0.012], bark, 11); Landmarks.post(b, p, h * 0.075, h * 0.5)
+	for i in boughs:
+		var a := i * 2.39996 + seed; var y := h * lerpf(0.24, 0.66, float(i) / (boughs - 1)); var R := h * lerpf(0.42, 0.2, float(i) / (boughs - 1)) * rng.randf_range(0.9, 1.1); var o := p + Vector3(0, y, 0); var z := o + _dir(a) * R + Vector3(0, R * 0.75, 0); var m := o + _dir(a) * R * 0.5 + Vector3(0, R * 0.26, 0)
+		b.tube([o, m, z], [h * 0.028, h * 0.018, h * 0.006], bark, 6)
+		for j in per: var t := lerpf(0.4, 1.0, float(j) / (per - 1)); var v := (m.lerp(z, t * 2.0 - 1.0) if t > 0.5 else o.lerp(m, t * 2.0)) + Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.3, 0.9), rng.randf_range(-1, 1)) * h * 0.045; var s := h * rng.randf_range(0.15, 0.22); crown.append([v - Vector3(0, s * 0.35, 0), Vector3(s, s * 0.8, s), a + j])
+	for i in (9 if per > 3 else 5): var s := h * (0.19 if per > 3 else 0.26); crown.append([p + _dir(i * 2.4) * h * 0.09 * sqrt(i) * 0.5 + Vector3(0, h * (0.92 - 0.03 * i), 0), Vector3(s, s * 0.8, s), i * 1.7])
+	Landmarks.bushes(b.root, crown, far, tint)
+
+## 5: a stair up a round hill, between cranes of white stone; the array lies where they would land.
+static func _cranes(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var white := _white(); var B: Basis = f.B
+	_climb(f, Vector2(0, 9.5), Vector2(0, -4.0), 3.6, white)
+	for q: Array in [[-3.4, 9.0, 0.5], [3.4, 9.0, -0.5], [-3.4, 1.5, 0.9], [3.4, 1.5, -0.9]]: _crane(b, _p(f, q[0], q[1], -0.1), B * Basis(Vector3.UP, q[2]), 1.25, absf(q[0] + q[1]) > 8.0)
+	for i in 6: var a := (i + 0.5) * TAU / 6.0; var v: Vector3 = f.a + _dir(a) * 8.0; _lotus_lamp(d, Vector3(v.x, Terrain.h(v.x, v.z), v.z), f.fire, 0.85)
+	_crane(b, _p(f, 0.0, -21.8, -0.1), B, 2.3, true)
+	Grounds._round(b, f.r, 6.8, Mats.court_floor(), _s("gold"), 0.16)
+	for i in 6: var a := i * TAU / 6.0 + 0.3; var o: Vector3 = f.r + _dir(a) * 7.4; b.turn(o, [[-0.2, 0.42], [[0.7, 1.3, 1.0][i % 3], 0.36], [[0.7, 1.3, 1.0][i % 3] + 0.12, 0.42]], white, 10); Landmarks.post(b, o, 0.42, [0.8, 1.4, 1.1][i % 3])   # posts to stand on one leg on
+	for q: Array in [[-21, -6, 0.8], [17, 9, 0.9], [21, -4, 0.75], [9, 18, 0.7]]: f.w.flora.tree("pine", _p(f, q[0], q[1], -0.1), q[2])
+
+## A crane of white stone on one leg; `open`: its wings spread. +z is the way it looks.
+static func _crane(b: SiteKit, p: Vector3, B: Basis, k: float, open_: bool) -> void:
+	var white := _white(); var black := Mats.plain(Color("26282c"), 0.7, 0.0, "craneblack"); var red := Mats.plain(Color("b8342c"), 0.7, 0.0, "cranered"); var L := func(x: float, y: float, z: float) -> Vector3: return p + B * (Vector3(x, y, z) * k)
+	b.turn(p, [[-0.3, 0.7 * k], [0.3 * k, 0.66 * k], [0.4 * k, 0.5 * k]], white, 9); b.tube([L.call(0, 0.35, 0), L.call(0.02, 1.0, -0.04), L.call(0, 1.6, 0)], [0.05 * k, 0.045 * k, 0.07 * k], black, 6); b.tube([L.call(0.1, 1.6, 0.02), L.call(0.14, 1.2, 0.3), L.call(0.12, 1.02, 0.02)], [0.06 * k, 0.04 * k, 0.03 * k], black, 6)
+	b.tube([L.call(0, 1.66, -0.95), L.call(0, 1.72, -0.5), L.call(0, 1.82, 0.0), L.call(0, 1.98, 0.42), L.call(0, 2.16, 0.62)], [0.05 * k, 0.24 * k, 0.33 * k, 0.24 * k, 0.1 * k], white, 9)
+	b.tube([L.call(0, 2.1, 0.56), L.call(0, 2.5, 0.78), L.call(0, 2.86, 0.62), L.call(0, 3.14, 0.66), L.call(0, 3.2, 0.82)], [0.12 * k, 0.07 * k, 0.06 * k, 0.08 * k, 0.06 * k], white, 7); b.tube([L.call(0, 3.2, 0.8), L.call(0, 3.12, 1.28)], [0.05 * k, 0.006 * k], black, 5); b.lump(L.call(0, 3.25, 0.7), Vector3(0.12, 0.08, 0.16) * k, 3, red, null, 6)
+	for s: float in [-1.0, 1.0]:
+		if open_:
+			var span := []; var tips := []
+			for i in 8:   # slices of the wing, from the shoulder out
+				var t := i / 7.0; var lead: Vector3 = L.call(s * (0.2 + 1.7 * t), 1.95 + 1.15 * sin(t * 1.9), 0.25 - 0.1 * t); var trail: Vector3 = L.call(s * (0.2 + 2.1 * t), 1.75 + 0.9 * sin(t * 1.9), -0.75 - 0.35 * sin(t * PI)); var th := B.y * k * lerpf(0.12, 0.04, t)
+				span.append(PackedVector3Array([lead, trail, trail - th * 0.6, lead - th])); if i >= 3: tips.append([trail, trail + (trail - lead) * 0.32])
+			b.skin(span, white)
+			for q: Array in tips: b.beam(q[0], q[1], 0.16 * k, black, 0.03 * k, 0.4)
+		else: b.lump(L.call(s * 0.26, 1.84, -0.2), Vector3(0.24, 0.5, 1.15) * k, 9, white, null, 8); b.beam(L.call(s * 0.16, 1.72, -0.7), L.call(s * 0.1, 1.42, -1.15), 0.16 * k, black, 0.05 * k, 0.4)
+	Landmarks.post(b, p, 0.6 * k, 2.4 * k)
+
+## 6: a stone taller than a house that catches the first light of the day; its ring is a sundial.
+static func _stele(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var white := _white(); var gold := _s("gold"); var B: Basis = f.B; var o := _p(f, -12.0, -15.5); var yaw: float = f.yaw
+	b.box(Vector3(9.0, 1.0, 5.2), o + Vector3(0, 0.1, 0), Mats.wall_stone(), yaw); b.box(Vector3(7.2, 0.8, 3.8), o + Vector3(0, 0.9, 0), white, yaw); b.box(Vector3(4.6, 11.0, 1.1), o + Vector3(0, 6.7, 0), white, yaw); b.box(Vector3(5.2, 0.5, 1.5), o + Vector3(0, 12.3, 0), Mats.wall_stone(), yaw, false)
+	for s: float in [-1.0, 1.0]: b.box(Vector3(0.3, 10.4, 1.24), o + B * Vector3(s * 2.0, 6.6, 0), gold, yaw, false)
+	var m := o + B * Vector3(0, 13.9, 0); var X := B * Basis(Vector3.RIGHT, PI * 0.5); b.turn(m - B.z * 0.22, [[0, 1.75], [0.06, 1.9], [0.38, 1.9], [0.44, 1.75]], gold, 26, X); b.turn(m + B.z * 0.2, [[0, 1.3], [0.08, 1.24]], Mats.glow(f.fire, 1.6, 1.0, false), 22, X)
+	for i in 16: var a := i * TAU / 16.0; var e: Vector3 = B.x * cos(a) + Vector3.UP * sin(a); b.beam(m + e * 1.95, m + e * (3.1 if i % 2 == 0 else 2.6), 0.34, gold, 0.16, 0.1)
+	b.glow_at(m + B.z * 0.6, f.fire, 3.2); b.lights.append([m + B.z * 2.0, f.fire, 0.95, 24.0])
+	for q: Array in [["日", 10.2], ["出", 8.0], ["东", 5.8], ["方", 3.6]]: Grounds._text(b, o + B * Vector3(0, q[1], 0.57), B, q[0], Color("8a6420"), 1.8)
+	for s: float in [-1.0, 1.0]: d.fire_bowl(o + B * Vector3(s * 5.6, 0, 1.6), f.fire, 1.1)
+	Grounds._round(b, f.r, 6.8, Mats.court_floor(), gold, 0.16)
+	for i in 12:   # the hours, the noon stone the tallest
+		var a: float = i * TAU / 12.0; var e := B * _dir(a - PI * 0.5); var v: Vector3 = f.r + e * 7.5; var h := 1.9 if i == 0 else (1.2 if i % 3 == 0 else 0.7); b.box(Vector3(0.6, h, 0.4), v + Vector3(0, h * 0.5 - 0.1, 0), white, atan2(e.x, e.z)); b.box(Vector3(0.66, 0.12, 0.46), v + Vector3(0, h - 0.06, 0), gold, atan2(e.x, e.z), false)
+		b.beam(f.r + e * 4.6 + Vector3(0, 0.055, 0), f.r + e * 6.3 + Vector3(0, 0.055, 0), 0.16 if i % 3 else 0.3, gold, 0.02)
+	var g: Vector3 = f.r + B * Vector3(0, 0, -9.0); b.beam(g - Vector3(0, 0.2, 0), g + B * Vector3(0, 4.6, 2.6), 0.5, gold, 0.18, 0.15); Landmarks.post(b, g, 0.4, 2.4)
+
+## 7: the first lamp of the Radiant Virtue, and the last that will go out.
+static func _undying(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var white := _white(); var o := _p(f, 0.0, -13.0)
+	for i in 3: b.turn(o, [[-0.4 + i * 0.35, 7.0 - i * 1.0], [0.35 + i * 0.35, 6.9 - i * 1.0]], [Mats.wall_stone(), white, Mats.wall_stone()][i], 8, Basis(Vector3.UP, f.yaw), 1.0, PI / 8.0)
+	b.beacon_tower(o + Vector3(0, 1.05, 0), f.fire, 6.4); b.lights.append([o + Vector3(0, 7.0, 5.0), f.fire, 0.95, 34.0]); var s := CylinderShape3D.new(); s.radius = 6.3; s.height = 1.4; b.shapes.append([s, Transform3D(Basis.IDENTITY, o + Vector3(0, 0.35, 0))])
+	for i in 16: var a := i * TAU / 16.0; if absf(angle_difference(a, PI * 0.5 - f.yaw)) > 0.3: _lotus_lamp(d, o + _dir(a) * 8.2, f.fire, 0.62)
+	Grounds._round(b, f.r, 6.8, Mats.court_floor(), _s("gold"), 0.16)
+	for i in 8:   # bearers of stone, each with a lamp held up
+		var a := (i + 0.5) * TAU / 8.0; var v: Vector3 = f.r + _dir(a) * 7.5; b.turn(v, [[-0.2, 0.5], [0.3, 0.46], [0.36, 0.34], [1.1, 0.25], [1.55, 0.3], [1.8, 0.12], [1.86, 0.17], [2.12, 0.17], [2.22, 0.05]], white, 9); Landmarks.post(b, v, 0.42, 2.3)
+		for h: float in [-1.0, 1.0]: var e := _dir(a + PI * 0.5) * h; b.tube([v + e * 0.26 + Vector3(0, 1.52, 0), v + e * 0.42 + Vector3(0, 1.95, 0), v + e * 0.16 + Vector3(0, 2.4, 0)], [0.1, 0.08, 0.05], white, 6)
+		b.turn(v + Vector3(0, 2.4, 0), [[0, 0.1], [0.1, 0.3], [0.16, 0.3]], _s("gold"), 9); d.fire(v + Vector3(0, 2.54, 0), 0.5, f.fire, 0.6)
+	b.rail_arc(f.c, 24.0, PI * 0.5 - f.yaw + 2.2, PI * 0.5 - f.yaw + 3.3)
 
 # ───────────── water ─────────────
 static func _waters(w: World) -> void:
@@ -38,3 +227,228 @@ static func _red_stream(w: World, root: Node3D) -> void:
 	var mat: ShaderMaterial = w.water_mat.duplicate()
 	mat.set_shader_parameter("deep", Color("2e0408")); mat.set_shader_parameter("shallow", Color("7a1614")); mat.set_shader_parameter("sky_col", Color("6a2a24")); mat.set_shader_parameter("speed", 0.5); mat.set_shader_parameter("murk", 4.0); mat.set_shader_parameter("foam", Vector3(0.16, 0.03, 0.025)); mat.set_shader_parameter("flecks", 0.35)
 	var mi := MeshInstance3D.new(); mi.name = "RedStream"; mi.mesh = st.commit(); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(mi)
+
+# ───────────── the Drowned Garden ─────────────
+static func _black() -> Material: return SiteKit.tone("monastery_stone_floor", 2.6, Color(0.38, 0.3, 0.42), "abyss", 0.7)
+static func _tarred() -> Material: return SiteKit.tone("wood_floor_worn", 1.6, Color(0.42, 0.33, 0.42), "tarred", 0.8, 0.0)
+static func _ink() -> Material: return Mats.plain(Color("08050d"), 0.55, 0.0, "ink2")
+
+## A training floor of the Garden: black stone, a violet edge.
+static func _dark_ring(f: Dictionary) -> void: Grounds._round(f.b, f.r, 6.8, _black(), f.glow, 0.12)
+## A thorned iron stake with a violet flame at its foot.
+static func _thorn(f: Dictionary, o: Vector3, a: float, h := 1.6, lit := true) -> void:
+	for j in 3: f.b.tube([o - Vector3(0, 0.2, 0), o + _dir(a + (j - 1) * 0.9) * 0.4 + Vector3(0, h * 0.55, 0), o - _dir(a) * 0.5 + _dir(a + (j - 1) * 1.5) * 0.3 + Vector3(0, h + 0.4 * (j % 2), 0)], [0.2, 0.13, 0.01], _s("iron"), 6)
+	if lit: f.d.fire(o + Vector3(0, 0.1, 0), 0.7, f.fire, 0.7)
+
+## 2: black pools and tall reeds. They say that the drowned talk in them, and the array lies where they talk loudest.
+static func _reedbed(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var B: Basis = f.B; var ink := _ink()
+	b.turn(f.a, [[-0.3, 11.2], [0.03, 11.0]], ink, 34); Grounds._pads(d, f.a, 7.4, 10.4, 14, 21)
+	for q: Array in [[-13.0, -4.0, 5.0], [-9.0, -21.0, 4.0], [18.0, -13.0, 5.5], [-18.0, 11.0, 4.2]]:
+		var o := _p(f, q[0], q[1]); b.turn(o, [[-0.3, q[2] + 0.2], [0.03, q[2]]], ink, 22); World.bare.append([Vector2(o.x, o.z), q[2]])
+		for j in 6: Grounds._reeds(d, _gd(o, j * TAU / 6.0 + q[0], q[2] - 0.2), 9, int(q[0]) * 7 + j, 2.6)
+	for j in 15:
+		var a := j * TAU / 15.0; var v: Vector3 = B.inverse() * _dir(a)
+		if v.z < 0.55: Grounds._reeds(d, _gd(f.a, a, 10.6), 11, 60 + j, 3.0)
+	for s: float in [-1.0, 1.0]: d.path_light(f.a + B * Vector3(s * 1.9, 0, 11.2), 0.95, f.fire)
+	b.box(Vector3(2.4, 0.14, 5.4), f.a + B * Vector3(0, 0.1, 8.7), _tarred(), f.yaw, false)
+	_dark_ring(f)
+	for i in 8: var a := (i + 0.5) * TAU / 8.0; _thorn(f, f.r + _dir(a) * 7.5, a, 1.6, i % 2 == 0)
+static func _gd(c: Vector3, a: float, r: float) -> Vector3: var v := c + _dir(a) * r; return Vector3(v.x, Terrain.h(v.x, v.z), v.z)
+
+## 3: the first gate of the sect, which the bog took down to its beams. It is still guarded.
+static func _sunken_gate(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var B: Basis = f.B; var o := _p(f, -13.0, -21.0, -3.4); var ink := _ink()
+	b.turn(_p(f, -13.0, -21.5), [[-0.3, 8.2], [0.03, 8.0]], ink, 28); World.bare.append([_xz(f, -13.0, -21.5), 8.0])
+	b.stamp("gate", o, f.yaw + 0.16, Vector3.ONE * 2.5, true, Vector2(-0.1, 0.13))
+	for i in 5: var v := _p(f, -19.0 + i * 3.1, -14.6 - 1.4 * (i % 2), 0.1); b.lump(v, Vector3(1.7, 0.9, 1.3), 300 + i, Mats.wall_stone(), null, 7, true)
+	for s: float in [-1.0, 1.0]: _guard(f, _p(f, 4.6 * s, 13.5), f.yaw - s * 0.5, 2.0)
+	for q: Array in [[2.0, -16.0, 3.4], [8.0, -10.0, 2.4], [-22.5, 2.0, 2.8]]:   # what is left of its wall
+		var v := _p(f, q[0], q[1]); b.crag(v - Vector3(0, 0.4, 0), 0.9, q[2] + 0.4, int(q[2] * 10), _black(), null, true, 6)
+	_dark_ring(f)
+	for i in 8: var a := (i + 0.5) * TAU / 8.0; var v: Vector3 = f.r + _dir(a) * 7.5; b.column(v, 2.2 + 0.7 * (i % 3), 0.24, false, true, i % 3 != 1); if i % 2 == 0: d.fire(v + _dir(a) * -0.7, 0.6, f.fire, 0.7)
+
+## A keeper of stone in a hood, both hands on a sword that stands point down.
+static func _guard(f: Dictionary, p: Vector3, yaw: float, k: float) -> void:
+	var b: SiteKit = f.b; var st := _black(); var B := Basis(Vector3.UP, yaw); var L := func(x: float, y: float, z: float) -> Vector3: return p + B * (Vector3(x, y, z) * k)
+	b.box(Vector3(1.3, 0.5, 1.3) * k, L.call(0, 0.1, 0), Mats.wall_stone(), yaw); b.turn(L.call(0, 0.35, 0), [[0, 0.52 * k], [0.5 * k, 0.42 * k], [1.0 * k, 0.33 * k], [1.35 * k, 0.4 * k], [1.5 * k, 0.24 * k], [1.62 * k, 0.24 * k], [1.86 * k, 0.2 * k], [2.05 * k, 0.03 * k]], st, 9, B, 0.8)
+	b.box(Vector3(0.2, 0.2, 0.06) * k, L.call(0, 2.05, 0.17), Mats.plain(Color("08050c"), 1.0), yaw, false); for s: float in [-1.0, 1.0]: b.box(Vector3(0.05, 0.03, 0.04) * k, L.call(s * 0.05, 2.08, 0.2), f.glow, yaw, false); b.tube([L.call(s * 0.36, 1.62, 0.02), L.call(s * 0.36, 1.25, 0.24), L.call(s * 0.05, 1.18, 0.46)], [0.13 * k, 0.1 * k, 0.07 * k], st, 6)
+	b.beam(L.call(0, 1.22, 0.47), L.call(0, 0.36, 0.47), 0.13 * k, _s("iron"), 0.04 * k); b.beam(L.call(-0.2, 1.1, 0.47), L.call(0.2, 1.1, 0.47), 0.06 * k, _s("bronze")); Landmarks.post(b, p, 0.6 * k, 2.3 * k)
+
+## 4: something huge lay down here once. Orchids the colour of its bones have grown up between the ribs.
+static func _orchids(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var B: Basis = f.B; var pale := Mats.plain(Color("c8bcd0"), 0.9, 0.0, "palebone"); var rng := RandomNumberGenerator.new(); rng.seed = 12; var petal := Mats.plain(Color("e8d8f0"), 0.7, 0.0, "orchid"); var heart := Mats.glow(f.fire, 0.9, 1.0, false); var stalk := Mats.plain(Color("3a4a38"), 0.9, 0.0, "stalk")
+	for i in 6:   # ribs that arch over the array, open towards the way in
+		var z := -18.0 + i * 2.5; var h := 7.0 - 0.45 * absf(i - 2.0); for s: float in [-1.0, 1.0]: Grounds._limb(b, [_p(f, -3.0 + s * 7.6, z, -0.5), _p(f, -3.0 + s * 8.6, z, h * 0.45), _p(f, -3.0 + s * 6.4, z + 0.3, h * 0.85), _p(f, -3.0 + s * 2.6, z + 0.6, h)], [0.5, 0.42, 0.3, 0.05], pale, 7)
+	for i in 9: b.lump(_p(f, -3.0 + 0.3 * sin(i * 2.0), -29.0 + i * 1.25, 0.3), Vector3(1.5, 1.0, 1.0), 400 + i, pale, null, 7, true)   # its back, half in the ground
+	for i in 90:
+		var a := i * 2.39996; var r := 8.0 + 15.0 * sqrt((i + 0.5) / 90.0); var x := -3.0 + cos(a) * r; var z := -10.0 + sin(a) * r
+		if Vector2(x + 15.0, z - 10.0).length() < 8.4 or (absf(x) < 3.0 and z > -8.0) or Vector2(x, z).length() > 24.5 or (absf(z - 8.8) < 2.6 and x < 0.0): continue
+		var p := _p(f, x, z); var h := rng.randf_range(0.5, 1.1); var e := _dir(rng.randf() * TAU); var t := p + Vector3(0, h, 0) + e * 0.18; d.beam(p - Vector3(0, 0.1, 0), t, 0.035, stalk)
+		for j in 5: var g := _dir(j * TAU / 5.0 + a); d.beam(t, t + g * 0.26 + Vector3(0, 0.07, 0), 0.05, petal, 0.03, 3.4)
+		d.lump(t + Vector3(0, 0.05, 0), Vector3(0.11, 0.12, 0.11), i, heart, null, 5)
+	_dark_ring(f)
+	for i in 8: var a := (i + 0.5) * TAU / 8.0; var v: Vector3 = f.r + _dir(a) * 7.4; Grounds._limb(b, [v - Vector3(0, 0.3, 0), v + _dir(a) * 0.5 + Vector3(0, 1.4, 0), v - _dir(a) * 0.5 + Vector3(0, 2.7, 0)], [0.3, 0.22, 0.02], pale, 7); if i % 2: d.fire(v - _dir(a) * 0.6, 0.55, f.fire, 0.6)
+
+## 5: a bell that was rung once. The tower went down with it, and nobody has dared to lift it since.
+static func _bell(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var B: Basis = f.B; var iron := SiteKit.tone("monastery_stone_floor", 1.8, Color(0.34, 0.4, 0.4), "bellbronze", 0.8, 0.0); var o := _p(f, 9.5, -17.0, -1.7); var T := B * Basis.from_euler(Vector3(0.3, 0.4, -0.42)); var ink := _ink()
+	b.turn(_p(f, 9.5, -17.0), [[-0.3, 9.2], [0.03, 9.0]], ink, 30); World.bare.append([_xz(f, 9.5, -17.0), 9.2])
+	b.turn(o, [[0, 4.2], [0.3, 4.35], [0.9, 4.0], [2.4, 3.65], [4.6, 3.3], [6.2, 2.8], [7.2, 1.9], [7.7, 0.6]], iron, 22, T)
+	for y: Array in [[1.3, 4.02], [3.4, 3.6], [5.6, 3.14]]: b.turn(o, [[y[0], y[1]], [y[0] + 0.24, y[1] - 0.04]], _s("bronze"), 22, T)
+	for i in 8: var a := i * TAU / 8.0; for y: float in [1.9, 2.5, 4.0, 4.6]: b.lump(o + T * (_dir(a) * lerpf(3.95, 3.35, (y - 1.9) / 2.7) + Vector3(0, y, 0)), Vector3.ONE * 0.36, i, _s("bronze"), null, 6)
+	SkyIsle.hoop(b, o + T * Vector3(0, 8.3, 0), T, 0.9, 0.36, iron, 14); var s := CylinderShape3D.new(); s.radius = 3.7; s.height = 7.2; b.shapes.append([s, Transform3D(T, o + T * Vector3(0, 3.6, 0))])
+	for q: Array in [[0.5, -21.5, 18.0, -25.0, 0.8], [17.5, -6.5, 21.0, -14.0, 0.7]]:   # beams of its tower
+		b.beam(_p(f, q[0], q[1], 0.2), _p(f, q[2], q[3], 1.1), q[4], _tarred())
+	for i in 3: b.chain(o + T * Vector3(0, 8.6, 0), _p(f, 16.0 + i * 2.0, -20.0 + i * 5.0, 0.1), 0.8, _s("iron"), 0.8, 0.16)
+	for j in 8: Grounds._reeds(d, _gd(_p(f, 9.5, -17.0), j * TAU / 8.0, 8.8), 8, 90 + j, 2.2)
+	_dark_ring(f)
+	for i in 6:   # hand bells on hooks
+		var a := (i + 0.5) * TAU / 6.0; var v: Vector3 = f.r + _dir(a) * 7.5; b.tube([v - Vector3(0, 0.3, 0), v + Vector3(0, 2.3, 0), v - _dir(a) * 0.4 + Vector3(0, 2.75, 0), v - _dir(a) * 0.8 + Vector3(0, 2.5, 0)], [0.13, 0.1, 0.08, 0.05], _s("iron"), 7); b.turn(v - _dir(a) * 0.8 + Vector3(0, 1.75, 0), [[0, 0.34], [0.1, 0.33], [0.5, 0.24], [0.66, 0.08]], iron, 10); Landmarks.post(b, v, 0.16, 2.6); d.fire(v + _dir(a + 0.5) * 0.7, 0.5, f.fire, 0.6)
+
+## 6: the sun as the Garden prays to it: black, with its light behind it.
+static func _eclipse(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var B: Basis = f.B; var st := _black(); var o := _p(f, -12.0, -19.5); var m := o + Vector3(0, 6.6, 0); var X := B * Basis(Vector3.RIGHT, PI * 0.5)
+	for i in 3: b.box(Vector3(11.0 - i * 2.4, 0.7, 5.6 - i * 1.2), o + Vector3(0, 0.1 + i * 0.5, 0), [Mats.wall_stone(), st, Mats.wall_stone()][i], f.yaw)
+	b.turn(m - B.z * 0.5, [[0, 4.3], [0.2, 4.6], [0.8, 4.6], [1.0, 4.3]], Mats.plain(Color("020103"), 1.0, 0.0, "eclipse2"), 34, X); SkyIsle.hoop(b, m, B, 4.75, 0.24, Mats.glow(f.fire, 2.0, 1.0, false), 40)
+	for i in 24: var a := i * TAU / 24.0; var e: Vector3 = B.x * cos(a) + Vector3.UP * sin(a); if e.y > -0.72: b.beam(m + e * 4.9 - B.z * 0.2, m + e * (7.0 if i % 3 == 0 else 5.9) - B.z * 0.2, 0.42, Mats.glow(f.fire, 1.1, 1.0, false), 0.08, 0.06)
+	for s: float in [-1.0, 1.0]: Grounds._limb(b, [o + B * Vector3(s * 5.6, -0.3, 0), o + B * Vector3(s * 6.6, 3.4, 0), o + B * Vector3(s * 5.4, 7.0, 0.2), o + B * Vector3(s * 5.0, 9.4, 0.7)], [0.8, 0.6, 0.36, 0.03], st, 7)
+	var body := CylinderShape3D.new(); body.radius = 4.5; body.height = 0.9; b.shapes.append([body, Transform3D(X, m)]); b.glow_at(m + B.z * 1.2, f.fire, 3.4); b.lights.append([m + B.z * 3.0, f.fire, 0.95, 26.0])
+	for i in 7: var a := i * TAU / 7.0 + 0.2; b.crack(f.a + _dir(a) * 7.0 + Vector3(0, 0.05, 0), a, 4.6, 0.24, 700 + i, f.glow)
+	_dark_ring(f)
+	for i in 9:   # the moon's nine faces, from new to full and back
+		var a := i * TAU / 9.0 + 0.15; var v: Vector3 = f.r + _dir(a) * 7.6; var T := Basis(Vector3.UP, atan2(-cos(a), -sin(a))); var Y := T * Basis(Vector3.RIGHT, PI * 0.5); b.turn(v, [[-0.2, 0.42], [0.9, 0.3], [1.0, 0.42]], st, 7); b.turn(v + Vector3(0, 1.62, 0) - T.z * 0.08, [[0, 0.58], [0.16, 0.58]], Mats.plain(Color("020103"), 1.0, 0.0, "eclipse2"), 18, Y); Landmarks.post(b, v, 0.42, 2.1)
+		var full := 1.0 - absf(i - 4.0) / 4.0; if full > 0.05: b.turn(v + Vector3(0, 1.62, 0) + T.x * (0.5 * (1.0 - full)) * signf(i - 4.0) + T.z * 0.06, [[0, 0.5 * full], [0.05, 0.5 * full]], f.glow, 16, Y)
+
+## 7: the bottom of everything. A shaft in the middle of the black lake, and at its foot the oldest ground of the sect.
+static func _abyss(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var st := _black(); var level: float = Domains.WATERS.abyss[1]; var c: Vector3 = f.c; var iron := _s("iron"); var north := atan2(f.B.z.z, f.B.z.x); var R := Domains.PIT_R
+	# over the lake: one straight bridge, from the north shore to the rim
+	var out := _dir(north); var land := c + out * 90.0; land.y = Terrain.h(land.x, land.z) + 0.06; var rim := c + out * 37.6; rim.y = Terrain.h(rim.x, rim.z) + 0.06; Landmarks.arch_bridge(b, land, rim, 4.4, 2.6, st, level, 5)
+	for s: float in [-1.0, 1.0]: for q: Vector3 in [land + out * 1.6, rim - out * 1.2]: var v := q + _dir(north + PI * 0.5) * s * 3.4; _guard(f, Vector3(v.x, Terrain.h(v.x, v.z), v.z), atan2(out.x, out.z), 1.7)
+	# down along the wall: half a turn, wide enough for two
+	var top := level + 1.5; var n := 26; var a0 := north + 0.24; var turn := 3.5; var last := Vector3.ZERO
+	for i in n + 1:
+		var t := float(i) / n; var a := a0 + turn * t; var p := c + _dir(a) * lerpf(R + 3.4, R - 1.9, smoothstep(0.0, 0.16, t)); p.y = lerpf(top, Domains.PIT_Y + 0.02, t)
+		if i > 0: Landmarks.stair(b, p, last, 3.4, st, 0.0 if t > 0.86 else 2.2); b.balustrade(last + (c - last).normalized() * Vector3(1.6, 0, 1.6), p + (c - p).normalized() * Vector3(1.6, 0, 1.6), 9.0, true, st, iron)
+		last = p
+	# the lake runs over the rim in four places
+	for j in 4: var a := north + PI + (j - 1.5) * 0.62; var v := c + _dir(a) * (R + 1.0); v.y = top + 0.1; Landmarks.fall(b, v, atan2(-cos(a), -sin(a)), 3.0, top - Domains.PIT_Y, 0.16, Color(0.1, 0.08, 0.16), Color(0.46, 0.4, 0.6)); b.turn(c + _dir(a) * (R - 2.6), [[-0.3, 2.6], [0.05, 2.5]], _ink(), 14)
+	b.turn(c, [[-0.3, 9.0], [0.02, 8.8]], Mats.court_floor(), 30)
+	for i in 10:   # thorns of rock that lean in over the shaft
+		var a := north + PI * 0.2 + i * TAU / 10.0; if absf(angle_difference(a, north)) < 0.45: continue
+		var v := c + _dir(a) * 35.0; v.y = Terrain.h(v.x, v.z) - 0.6; Grounds._limb(b, [v, v - _dir(a) * 0.6 + Vector3(0, 4.0, 0), v - _dir(a) * 4.0 + Vector3(0, 8.0 + (i % 3), 0), v - _dir(a) * 9.0 + Vector3(0, 10.0 + (i % 3) * 1.5, 0)], [1.7, 1.2, 0.7, 0.04], st, 7)
+	_dark_ring(f)
+	for i in 8: var a := (i + 0.5) * TAU / 8.0; _thorn(f, f.r + _dir(a) * 7.5, a, 2.2); d.fire_bowl(c + _dir(a) * 20.5, f.fire, 1.1, i % 4 == 0)
+	for i in 12: var a := i * TAU / 12.0; b.crack(f.a + _dir(a) * 7.0 + Vector3(0, 0.06, 0), a, 5.0, 0.3, 800 + i, f.glow)
+	b.lights.append([c + Vector3(0, 6.0, 0), f.fire, 0.95, 34.0]); b.glow_at(c + Vector3(0, 3.0, 0), f.fire, 4.0)
+
+# ───────────── the Roaring Wilds ─────────────
+static func _earth() -> Material: return SiteKit.tone("white_plaster_rough_01", 3.4, Color(1.22, 0.88, 0.6), "wildclay", 0.9)
+static func _deadwood() -> Material: return SiteKit.tone("wood_floor_worn", 1.5, Color(0.62, 0.52, 0.44), "deadwood", 0.8, 0.0)
+static func _wild_ring(f: Dictionary) -> void: Grounds._round(f.b, f.r, 6.8, _earth(), Sects.hide(3), 0.3)
+
+## A tusk set in the ground, its point leaning in.
+static func _tusk(b: SiteKit, o: Vector3, a: float, h: float, r: float, lean := 0.5) -> void:
+	Grounds._limb(b, [o - Vector3(0, 0.4, 0), o + _dir(a) * lean * 0.5 + Vector3(0, h * 0.36, 0), o + _dir(a) * lean * 0.3 + Vector3(0, h * 0.72, 0), o - _dir(a) * lean + Vector3(0, h, 0)], [r, r * 0.84, r * 0.52, 0.02], Sects.bone(), 8)
+## A pole with a skull on it and strips of hide under it.
+static func _pole(f: Dictionary, o: Vector3, a: float, h := 2.8) -> void:
+	var b: SiteKit = f.b; b.turn(o, [[-0.3, 0.2], [h, 0.13]], _deadwood(), 7); f.d.skull(o + Vector3(0, h - 0.1, 0), 0.85, PI * 0.5 - a + PI, Sects.bone(), Mats.plain(Color("1a0c0c"), 1.0)); Landmarks.post(b, o, 0.2, h)
+	for s: float in [-1.0, 1.0]: f.d.beam(o + Vector3(0, h * 0.86, 0), o + _dir(a + PI * 0.5) * s * 0.42 + Vector3(0, h * 0.42, 0), 0.2, Sects.hide(int(h * 10) + int(s)), 0.03, 0.5)
+
+## 2: where the herds come to drink, and the young of the sect wrestle them for their turn.
+static func _trampled(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var B: Basis = f.B; var wood := _deadwood()
+	var pool := _p(f, -17.0, -10.5); b.turn(pool, [[-0.3, 5.2], [0.03, 5.0]], Grounds._water(Color("6a5c40")), 20); World.bare.append([Vector2(pool.x, pool.z), 6.0]); Grounds._bank(b, pool, 5.3, 31, 0.8)
+	b.lump(_p(f, -22.0, 3.0, 1.0), Vector3(4.4, 4.0, 3.4), 51, Landmarks.bones(f.w), null, 9, true); b.lump(_p(f, -20.0, 7.4, 0.5), Vector3(2.6, 2.0, 2.2), 52, Landmarks.bones(f.w), null, 8, true)
+	Grounds._round(b, f.r, 9.4, _earth()); World.bare.append([Vector2(f.r.x, f.r.z), 9.4]); _wild_ring(f)
+	for i in 20:   # a pen of driftwood, broken open where the last one came through
+		var a := i * TAU / 20.0; var v: Vector3 = B.inverse() * _dir(a)
+		if v.x < -0.55 or i in [4, 11, 16]: continue
+		var o: Vector3 = f.r + _dir(a) * 9.3; var z: Vector3 = f.r + _dir(a + TAU / 20.0) * 9.3; b.turn(o, [[-0.4, 0.19], [1.5 + 0.3 * sin(i * 2.0), 0.13]], wood, 7); Landmarks.post(b, o, 0.18, 1.5)
+		if not i in [3, 10, 15]: for y: float in [0.55, 1.1]: b.beam(o + Vector3(0, y, 0), z + Vector3(0, y + 0.12 * sin(i * 3.0), 0), 0.16, wood)
+	for i in 14: var a := i * 2.4; d.lump(f.r + _dir(a) * 6.0 * sqrt((i + 0.5) / 14.0) + Vector3(0, 0.03, 0), Vector3(0.5, 0.05, 0.36), i, Mats.plain(Color("4a3826"), 1.0, 0.0, "hoof"), null, 7)   # hoofprints
+	for s: float in [-1.0, 1.0]: _pole(f, _p(f, s * 3.4, 15.0), f.yaw, 3.4)
+
+## 3: a rock with three cuts in it, each as deep as a man is tall. Whatever made them only wanted to sharpen its claws.
+static func _claw_rock(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var B: Basis = f.B; var st := Landmarks.bones(f.w); var o := _p(f, -14.0, -21.0, -0.8); var L := func(x: float, y: float, z: float) -> Vector3: return o + B * Vector3(x, y, z)
+	for q: Array in [[-5.6, 11.4, 4.0], [-1.9, 13.6, 3.7], [1.8, 13.0, 3.7], [5.6, 10.6, 4.0]]:   # four fingers of stone, and the cuts between them
+		var rings := []; var rng := RandomNumberGenerator.new(); rng.seed = int(q[1] * 7)
+		for t: float in [0.0, 0.25, 0.5, 0.72, 0.9, 1.0]:
+			var w: float = q[2] * lerpf(1.0, 0.8, t * t); var dp := lerpf(4.8, 2.6, t * t); var x: float = q[0] + t * 1.6 * rng.randf_range(0.8, 1.2); var y: float = q[1] * t
+			rings.append(PackedVector3Array([L.call(x - w * 0.42, y, dp * 0.8), L.call(x + w * 0.42, y, dp * 0.8), L.call(x + w * 0.56, y, 0.0), L.call(x + w * 0.4, y, -dp), L.call(x - w * 0.4, y, -dp), L.call(x - w * 0.56, y, 0.0)]))
+		b.skin(rings, st); var pts := PackedVector3Array(); for r: PackedVector3Array in rings: pts.append_array(r)
+		b._hull(pts)
+	b.lump(L.call(0, 2.4, -2.6), Vector3(17.0, 9.0, 8.0), 61, st, null, 11, true)
+	for i in 3: b.beam(L.call(-3.6 + i * 3.7, 0.6, 2.4), L.call(-2.9 + i * 3.7, 9.0, 1.2), 0.34, Mats.plain(Color("5c2a18"), 1.0, 0.0, "clawcut"), 0.7, 0.5)
+	for i in 8: b.lump(_p(f, -22.0 + i * 2.7, -14.2 + 1.6 * sin(i * 2.3), 0.2), Vector3(1.5, 1.0, 1.3) * (0.7 + 0.2 * (i % 4)), 70 + i, st, null, 7, i % 2 == 0)
+	_wild_ring(f)
+	for i in 8:   # claws, three to a stone
+		var a := (i + 0.5) * TAU / 8.0; var v: Vector3 = f.r + _dir(a) * 7.7; b.lump(v + Vector3(0, 0.2, 0), Vector3(1.3, 1.0, 1.2), 80 + i, Mats.wall_stone(), null, 7, true)
+		for j in 3: var e := _dir(a + PI + (j - 1) * 0.5); b.tube([v + Vector3(0, 0.35, 0), v + e * 0.35 + Vector3(0, 1.15, 0), v + e * 0.95 + Vector3(0, 1.55, 0)], [0.17, 0.13, 0.01], Sects.bone(), 6)
+	d.fire_bowl(_p(f, -5.0, -16.5), f.fire, 1.0); d.fire_bowl(_p(f, -19.0, -9.0), f.fire, 1.0)
+
+## 4: a hollow ringed with stones that the wind has bored through. In the evening they howl, and the dens answer.
+static func _hollow(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var st := Landmarks.bones(f.w); var B: Basis = f.B
+	for i in 9:
+		var a := i * TAU / 9.0 + 0.35; var e: Vector3 = B.inverse() * _dir(a); if e.z > 0.8: continue
+		var v: Vector3 = f.a + _dir(a) * 17.0; v.y = Terrain.h(v.x, v.z); _howler(b, v, atan2(-cos(a), -sin(a)), [4.4, 5.6, 3.8][i % 3], 90 + i, st)
+	for i in 5: var a := i * TAU / 5.0 + 0.3; var v: Vector3 = f.a + _dir(a) * 8.6; v.y = Terrain.h(v.x, v.z); d.fire(v, 0.9, f.fire, 0.8); for j in 6: d.lump(v + _dir(j * TAU / 6.0) * 0.55 + Vector3(0, 0.1, 0), Vector3(0.4, 0.35, 0.4), j + i * 6, Mats.wall_stone(), null, 6)
+	_wild_ring(f)
+	for i in 7: var a := (i + 0.5) * TAU / 7.0; var v: Vector3 = f.r + _dir(a) * 7.8; _howler(b, Vector3(v.x, Terrain.h(v.x, v.z), v.z), atan2(-cos(a), -sin(a)), 1.9 + 0.4 * (i % 3), 110 + i, st)
+
+## A standing stone with a hole worn through it, facing `yaw`.
+static func _howler(b: SiteKit, p: Vector3, yaw: float, h: float, seed: int, mat: Material) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = seed; var B := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, rng.randf_range(-0.12, 0.12)); var hole := h * rng.randf_range(0.15, 0.19); var m := Vector3(0, h * 0.64, 0); var rings := []; var n := 14; var th := h * 0.17
+	for i in n + 1:   # a slab as a ring round its hole
+		var a := i * TAU / n; var e := Vector3(cos(a), sin(a), 0); var w := h * (0.36 + 0.05 * sin(a * 3.0 + seed)); var low := maxf(0.0, -sin(a)); var o := m + e * w; if low > 0.55: o.y = -0.6; o.x *= 1.35
+		var u := m + e * hole; rings.append(PackedVector3Array([p + B * (u + Vector3(0, 0, th * 0.6)), p + B * (o + Vector3(0, 0, th)), p + B * (o - Vector3(0, 0, th)), p + B * (u - Vector3(0, 0, th * 0.6))]))
+	b.skin(rings, mat); var s := BoxShape3D.new(); s.size = Vector3(h * 0.74, h, th * 2.0); b.shapes.append([s, Transform3D(B, p + Vector3(0, h * 0.5, 0))])
+
+## 5: the bones of the beast the first den-mother rode. The array lies where its heart was.
+static func _ribs(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var B: Basis = f.B; var bone := Sects.bone(); var L := func(x: float, y: float, z: float) -> Vector3: return _p(f, -4.0 + x, z, y)
+	var spine := []; var thick := []
+	for i in 11: var t := i / 10.0; spine.append(f.c + B * Vector3(-4.0 + 0.8 * sin(t * 3.0), 12.6 * sin(PI * lerpf(0.16, 0.92, t)) - 0.4, lerpf(3.0, -31.0, t))); thick.append(lerpf(0.75, 0.3, t))
+	b.tube(spine, thick, bone, 9)
+	for i in range(1, 10): var v: Vector3 = spine[i]; b.beam(v + Vector3(0, 0.3, 0), v + Vector3(0, 1.7 - 0.08 * i, 0) + B * Vector3(0, 0, -0.5), 0.7, bone, 0.34, 0.3)
+	for i in range(1, 9):
+		var v: Vector3 = spine[i]; var y: float = v.y - f.c.y; var z := lerpf(3.0, -31.0, i / 10.0); var w := 9.4 - 0.32 * absf(i - 3.0) * absf(i - 3.0) * 0.5
+		for s: float in [-1.0, 1.0]:
+			if i == 6 and s > 0.0: Grounds._limb(b, [L.call(s * w, -0.4, z), L.call(s * (w + 0.6), 2.6, z)], [0.5, 0.4], bone, 7); continue   # one snapped off
+			Grounds._limb(b, [v, f.c + B * Vector3(-4.0 + s * w * 0.62, y * 0.93, z + 0.2), f.c + B * Vector3(-4.0 + s * w, y * 0.5, z + 0.5), L.call(s * w * 0.86, -0.4, z + 0.9)], [0.36, 0.52, 0.5, 0.3], bone, 7)
+	for q: Array in [[2, 0.0], [4, 0.0], [6, 0.0]]: var v: Vector3 = spine[q[0]]; d.chain(v - Vector3(0, 0.5, 0), v - Vector3(0, 3.0, 0), 0.0, _s("iron"), 0.5, 0.1); d.lantern(v - Vector3(0, 3.0, 0), f.yaw, 1.3, f.fire)
+	_wild_ring(f)
+	for i in 8: var a := (i + 0.5) * TAU / 8.0; var v: Vector3 = f.r + _dir(a) * 7.6; if i % 2: _tusk(b, v, a, 3.2, 0.34, 0.6)
+	for i in 4: var a := i * TAU / 4.0 + 0.4; var v: Vector3 = f.r + _dir(a) * 8.0; b.turn(v + Vector3(0, 0.35, 0) - _dir(a + 1.57) * 1.2, [[0, 0.42], [0.3, 0.3], [2.1, 0.3], [2.4, 0.42]], bone, 9, Basis(Quaternion(Vector3.UP, _dir(a + 1.57)))); Landmarks.solid(b, Vector3(0.7, 0.8, 2.4), Transform3D(Basis.looking_at(_dir(a + 1.57)), v + Vector3(0, 0.35, 0)))   # thigh bones to lift
+
+## 6: it died standing, before there were sects. Every den-mother's name is cut into its bark.
+static func _ancestor(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var bark := _deadwood(); var o := _p(f, -5.0, -24.0); var h := 27.0; var rng := RandomNumberGenerator.new(); rng.seed = 5; var B: Basis = f.B
+	b.tube([o - Vector3(0, 1.0, 0), o + Vector3(0, 1.4, 0), o + Vector3(0.4, 6.0, 0.2), o + Vector3(-0.3, 12.0, 0.5), o + Vector3(0.8, 18.0, 0), o + Vector3(0.2, h, -0.6)], [5.2, 3.7, 2.7, 2.3, 1.4, 0.05], bark, 13); Landmarks.post(b, o, 3.2, 14.0)
+	for i in 11:   # roots like walls, two of them reaching round the array
+		var a := i * TAU / 11.0; var L := 9.0 + 3.0 * (i % 3); var w := 0.35 * sin(i * 2.0); var pts := []; for j in 5: var t := j / 4.0; var v := o + _dir(a + w * t) * lerpf(2.6, L, t); pts.append(Vector3(v.x, Terrain.h(v.x, v.z) + lerpf(2.4, -0.3, pow(t, 0.7)), v.z))
+		if (pts[4] as Vector3).distance_to(f.a) < 7.6 or (pts[3] as Vector3).distance_to(f.a) < 7.6: continue
+		Grounds._limb(b, pts, [1.4, 0.95, 0.7, 0.45, 0.12], bark, 7)
+	for i in 12:
+		var a := i * 2.39996; var y := lerpf(8.5, 21.0, i / 11.0); var R := lerpf(13.0, 5.5, i / 11.0); var v := o + Vector3(0, y, 0); var m := v + _dir(a) * R * 0.5 + Vector3(0, R * 0.22, 0); var z := v + _dir(a + rng.randf_range(-0.4, 0.4)) * R + Vector3(0, R * rng.randf_range(0.2, 0.6), 0); b.tube([v, m, z], [lerpf(1.0, 0.5, i / 11.0), 0.42, 0.04], bark, 7)
+		for j in 3: var e := _dir(a + (j - 1) * 0.9); b.tube([m, m + e * R * 0.3 + Vector3(0, R * 0.2, 0), m + e * R * 0.42 + Vector3(0, R * 0.42, 0)], [0.24, 0.13, 0.02], bark, 5)
+		if i % 2 == 0: d.beam(m, m - Vector3(0, 3.6, 0), 0.05, Grounds._rope()); d.skull(m - Vector3(0, 4.4, 0), 0.9, a, Sects.bone(), f.glow)
+	for i in 5: Grounds._text(b, o + B * Vector3(-1.4 + 0.7 * i, 3.2 + 0.9 * (i % 3), 3.42 - 0.12 * absf(i - 2.0)), B, "祖灵不死吼"[i], f.fire, 1.0)
+	_wild_ring(f)
+	for i in 6: var a := (i + 0.5) * TAU / 6.0; var v: Vector3 = f.r + _dir(a) * 8.0; if i % 2: Sects._totem(b, v, atan2(-cos(a), -sin(a)), 3.4, i) 
+	for i in 6: var a := i * TAU / 6.0; _tusk(b, f.r + _dir(a) * 7.7, a, 1.9, 0.26, 0.4)
+
+## 7: the horns of everything that ever ruled here, set in a ring by the one who took them.
+static func _crown(f: Dictionary) -> void:
+	var b: SiteKit = f.b; var d: SiteKit = f.d; var B: Basis = f.B; var bone := Sects.bone(); var gold := _s("bronze")
+	for i in 14:
+		var a := i * TAU / 14.0 + TAU / 28.0; var e: Vector3 = B.inverse() * _dir(a); if e.z > 0.86 or (absf(e.x) > 0.8 and e.z > 0.1): continue   # open to the road, and to the hunting grounds on both sides
+		var h := 9.0 + 5.0 * maxf(0.0, -e.z) + 1.4 * (i % 2); var v: Vector3 = f.c + _dir(a) * 23.6; v.y = Terrain.h(v.x, v.z) - 0.6; Grounds._limb(b, [v, v + _dir(a) * 2.2 + Vector3(0, h * 0.34, 0), v + _dir(a) * 1.6 + Vector3(0, h * 0.7, 0), v - _dir(a) * 2.4 + Vector3(0, h, 0)], [1.5, 1.15, 0.66, 0.03], bone, 9)
+		b.turn(v, [[0.4, 1.9], [1.1, 1.75], [1.3, 1.6]], Mats.wall_stone(), 9); for y: float in [0.16, 0.3]: b.turn(v + _dir(a) * 2.2 * y * 2.6 + Vector3(0, h * y, 0), [[0, 1.36 - y], [0.34, 1.34 - y]], gold, 10)
+	Sects.beast_skull(b, _p(f, 0.0, -21.5, -0.6), B, 0.62, bone, Mats.glow(f.fire, 1.5, 1.0, false)); d.lights.append([_p(f, 0.0, -14.0, 4.0), f.fire, 0.95, 24.0])
+	for s: float in [-1.0, 1.0]: d.fire_bowl(_p(f, s * 3.6, -14.5), f.fire, 1.5)
+	_wild_ring(f)
+	for i in 8: var a := (i + 0.5) * TAU / 8.0; var v: Vector3 = f.r + _dir(a) * 7.7; _tusk(b, v + _dir(a + 1.57) * 0.45, a, 2.6, 0.3, 0.7); _tusk(b, v - _dir(a + 1.57) * 0.45, a, 2.6, 0.3, 0.7); if i % 2 == 0: d.fire(v - _dir(a) * 0.7, 0.6, f.fire, 0.6)

@@ -71,6 +71,9 @@ static func survey(raw: Callable) -> void:
 	for q: Array in levels: sites.append([q[0], q[1] + 3.0])
 	for q: Vector2 in [Vector2(36.0, 278.0), Vector2(-28.3, 7.5)]: sites.append([q, 10.0])
 	for k: String in Terrain.PATH_HALLS: sites.append([Terrain.PATH_HALLS[k].pos, 47.0])
+	for k: String in Domains.LANDS:
+		for q: Array in Domains.LANDS[k].stops: sites.append([Vector2(q[0], q[1]), 27.0])
+		for q: Array in Domains.LANDS[k].hunts: sites.append([Vector2(q[0], q[1]), 13.0])
 	for q: Array in Roads.BRIDGES: for i in 5: sites.append([Vector2(q[0], q[1]).lerp(Vector2(q[2], q[3]), i * 0.5 - 0.5), 11.0])
 	for q: Array in [[spots.ashen, 15.0], [Vector2(-223.5, 279.0), 18.0], [Vector2(94.0, 102.8), 11.0], [spots.camp, 12.0]]: burns.append(Vector3(q[0].x, q[0].y, q[1]))
 

@@ -683,7 +683,7 @@ func _cultivation_sites() -> void:
 	_train_ring(at(94.0, 102.8), 6.0, Color("ff9a5a"), "Ember Spring", 2, true, own)
 	_train_ring(at(-223.5, 279.0), 7.0, Color("ff5a2a"), "Scorched Ridge", 4, true, own)
 	_train_ring(at(36.0, 278.0), 7.0, Color("dff4ff"), "Frost Pass", 6, false, own)
-	if valley_remake: Grounds.open(self)
+	if valley_remake: Grounds.open(self); LandSites.open(self)
 	_frost_stairs()
 
 func _terrace_classic(tp: Vector3) -> void:
