@@ -1,10 +1,13 @@
 extends Node
-## What the camera draws, by group and distance: godot --path . -- run=draw_census   (throwaway character)
+## What the camera draws, by group and distance: godot --path . -- run=draw_census [stops=demonic_7,beast_7]   (throwaway character)
 func _ready() -> void:
 	AudioServer.set_bus_mute(0, true)
 	var m := Main.I; G.slot = "zz_autotest"; G.reset(); m.start(true); await get_tree().create_timer(1.0).timeout
 	var p := m.player; p.god = true; p.state = "move"; G.time = 300.0; m.world.atmo.weather_t = 1e9
-	for sp in [["tea", Vector2(22, 90), -0.49], ["wood", Vector2(232, -20), 2.4], ["valley", Vector2(-60, 70), 2.2]]:
+	var places := []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("stops="): for s in a.substr(6).split(","): var k := s.get_slice("_", 0); var i := int(s.get_slice("_", 1)); var e := Domains._at(k, i, 0.0, 26.0); var c := Domains._at(k, i, 0.0, 0.0); places.append([s, e, atan2(e.x - c.x, e.y - c.y)])
+	for sp in places if places.size() else [["tea", Vector2(22, 90), -0.49], ["wood", Vector2(232, -20), 2.4], ["valley", Vector2(-60, 70), 2.2]]:
 		p.global_position = Vector3(sp[1].x, Terrain.h(sp[1].x, sp[1].y) + 0.3, sp[1].y); m.cam.yaw = sp[2]; m.cam.pitch = -0.12; m.cam.dist = 5.2; m.cam.target = p.global_position
 		await get_tree().create_timer(2.5).timeout
 		var cam := get_viewport().get_camera_3d(); var eye := cam.global_position; var fr := cam.get_frustum(); var by := {}

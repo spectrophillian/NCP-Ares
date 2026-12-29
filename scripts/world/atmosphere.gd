@@ -141,6 +141,13 @@ func _phone_range(g: GeometryInstance3D) -> void:
 		if (g.global_transform * g.get_aabb()).get_longest_axis_size() < 160.0: g.visibility_range_end = 560.0
 	elif g.visibility_range_end >= 600.0 and get_parent().flora and get_parent().flora.is_ancestor_of(g): g.visibility_range_end *= 0.65
 
+## Small things end where they would be a pixel or two (a chest at 200 m), larger ones where the fog has swallowed them.
+## Only the ground, the great landmarks and whatever brings a range of its own are left alone.
+func _own_range(g: GeometryInstance3D) -> void:
+	if g is Label3D or g.visibility_range_end > 0.0: return
+	var size := (g.global_transform * g.get_aabb()).get_longest_axis_size()
+	if size > 0.01 and size < 60.0: g.visibility_range_end = clampf(size * 180.0, 200.0, 1000.0)
+
 func apply_gfx() -> void:
 	var win := get_viewport() as Window
 	var h := maxf(win.size.y, 1.0)   # real pixels: the visible rect is in stretched units, 1080 high on every screen, so a 4K window drew 896 lines for "448"
@@ -197,7 +204,9 @@ func apply_gfx() -> void:
 	if root:
 		for gi in root.find_children("*", "GeometryInstance3D", true, false):
 			var g: GeometryInstance3D = gi
-			if Touch.on and not g.has_meta("vis0"): _phone_range(g)
+			if not g.has_meta("vis0"):
+				if Touch.on: _phone_range(g)
+				_own_range(g)
 			if (g.visibility_range_end <= 0.0 or g.visibility_range_end < 120.0) and not g.has_meta("vis0"): continue   # short ranges are near-detail swaps
 			if not g.has_meta("vis0"): g.set_meta("vis0", g.visibility_range_end)
 			g.visibility_range_end = float(g.get_meta("vis0")) * vk
