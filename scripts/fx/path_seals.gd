@@ -270,3 +270,62 @@ static func _beast(kind: String) -> String:
 			var mane := _mirror(_etch("M1 -110 Q6 -117 21 -123 L16 -115 34 -119 21 -111Z"))
 			return _band(10, mane, YELLOW, _fill("M0 -126 L6 -118 0 -112 -6 -118Z"), LIGHT)
 	return ""
+
+const INKS := {righteous = ["#ffca48", "#338aff"], demonic = ["#fa192f", "#ff5245"], beast = ["#ffe315", "#e6a10a"]}
+
+# ── strips: the outer rings (SealCrown) repeat a tile of ornament instead of one picture of the whole ring
+
+## A ring's tile: [image, its width in hundredths of the ring's]. rows: [stamp, share] from the inner edge outwards.
+static func tile(rows: Array, order: int, path: String, px: Vector2i) -> Array:
+	var inks: Array = INKS.get(path, ["white", "white"]); var main: Array = rows.reduce(func(m, r): return r if m == null or r[1] > m[1] else m)
+	var wide := 0.0; var y := 100.0; var art := ""   # as wide as one copy of the main emblem; y down from the outer edge
+	lock.lock()
+	_strip = true; _span = 0; _wide = 0.0; _stamp(main[0], path); wide = _wide * main[1] * 100.0 / 36.0
+	for i in rows.size():
+		var r: Array = rows[i]; var tall: float = r[1] * 100.0; y -= tall
+		if r[0][0] == "+": art += _border(int(r[0].substr(1)), wide, y, tall, inks[(i + 1) % 2])
+		elif r[0] == "=": art += _hexagrams(order, wide, y, tall, inks[0])
+		else:
+			_span = 0; _wide = 0.0; _stamp(r[0], path); var n := maxi(1, roundi(wide / (_wide * tall / 36.0))); var s := wide / n
+			_span = n / 2 + 1; art += '<g transform="translate(%s %s) scale(%s %s)">%s</g>' % [(n / 2 + 0.5) * s, y + 128.0 * tall / 36.0, s / _wide, tall / 36.0, _stamp(r[0], path)]
+		if i > 0: art += '<rect x="0" y="%s" width="%s" height="0.9" fill="%s" fill-opacity="0.7"/>' % [y + tall - 0.45, wide, inks[0]]
+	_strip = false
+	lock.unlock()
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d"><g transform="scale(%s %s)" fill="white">%s</g></svg>' % [px.x, px.y, px.x, px.y, px.x / wide, px.y / 100.0, art]
+	var img := Image.new()
+	if img.load_svg_from_string(svg) != OK or img.get_size() != px: push_error("Cannot draw ring %d of %s" % [order, path]); img = Image.create(px.x, px.y, false, Image.FORMAT_RGBA8)
+	return [img, wide]
+
+static func _stamp(kind: String, path: String) -> String:
+	match path:
+		"righteous": return _righteous(kind)
+		"demonic": return _demonic(kind)
+		"beast": return _beast(kind)
+	return _art(kind)
+
+## Borders, eight kinds: a row of small signs t high from y on.
+static func _border(kind: int, wide: float, y: float, t: float, ink: String) -> String:
+	var n := maxi(2, roundi(wide / (t * [0.8, 1.0, 1.6, 1.5, 1.2, 1.3, 1.1, 1.0][kind]))); var s := wide / n; var out := ""
+	for i in range(-1, n + 1):
+		var x := (i + 0.5) * s; var m := y + t * 0.5; var h := t * 0.32; var q := s * 0.36
+		match kind:
+			0: out += '<circle cx="%s" cy="%s" r="%s"/>' % [x, m, t * 0.24]
+			1: out += '<path d="M%s %s L%s %s L%s %sZ"/>' % [x - q, m + h, x, m - h, x + q, m + h]
+			2: out += '<path d="M%s %s Q%s %s %s %s T%s %s" fill="none" stroke="%s" stroke-width="%s"/>' % [x - s * 0.5, m, x - s * 0.25, m - h * 1.8, x, m, x + s * 0.5, m, ink, t * 0.16]
+			3: out += '<path d="M%s %s V%s H%s V%s H%s V%s" fill="none" stroke="%s" stroke-width="%s"/>' % [x - q, m + h, m - h, x + q, m + h * 0.6, x - q * 0.2, m, ink, t * 0.15]
+			4: out += '<path d="M%s %s L%s %s L%s %s L%s %sZ"/>' % [x - q, m, x, m - h, x + q, m, x, m + h]
+			5: out += '<path d="M%s %s Q%s %s %s %s" fill="none" stroke="%s" stroke-width="%s"/><circle cx="%s" cy="%s" r="%s"/>' % [x - s * 0.5, m + h, x, m - h * 2.2, x + s * 0.5, m + h, ink, t * 0.15, x, m + h * 0.5, t * 0.12]
+			6: out += '<path d="M%s %s H%s M%s %s V%s" stroke="%s" stroke-width="%s"/>' % [x - q, m, x + q, x, m - h, m + h, ink, t * 0.18]
+			_: out += '<path d="M%s %s L%s %s L%s %s" fill="none" stroke="%s" stroke-width="%s"/>' % [x - q, m - h, x + q * 0.5, m, x - q, m + h, ink, t * 0.18]
+	return '<g fill="%s">%s</g>' % [ink, out]
+
+## Hexagrams of the Yijing, six lines whole or broken, others on every ring.
+static func _hexagrams(order: int, wide: float, y: float, t: float, ink: String) -> String:
+	var n := maxi(1, roundi(wide / (t * 1.25))); var s := wide / n; var w := s * 0.66; var out := ""
+	for i in n:
+		var sign_ := (order * 11 + i * 5) % 64; var x := i * s + (s - w) * 0.5
+		for l in 6:
+			var ly := y + t * (0.86 - l * 0.145)
+			if sign_ & (1 << l): out += '<rect x="%s" y="%s" width="%s" height="%s"/>' % [x, ly, w, t * 0.075]
+			else: out += '<rect x="%s" y="%s" width="%s" height="%s"/><rect x="%s" y="%s" width="%s" height="%s"/>' % [x, ly, w * 0.42, t * 0.075, x + w * 0.58, ly, w * 0.42, t * 0.075]
+	return '<g fill="%s">%s</g>' % [ink, out]

@@ -29,16 +29,17 @@ func look(dx: float, dy: float) -> void:
 ## Meditating or training you may pull far back to take in the whole seal; standing up eases back in.
 func max_dist() -> float:
 	var m := Main.I
-	return 24.0 if m and m.player and m.player.state in ["sit", "train", "breach"] else 12.0
+	if m == null or m.player == null or not m.player.state in ["sit", "train", "breach"]: return 12.0
+	return maxf(24.0, m.player.taiji.reach() * 1.8) if m.player.taiji else 24.0
 
 func zoom(d: float) -> void:
-	dist = clampf(dist + d, 2.8, max_dist())
+	dist = clampf(dist + d * maxf(1.0, dist / 12.0), 2.8, max_dist())   # (longer steps far out: a high seal is wide)
 
 func _process(dt: float) -> void:
 	var m := Main.I
 	if m == null or m.player == null: return
 	var p := m.player
-	if dist > max_dist(): dist = move_toward(dist, max_dist(), dt * 18.0)
+	if dist > max_dist(): dist = move_toward(dist, max_dist(), dt * maxf(18.0, dist))
 	if get_tree().paused and m.mode != "dialog": return   # pause menu: hold still
 	var talking := m.mode == "dialog" and talk_to != null and is_instance_valid(talk_to)
 	if talking:

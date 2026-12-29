@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled;
 
 // The brushwork rotates with the plane. Draw the circular strokes analytically
 // so even a ten-metre seal has smooth edges at the player's feet.
@@ -10,6 +10,16 @@ uniform bool heart = false;
 uniform bool double_rim = false;
 uniform float inner = 0.0;
 uniform float opacity = 1.0;
+// How far the ground rises under the seal, round it and outwards (Taiji._lay); a reach of nought leaves the disc flat.
+uniform sampler2D ground : filter_linear, repeat_enable;
+uniform float ground_reach = 0.0;
+
+void vertex() {
+	if (ground_reach > 0.0) {
+		vec2 off = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - MODEL_MATRIX[3].xz;
+		VERTEX.y += textureLod(ground, vec2(atan(off.y, off.x + 1e-5) / TAU, clamp(length(off) / ground_reach, 0.03, 0.97)), 0.0).r;
+	}
+}
 
 // Conserve the coverage of a stroke narrower than one screen pixel.
 float stroke(float d, float width, float pixel) {

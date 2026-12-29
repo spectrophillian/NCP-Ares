@@ -43,7 +43,7 @@ const PAGES := [
 		"After a breakthrough you go straight back to what you were doing: meditating or training.",
 		"Past the requirement you keep gathering at a fifth of the speed. A great surplus makes a breakthrough skip stages: one if you are as strong as someone 2 stages ahead, two if 6 ahead, three if 12 ahead. Three is the most.",
 		"No realm can be skipped, on either ladder: every leap stops at the ninth stage, and entering a new realm is always a breakthrough of its own.",
-		"A seal turns beneath you while you cultivate: qi seals for meditation, body seals for training. It gains a ring and grows with every realm. Scroll out to see it whole.",
+		"A seal turns beneath you while you cultivate: qi seals for meditation, body seals for training. It grows with every realm up to the last. After the twelfth every realm inks another twelfth of its outermost ring, every twelve realms begin a new and richer one, and small seals gather on its rim: the ninth only at the very end. Scroll out to see it whole.",
 		"Flying from a tribulation (on the sword, or hanging high in the air) brings Heaven's Wrath: twice the strikes, twice as fast, twice as wide, three times the bolts."]],
 	["combat", "Combat", [
 		"Left mouse attacks, right mouse guards. Keep clicking or hold the button and the blows run on into each other. Guarding just before a hit parries it and reflects bolts.",

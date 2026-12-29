@@ -5,6 +5,13 @@ extends RefCounted
 const SIZE := 512
 const INK := "#10141a"
 
+# For the outer rings (path_seals.gd, tile) a stamp is laid out straight instead of round. One thread draws at a time.
+const MIDDLE := 110.0          # the middle of a band, in the units of the stamps
+static var lock := Mutex.new()
+static var _strip := false
+static var _span := 0          # copies on either side of the middle one
+static var _wide := 0.0        # how far apart they stand: read off the stamp
+
 static func draw(kind: String) -> Image:
 	return _rasterize(kind, _art(kind))
 
@@ -26,6 +33,7 @@ static func _dot(x: float, y: float, r: float, color := "white") -> String:
 	return '<circle cx="%s" cy="%s" r="%s" fill="%s"/>' % [x, y, r, color]
 
 static func _rim(r: float, width: float) -> String:
+	if _strip: return '<rect x="-500" y="%s" width="1000" height="%s"/>' % [-r - width * 0.5, width]
 	return '<circle r="%s" stroke="white" stroke-width="%s" fill="none"/>' % [r, width]
 
 static func _rotate(degrees: float, stamp: String) -> String:
@@ -33,6 +41,11 @@ static func _rotate(degrees: float, stamp: String) -> String:
 
 static func _repeat(count: int, stamp: String, offset := 0.0) -> String:
 	var band := ""
+	if _strip:
+		var step := TAU * MIDDLE / count
+		if _wide == 0.0: _wide = step
+		for j in range(-_span, _span + 1): band += '<g transform="translate(%s 0)">%s</g>' % [(offset / 360.0 * count + j) * step, stamp]
+		return band
 	for i in count:
 		band += _rotate(offset + 360.0 * i / count, stamp)
 	return band

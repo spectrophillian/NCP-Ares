@@ -912,7 +912,7 @@ func _choose_path_page(id: String, who: String, keys: Array, intro: String) -> v
 	for k in keys:
 		var pd: Dictionary = G.PATHS[k]
 		_btn(v, "%s %s\n      %s" % [pd.g, pd.n, pd.desc], func():
-			G.path = k; G.changed.emit(); G.save()
+			G.path = k; Taiji.prewarm(k); G.changed.emit(); G.save()
 			Sfx.play("gong", -4.0, 0.7, 0.0); Main.I.player.hp = Main.I.player.max_hp()
 			banner(pd.n, "The road is chosen. There is no turning back.", 4.0)
 			_npc_page(id, who))
