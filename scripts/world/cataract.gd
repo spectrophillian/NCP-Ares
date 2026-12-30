@@ -87,6 +87,23 @@ static func pond(root: Node3D, c: Vector3, r: Callable, lip: Vector3, clock: flo
 	for j in rows: for i in n: var k := (i + 1) % n; for q: int in [j * n + i, j * n + k, (j + 1) * n + k, j * n + i, (j + 1) * n + k, (j + 1) * n + i]: st.add_index(q)
 	_show(root, st, look, opts)
 
+## Where water is born: a cave in a wall of rock, `at` on its face at the height of the water, `way` out of it (level). `r` is half its
+## width, `h` its height. The rock leans together over a dark throat, and a worn sill carries the water out to its edge.
+## Returns the way of the water: deep in the throat, on the sill, at the lip.
+static func spring(b: SiteKit, at: Vector3, way: Vector3, r: float, h: float, rock: Material, seed: int) -> Array:
+	var side := Vector3.UP.cross(way).normalized(); var yaw := atan2(way.x, way.z); var out := r * 1.75   # how far the sill reaches
+	b.box(Vector3(r * 2.0 + 0.3, h + 0.5, 0.5), at + way * 0.45 + Vector3(0, h * 0.5 - 0.3, 0), Mats.glow(Color("040607"), 0.0, 1.0, false), yaw, false)
+	# an outcrop with a hole in it: [across, up, out of the wall, width, height], in halves of the mouth's width; big blocks, sunk deep in the wall
+	for q: Array in [[1.5, 0.35, 0.3, 1.5, 2.9], [2.5, 0.0, 0.0, 1.5, 2.3], [3.3, -0.35, -0.2, 1.3, 1.5], [1.3, 1.5, 0.35, 1.5, 1.3], [2.1, 1.75, 0.0, 1.5, 1.5], [0.55, 2.1, 0.35, 1.6, 1.15], [1.3, 2.7, -0.05, 1.7, 1.6], [0.35, 3.3, -0.25, 1.6, 1.8], [1.75, -1.15, 0.25, 1.6, 2.0], [2.6, -1.7, -0.1, 1.3, 1.7]]:
+		for s: float in [-1.0, 1.0]:
+			var n := seed + int(q[0] * 10.0) + int(q[1] * 7.0) * 3 + (30 if s > 0.0 else 0); var v := 0.9 + 0.2 * fposmod(n * 0.618, 1.0)
+			b.lump(at + side * s * float(q[0]) * r * v + way * float(q[2]) * r + Vector3(0, float(q[1]) * h * 0.5 * v, 0), Vector3(q[3] * r, q[4] * r * v, q[3] * r), n, rock, null, 10, true)
+	for i in 4: var t := (i + 0.5) / 4.0 * 2.0 - 1.0; var l := h * (0.14 + 0.16 * fposmod(i * 0.618, 1.0)); b.turn(at + way * (1.5 + 0.3 * (i % 2)) + side * t * r * 0.75 + Vector3(0, h * sqrt(1.0 - t * t * 0.7) - l, 0), [[0.0, 0.03], [l * 0.5, 0.12], [l + 0.7, 0.32]], rock, 6)
+	b.lump(at + way * out * 0.5 - Vector3(0, r * 0.52, 0), Vector3(r * 2.3, r, r * 2.3), seed + 40, rock, null, 12, true)   # the sill, and what carries it
+	b.lump(at + way * (out * 0.4) - Vector3(0, r * 1.25, 0), Vector3(r * 2.0, r * 1.7, r * 1.9), seed + 41, rock, null, 11, true); b.lump(at + way * (out * 0.16) - Vector3(0, r * 2.3, 0), Vector3(r * 1.7, r * 2.2, r * 1.5), seed + 42, rock, null, 10, true)
+	for s: float in [-1.0, 1.0]: b.lump(at + way * out * 0.72 + side * s * r * 0.86 - Vector3(0, r * 0.1, 0), Vector3(r * 0.8, r * 0.95, r * 1.1), seed + 46 + int(s), rock, null, 9, true)
+	return [at + way * 0.8 + Vector3(0, 0.22, 0), at + way * out * 0.6 + Vector3(0, 0.14, 0), at + way * (out + 0.35) + Vector3(0, 0.02, 0)]
+
 ## Where it lands: foam running outward over the water at p, and spray hanging over it. `tall`: how high the spray stands.
 static func splash(root: Node3D, p: Vector3, r: float, look := CLEAR, tall := 1.0, opts := {}) -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 24; var rows := 6

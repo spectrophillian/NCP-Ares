@@ -93,6 +93,7 @@ const LEDGES := {gate = [-19.0, 19.0, -52.0, -35.0, 9.0], sutra = [33.0, 51.0, -
 ## The slot the last stair climbs through: from, to (x, height, z).
 const SLOT := [Vector3(-39.5, 20.0, -57.5), Vector3(-14.8, 37.0, -63.0)]
 const FALL_X := 26.0
+const FALL_POOL := -42.8   # where the pool at its foot lies (z)
 
 static func _mountain(q: Vector2, h: float, y0: float, p: Vector2, n2: FastNoiseLite, n3: FastNoiseLite) -> float:
 	var x := q.x; var z := q.y; var side := absf(x)
@@ -800,6 +801,34 @@ static func _boat(b: SiteKit, d: SiteKit, p: Vector3, yaw: float, s: float, cove
 		b.roof(L.call(0, 2.1, -0.1), yaw + PI * 0.5, 1.9 * s, 1.35 * s, 0.7, 0.8, false); d.lantern(L.call(0, 2.0, 1.5), yaw, 0.6)
 	else: b.beam(L.call(0.3, 0.6, -2.4), L.call(1.6, 2.2, -4.2), 0.07, Mats.dark_wood()); b.lump(L.call(-0.2, 0.6, 1.0), Vector3(0.9, 0.5, 0.8) * s, 3, SiteKit.tone("forest_leaves_02", 0.9, Color(1.5, 1.25, 0.72), "sheaf", 0.4, 0.0), null, 7)
 
+## The monastery's water, in one piece from the rock to the meadow: it wells up in a cave high in the wall, falls clear of the
+## face into a basin on the shelf halfway down, runs across the shelf and goes over its edge a second time.
+static func _falls(b: SiteKit, f: Dictionary, L: Callable, B: Basis, cliff: Material) -> void:
+	var out := B.z; var yaw := B.get_euler().y
+	var top := 72.0; var lip := Cataract.spring(b, L.call(FALL_X, top, face(f, FALL_X, top)), out, 2.3, 3.6, cliff, 820)
+	# the basin on the shelf, held by the rock on every side but the one it leaves by
+	var shelf := 35.4; var mid := -60.2; var edge := -56.2; var basin := L.call(FALL_X, shelf, mid) as Vector3; var over := L.call(FALL_X, shelf - 0.35, edge) as Vector3
+	var line := [lip[0], lip[1], lip[2]]; var half := [1.05, 1.15, 1.25]
+	var gone := (lip[2] as Vector3).y - shelf; var speed := maxf((basin - lip[2]).dot(out), 1.5) / sqrt(2.0 * gone / Cataract.G)
+	for p: Vector3 in Cataract.leap(lip[2], out, speed, gone, 16): line.append(p); half.append(lerpf(1.25, 1.75, clampf(((lip[2] as Vector3).y - p.y) / gone, 0.0, 1.0)))
+	Cataract.pour(b.root, line, half, Cataract.CLEAR, {from = 0.0, fray = 0.1, cols = 8, speed = speed, side0 = B.x, ahead = out})
+	var wide := func(a: float) -> float: return 2.5 + 0.35 * sin(a * 3.0 + 1.0)
+	var leave := basin + out * 1.9
+	Cataract.pond(b.root, basin, wide, leave, 0.0); Cataract.splash(b.root, basin + Vector3(0, 0.05, 0), 2.3, Cataract.CLEAR, 1.0, {far = 420.0})
+	for i in 11:   # its rim: low where the shelf rises behind it, deep where it falls away beside it
+		var a := i * TAU / 11.0; var d := B * Vector3(sin(a), 0, cos(a))
+		if d.dot(out) > 0.8: continue
+		var beside := absf(d.dot(B.x)); b.lump(basin + d * 3.05 - Vector3(0, 0.55 + 1.5 * beside, 0), Vector3(2.1, 1.9 + 3.6 * beside + 0.4 * (i % 2), 2.1), 840 + i, cliff, null, 9, true)
+	for s: float in [-1.0, 1.0]:   # the banks of the brook, and the two rocks it leaves between
+		b.lump(L.call(FALL_X + s * 2.5, shelf - 1.0, -57.4), Vector3(2.3, 3.4, 3.4), 856 + int(s), cliff, null, 9, true); b.lump(L.call(FALL_X + s * 2.7, shelf - 2.1, edge + 0.2), Vector3(2.5, 4.4, 2.4), 860 + int(s), cliff, null, 9, true)
+	b.lump(L.call(FALL_X, shelf - 2.05, edge - 0.9), Vector3(4.6, 3.1, 3.4), 866, cliff, null, 12, true)   # the sill between them
+	var foot := L.call(FALL_X, 0.08, -46.0) as Vector3; gone = over.y - foot.y; speed = (foot - over).dot(out) / sqrt(2.0 * gone / Cataract.G)
+	line = [leave, leave.lerp(over, 0.5) - Vector3(0, 0.06, 0), over]; half = [1.25, 1.3, 1.4]
+	for p: Vector3 in Cataract.leap(over, out, speed, gone, 18): line.append(p); half.append(lerpf(1.4, 2.4, clampf((over.y - p.y) / gone, 0.0, 1.0)))
+	Cataract.pour(b.root, line, half, Cataract.CLEAR, {from = 0.0, fray = 0.1, cols = 8, speed = 1.3, side0 = B.x, ahead = out})
+	Cataract.splash(b.root, foot, 3.8, Cataract.CLEAR, 1.3, {far = 300.0})
+	SkyIsle.cards(b, [[basin + Vector3(0, 1.0, 0), 5.5, 0.22], [foot + Vector3(0, 1.4, 0), 8.0, 0.3]])
+
 ## A monastery that went into the mountain instead of up it: a five-storey front with nothing but rock behind it, halls let into
 ## caves, monks' cells behind painted doors, and galleries hung over the drop between them.
 static func _monastery(w: World, b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -> void:
@@ -831,14 +860,11 @@ static func _monastery(w: World, b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -
 	# the hall of sutras, set back into its own cave, and the gallery that hangs in front of the fall
 	b.great_hall(L.call(42.0, 17.0, -55.2), yaw, Vector3(1.2, 1.1, 1.15), 6.0, 0.9)
 	_ledge_rail(b, L, LEDGES.sutra, [-1.0]); _hang(b, d, f, L.call(18.9, 9.0, -43.6), L.call(32.98, 17.02, -45.35), B)
-	var line := []   # the fall: down the chute, wherever the rock puts it
-	for i in 24: var y := lerpf(74.0, 0.0, i / 23.0); var z := face(f, FALL_X, y); if z > -98.0: line.append(L.call(FALL_X, y, z))
-	cascade(b, line, B.x, 2.6, 4.8)
-	if line.size() > 2: Cataract.splash(b.root, L.call(FALL_X, 0.1, -42.4), 3.6, Cataract.CLEAR, 1.3, {far = 300.0})
+	_falls(b, f, L, B, cliff)
 	for k: String in LEDGES: var l: Array = LEDGES[k]; for x: float in [0.2, 0.5, 0.8]: Grounds.sites.append([f.p + f.ax * lerpf(l[0], l[1], x) + f.az * (l[2] + l[3]) * 0.5, 11.0])
 	for i in 6: var q := (SLOT[0] as Vector3).lerp(SLOT[1], i / 5.0); Grounds.sites.append([f.p + f.ax * q.x + f.az * q.z, 6.0])
-	var pool := L.call(FALL_X, 0.0, -41.6) as Vector3; b.turn(pool, [[-0.3, 5.0], [0.05, 4.9]], Grounds._water(Color("3a6468")), 18)
-	for i in 13: b.lump(pool + _dir(i * TAU / 13.0) * 5.0 + Vector3(0, 0.1, 0), Vector3(1.9, 1.2 + 0.5 * (i % 3), 1.6), 40 + i, cliff, green, 7)
+	var pool := L.call(FALL_X, 0.0, FALL_POOL) as Vector3; b.turn(pool, [[-0.3, 5.0], [0.05, 4.9]], Grounds._water(Color("3a6468")), 18)
+	for i in 13: b.lump(pool + _dir(i * TAU / 13.0) * 5.0 - Vector3(0, 0.6, 0), Vector3(2.1, 2.6 + 0.5 * (i % 3), 1.9), 40 + i, cliff, green, 7)
 	# the monks' cells: doors in the rock under one long roof, a drum pavilion leaning out over the edge
 	for i in 4: _cave(b, d, L.call(-55.0 + i * 4.6, 20.0, -60.4), B, yaw, 2.2, 3.0, glass)
 	b.roof(L.call(-48.2, 24.0, -59.2), yaw, 9.4, 3.0, 1.5, 0.86); for i in 6: b.cyl(0.16, 0.18, 3.9, L.call(-56.6 + i * 3.4, 21.95, -57.0), red, 8); b.box(Vector3(0.5, 0.3, 0.5), L.call(-56.6 + i * 3.4, 20.14, -57.0), stone, yaw, false)
@@ -863,7 +889,9 @@ static func _monastery(w: World, b: SiteKit, d: SiteKit, c: Vector3, B: Basis) -
 	for i in 16:
 		var x := rng.randf_range(-74.0, 74.0); var y := rng.randf_range(24.0, 60.0); var z := face(f, x, y, -30.0)
 		if absf(x) < 17.0 and y < 44.0: continue
-		if z > -95.0: cliff_pine(d, L.call(x, y, z + 0.4), rng.randf_range(0.8, 1.5), 70 + i)
+		if z > -95.0:
+			var s := rng.randf_range(0.8, 1.5)
+			if absf(x - FALL_X) > 6.5: cliff_pine(d, L.call(x, y, z + 0.4), s, 70 + i)   # none in the falling water
 	# the cloud it hangs in
 	var puffs := []
 	for i in 22: var x := -82.0 + i * 7.8; puffs.append([L.call(x, 12.0 + 7.0 * sin(i * 1.9) + (12.0 if absf(x) > 24.0 else -8.0), -30.0 - 6.0 * (i % 3) - absf(x) * 0.22), rng.randf_range(17.0, 30.0)])
