@@ -156,5 +156,6 @@ func harvest(by_assistant := false) -> void:
 		Sfx.play("orb0", -6.0, 1.2)
 		Main.I.hud.toast("%s%s %s" % ["2× " if n > 1 else "", G.AGES[age], title], G.AFF[G.HERBS[herb].aff].col)
 		if G.hq_on and G.assistants < 3 and G.HERB_QUESTS[G.assistants].kind == "gather": G.hq_progress()
+		G.pq_progress("gather")
 	G.changed.emit()
 	_refresh()

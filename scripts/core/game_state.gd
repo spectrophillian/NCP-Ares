@@ -100,7 +100,7 @@ const PATHS := {
 		desc = "Cultivation deepens the longer you sit or train without stopping (up to 3×). Good deeds (reputation) raise all cultivation. 1.25× breakthrough speed.",
 		subs = {radiant = {n = "Radiant Heart", d = "1.5× breakthrough speed, 0.8× health"}, steadfast = {n = "Steadfast Heart", d = "1.25× health"}}},
 	demonic = {n = "Demonic Path", g = "魔", col = Color("e0465a"),
-		desc = "1.5× health, 1.25× damage, 1.25× spirit stones; 0.75× qi and breakthrough speed. Infamy raises health (up to 3×). Foes drop blood stones: burn them for a surge of cultivation.",
+		desc = "1.5× health, 1.25× damage, 1.25× spirit stones; 0.75× qi and breakthrough speed. Infamy raises health (up to 3×). Foes drop blood stones: burn them to speed up qi, training and breakthroughs.",
 		subs = {ruthless = {n = "Ruthless Heart", d = "a further 1.4× health, but 0.8× damage"}, abyssal = {n = "Abyssal Heart", d = "a further 1.5× spirit stones"}}},
 	beast = {n = "Beast Path", g = "妖", col = Color("e0a050"),
 		desc = "Grows a beast core: each refinement multiplies qi by 1.48, at ten times the stones of the last. Kills feed you more essence. 0.7× health and damage, 0.75× spirit stones.",
@@ -166,8 +166,7 @@ var sub := ""
 var rep := 0.0           # reputation: positive from sect work, negative (infamy) from killing guards and dark contracts
 var core := 0            # beast core refinements
 var blood := 0           # blood stones (demonic)
-var blood_boost := 0.0   # active blood surge: extra multiplier and seconds left
-var blood_t := 0.0
+var blood_fires := {}    # blood stones burning: how many at once (as text, for the save) -> seconds left
 var method := "still"
 var methods := {still = 0, gather = -1, pierce = -1}   # tier owned, -1 = not learnt
 var serene := 0.0        # seconds of unbroken cultivation (righteous)
@@ -387,7 +386,7 @@ func core_mult() -> float:
 func core_cost() -> int:
 	return int(5 * pow(10, core))
 func blood_mult() -> float:
-	return 1.0 + blood_boost if blood_t > 0.0 else 1.0
+	return blood_worth(blood_fire())
 func method_tier(k := "") -> int:
 	return int(methods.get(method if k == "" else k, -1))
 
@@ -504,6 +503,7 @@ func on_kill(foe: String) -> void:
 	rep += kill_renown(foe)
 	# technique-users count toward tasks as their kin
 	if hq_on and assistants < 3 and HERB_QUESTS[assistants].kind == "fox" and foe == "fox": hq_progress()
+	if Foe.TYPES.has(foe) and Foe.TYPES[foe].get("elite", false): pq_progress("elite")
 	foe = {blood = "demon", master = "demon", ember = "demon", rogue = "bandit", tiger = "bandit", assassin = "bandit", frost = "fox", frostfox = "fox", icewraith = "fox"}.get(foe, foe)
 	if dark != "" and DARK[dark].foe == foe and dark_n < DARK[dark].count:
 		dark_n += 1
@@ -539,11 +539,33 @@ func dark_turn_in() -> Dictionary:
 	dark = ""; dark_n = 0
 	changed.emit(); save()
 	return m
-## Burn blood stones for a surge: cultivation and breakthrough speed doubled (and more with more stones).
-func burn_blood(n: int) -> void:
-	if blood < n: return
-	blood -= n; blood_boost = 1.0 + 0.1 * (n - 5); blood_t = 90.0
+## Burnt blood stones speed up qi, training and breakthroughs by 0.001 for every stone burnt at once, for ten minutes. The same
+## number again adds ten minutes. Different numbers never mix: the largest fire burns first and the others wait for it.
+const BLOOD_PER := 0.001
+const BLOOD_TIME := 600.0
+static func blood_worth(n: int) -> float:
+	return 1.0 + BLOOD_PER * n
+## The fire that burns now: how many stones went into it at once (0: none).
+func blood_fire() -> int:
+	var n := 0
+	for k: String in blood_fires: n = maxi(n, int(k))
+	return n
+## Seconds left of a fire (the one burning now, if you name none).
+func blood_left(n := -1) -> float:
+	return float(blood_fires.get(str(blood_fire() if n < 0 else n), 0.0))
+func burn_blood(n: int) -> bool:
+	if n < 1 or blood < n: return false
+	blood -= n; blood_fires[str(n)] = blood_left(n) + BLOOD_TIME
 	changed.emit()
+	return true
+func tick_blood(dt: float) -> void:
+	var n := blood_fire()
+	if n == 0: return
+	var left := blood_left(n) - dt
+	if left > 0.0: blood_fires[str(n)] = left; return
+	blood_fires.erase(str(n))
+	var next := blood_fire()
+	toast.emit("The blood stones have burnt out" if next == 0 else "The blood fire sinks to ×%.3f" % blood_worth(next), Color("ff5a6a"))
 
 func turn_in() -> Dictionary:
 	var m: Dictionary = MISSIONS[mission]
@@ -628,6 +650,20 @@ var perm := {hp = 1.0, qi = 1.0, str = 1.0}     # permanent multipliers from sta
 var assistants := 0
 var hq_on := false     # a task is running
 var hq_n := 0          # its progress
+## Alchemist Lu's five tasks: each opens one more meridian, so one more timed pill can work beside the others. `req`: the qi
+## realm that unlocks it. Pills brewed count from grade `grade` up, herbs handed over from age `age` up (see GRADES, AGES).
+const PILL_QUESTS := [
+	{n = "The second meridian", req = 1, kind = "brew", count = 3, where = "Alchemist Lu's cauldron",
+		text = "One pill at a time is all an untrained body can bear. Brew three pills yourself, any kind, so you know what you are asking your blood to carry."},
+	{n = "The third meridian", req = 3, kind = "gather", count = 20, where = "Anywhere herbs grow",
+		text = "A golden core burns hot enough to feed three. Gather from twenty herb patches with your own hands; your assistants' work does not count."},
+	{n = "The fourth meridian", req = 5, kind = "deliver", count = 8, age = 2, where = "Old herbs grow in the outer lands",
+		text = "The fourth has to be washed open. Bring me eight herbs of a hundred years or older for the bath. I keep them."},
+	{n = "The fifth meridian", req = 7, kind = "elite", count = 5, where = "Elites carry a big health bar",
+		text = "This one opens only under strain. Defeat five elite foes, and let your blood learn to move while you fight."},
+	{n = "The sixth meridian", req = 9, kind = "brew", grade = 2, count = 6, where = "Alchemist Lu's cauldron",
+		text = "The last. Brew six pills of High grade or better, from herbs a hundred years old. After this I have nothing left to teach your blood."},
+]
 const HERB_QUESTS := [
 	{n = "Learn the fields", text = "Gather twelve herbs with your own hands, anywhere. An assistant must see how it is done.", count = 12, kind = "gather"},
 	{n = "Proof of age", text = "Bring me six herbs of a hundred years or older. Only old roots teach patience.", count = 6, kind = "deliver"},
@@ -781,6 +817,9 @@ var mast := {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy
 var herbs := {}        # "ginseng:2" -> count
 var elixirs := {}      # "breach:3" -> count  (recipe:grade)
 var buffs := []        # [{k, stat, mult, t}]
+var meridians := 0     # meridians opened for Alchemist Lu: each lets one more timed pill work (see PILL_QUESTS)
+var pq_on := false     # the next of her tasks is under way, and how far it is
+var pq_n := 0
 var techs := {}        # id -> true
 var seen := {}         # one-time tutorials already shown (id -> true)
 var hotbar := ["", "", "", "", ""]   # pill keys on the 1-5 keys (assigned in the inventory)
@@ -997,6 +1036,7 @@ func concoct(rid: String, best: bool) -> Dictionary:
 	add_mast("alchemy", 4.0 * (gr + 2))
 	var key := pill_key(rid, gr, roundi(potency(picked))) if ok else "failed:0:0"
 	elixirs[key] = int(elixirs.get(key, 0)) + 1
+	if ok: pq_progress("brew", gr)
 	changed.emit(); save()
 	return {ok = ok, rid = rid if ok else "failed", grade = gr}
 func hq_progress() -> void:
@@ -1005,8 +1045,53 @@ func hq_progress() -> void:
 	if hq_n >= q.count: toast.emit("%s done. Return to Herb-mistress Yun." % q.n, Color("a8f0a0"))
 	else: toast.emit("%s  %d / %d" % [q.n, hq_n, q.count], Color("d8f0d0"))
 
+## How many timed pills work at once: one at first, one more for each of Alchemist Lu's meridian tasks, six at most.
 func buff_limit() -> int:
-	return mini(5, 1 + brealm() / 3)
+	return 1 + meridians
+## The timed pills at work. (A hall's blessing and a herb eaten raw are no pills and take no room.)
+func pills_on() -> int:
+	return buffs.filter(func(b): return is_pill(b.k)).size()
+static func is_pill(k: String) -> bool:
+	return k != "meal" and not k.begins_with("bless_")
+func pills_full() -> String:
+	var s := "Your meridians hold %d pill%s at a time." % [buff_limit(), "" if buff_limit() == 1 else "s"]
+	if meridians >= PILL_QUESTS.size(): return s
+	var q: Dictionary = PILL_QUESTS[meridians]
+	return s + (" Alchemist Lu can open the next one." if realm() >= q.req else " The next opens from %s on." % qname(q.req))
+
+## The meridian task under way or next (empty once all are open), and whether Alchemist Lu gives it yet.
+func pill_quest() -> Dictionary:
+	return PILL_QUESTS[meridians] if meridians < PILL_QUESTS.size() else {}
+func pq_count() -> int:
+	var q := pill_quest()
+	return 0 if q.is_empty() else (mini(old_herbs(q.age).size(), q.count) if q.kind == "deliver" else pq_n)
+func pq_ready() -> bool:
+	return pq_on and pq_count() >= pill_quest().count
+## Something was done that a meridian task may ask for: `kind` as in PILL_QUESTS, `grade` of a pill brewed.
+func pq_progress(kind: String, grade := 0) -> void:
+	var q := pill_quest()
+	if not pq_on or q.is_empty() or q.kind != kind or grade < int(q.get("grade", 0)) or pq_n >= q.count: return
+	pq_n += 1
+	if pq_n >= q.count: toast.emit("%s done. Return to Alchemist Lu." % q.n, Color("a8f0a0"))
+	else: toast.emit("%s  %d / %d" % [q.n, pq_n, q.count], Color("d8f0d0"))
+## Every herb you carry of at least that age, one entry each, the youngest first.
+func old_herbs(age: int) -> Array:
+	var out := []
+	for k: String in herbs: if int(k.get_slice(":", 1)) >= age: for i in int(herbs[k]): out.append(k)
+	out.sort_custom(func(a, b): return int(a.get_slice(":", 1)) < int(b.get_slice(":", 1)))
+	return out
+## Hand in the task: the next meridian opens.
+func open_meridian() -> bool:
+	if not pq_ready(): return false
+	var q := pill_quest()
+	if q.kind == "deliver":
+		for k: String in old_herbs(q.age).slice(0, q.count):
+			herbs[k] = int(herbs[k]) - 1
+			if herbs[k] <= 0: herbs.erase(k)
+	meridians += 1; pq_on = false; pq_n = 0
+	changed.emit(); save()
+	return true
+
 ## Take a timed pill. Fails when every active slot is full (a stronger dose of the same pill replaces the old).
 ## Instant pills go through Player.take_pill.
 func take_elixir(key: String) -> String:
@@ -1020,7 +1105,7 @@ func take_elixir(key: String) -> String:
 		if b.k == rid:
 			if b.mult > mult: return "A stronger %s is already working." % r.n
 			buffs.erase(b); break
-	if buffs.size() >= buff_limit(): return "Your meridians hold no more (limit %d; a stronger body holds more)." % buff_limit()
+	if pills_on() >= buff_limit(): return pills_full()
 	elixirs[key] = int(elixirs[key]) - 1
 	if elixirs[key] <= 0: elixirs.erase(key)
 	buffs.append({k = rid, stat = r.stat, mult = mult, t = dur})
@@ -1138,11 +1223,11 @@ func random_name() -> String:
 
 func to_dict() -> Dictionary:
 	return {ver = 5, char_name = char_name, lvl = lvl, cult = cult, ess = ess, blvl = blvl, bpts = bpts, fatigue = fatigue, path = path, sub = sub, rep = rep, core = core,
-		blood = blood, blood_boost = blood_boost, blood_t = blood_t, method = method, methods = methods, dark = dark, dark_n = dark_n,
+		blood = blood, blood_fires = blood_fires, method = method, methods = methods, dark = dark, dark_n = dark_n,
 		kills = kills, time = time, won = won, sat = sat, stones = stones, merit = merit,
 		manuals = manuals, mission = mission, mission_n = mission_n, missions_done = missions_done, female = female, met_elder = met_elder,
 		gear = gear, herbs = herbs, elixirs = elixirs, buffs = buffs, techs = techs, harvest_xp = harvest_xp, alch_xp = alch_xp, chest_t = chest_t, seen = seen,
-		weapon = weapon, weapons = weapons, sheathed = sheathed, mast = mast, perm = perm, perm_n = perm_n, pace = pace, sense_on = sense_on, ways = ways, assistants = assistants, hq_on = hq_on, hq_n = hq_n, hotbar = hotbar}
+		weapon = weapon, weapons = weapons, sheathed = sheathed, mast = mast, perm = perm, perm_n = perm_n, pace = pace, sense_on = sense_on, ways = ways, assistants = assistants, hq_on = hq_on, hq_n = hq_n, meridians = meridians, pq_on = pq_on, pq_n = pq_n, hotbar = hotbar}
 
 func save() -> void:
 	if slot == "": return
@@ -1179,8 +1264,10 @@ func load_game() -> bool:
 			for kk in d[k]: if perm.has(kk): perm[kk] = float(d[k][kk])
 		elif k == "perm_n":
 			for kk in d[k]: if perm_n.has(kk): perm_n[kk] = int(d[k][kk])
-		elif k in ["assistants", "hq_n"]:
+		elif k in ["assistants", "hq_n", "meridians", "pq_n"]:
 			set(k, int(d[k]))
+		elif k == "blood_fires":
+			for kk: String in d[k]: blood_fires[kk] = float(d[k][kk])
 		elif k == "buffs":
 			buffs = []
 			for b in d[k]: buffs.append({k = str(b.k), stat = str(b.stat), mult = float(b.mult), t = float(b.t)})
@@ -1221,6 +1308,8 @@ func load_game() -> bool:
 		if buffs[bi].k != "meal" and not RECIPES.has(buffs[bi].k): buffs.remove_at(bi)
 	if not METHODS.has(method): method = "still"
 	if not d.has("hotbar"): auto_hotbar()
+	if not d.has("meridians"): meridians = mini(4, brealm() / 3)   # the body used to open them: nobody loses one
+	meridians = clampi(meridians, 0, PILL_QUESTS.size())
 	if not d.has("mast"): mast.alchemy = alch_xp * 6.0   # alchemy xp from before masteries
 	if not d.has("mast") or not d.mast.has("gather"): mast.gather = harvest_xp * 10.0   # harvesting from before it was a mastery
 	if not WEAPONS.has(weapon) or weapon == "fist" or not weapons.has(weapon): weapon = "jian"
@@ -1230,7 +1319,7 @@ func load_game() -> bool:
 func reset() -> void:
 	char_name = ""
 	lvl = 0; cult = 0.0; ess = 0.0; kills = 0; time = 0.0; won = false; sat = false; stones = 0; merit = 0
-	blvl = 0; bpts = 0.0; fatigue = 0.0; path = ""; sub = ""; rep = 0.0; core = 0; blood = 0; blood_boost = 0.0; blood_t = 0.0
+	blvl = 0; bpts = 0.0; fatigue = 0.0; path = ""; sub = ""; rep = 0.0; core = 0; blood = 0; blood_fires = {}
 	method = "still"; methods = {still = 0, gather = -1, pierce = -1}; serene = 0.0; dark = ""; dark_n = 0
 	manuals = {palm = 0, mountain = 0, swords = 0, body = 0, step = 0}
 	mission = ""; mission_n = 0; missions_done = {}; met_elder = false
@@ -1241,7 +1330,7 @@ func reset() -> void:
 	weapon = "jian"; weapons = {jian = true}; sheathed = false
 	mast = {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0, gather = 0.0, swim = 0.0}
 	perm = {hp = 1.0, qi = 1.0, str = 1.0}; perm_n = {hp = 0, qi = 0, str = 0}
-	assistants = 0; hq_on = false; hq_n = 0; pace = 1.0; sense_on = true; ways = {}
+	assistants = 0; hq_on = false; hq_n = 0; meridians = 0; pq_on = false; pq_n = 0; pace = 1.0; sense_on = true; ways = {}
 	changed.emit()
 
 func wipe() -> void:

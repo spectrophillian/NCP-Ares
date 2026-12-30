@@ -43,7 +43,7 @@ func _collect() -> Dictionary:
 				hud.toast(msg, Color("ff9070")); Sfx.play("click", -8.0, 0.6)
 			else: _after_use("%s takes hold." % r.n)
 		var col: Color = r.get("col", Color("c8a8ff"))
-		var how := "Taken at once, as many as you like." if inst else "Only one of each kind works at a time (a stronger dose replaces a weaker); %d of %d meridian slots in use, and a stronger body holds more." % [G.buffs.size(), G.buff_limit()]
+		var how := "Taken at once, as many as you like." if inst else "Only one of each kind works at a time (a stronger dose replaces a weaker). %d of %d meridians in use%s." % [G.pills_on(), G.buff_limit(), "; Alchemist Lu can open more" if G.meridians < G.PILL_QUESTS.size() else ""]
 		if rid == "ward": how = "Swallowed by itself when tribulation lightning strikes (your strongest one)."
 		out["pill:" + k] = {cat = "pills", icon = Icons.pill(col, gr, failed, G.RECIPES.keys().find(rid)), g = r.g, n = ("" if failed else G.GRADES[gr] + "-grade ") + r.n, count = int(G.elixirs[k]),
 			col = col if not failed else Color(0.6, 0.6, 0.6), sub = "Pill  ·  quality %d" % q if not failed else "Pill  ·  failed",
@@ -66,7 +66,7 @@ func _collect() -> Dictionary:
 			desc = "Buy pills from Alchemist Lu, forge weights with Forge-master Bo and study methods at the archive.", use = Callable(), use_n = ""}
 	if G.blood > 0:
 		out["mat:blood"] = {cat = "materials", icon = Icons.item("blood", Color.WHITE), g = "血", n = "Blood Stones", count = G.blood, col = Color("d8462c"), sub = "Demonic material",
-			desc = "Crystallised blood of the slain. Burn them from the Cultivation sheet (Tab) to surge your cultivation.", use = Callable(), use_n = ""}
+			desc = "Crystallised blood of the slain. Every stone you burn at once adds ×0.001 to qi, training and breakthrough speed for ten minutes. Burn the same number again for ten minutes more.", use = Callable(), use_n = ""}
 	if sort_az:   # alphabetical by name, strongest first within a name
 		var ks := out.keys()
 		ks.sort_custom(func(a, b):
@@ -106,7 +106,7 @@ func _build() -> void:
 	var head := HBoxContainer.new(); root.add_child(head)
 	head.add_child(_one_line(hud._label("Inventory", hud.serif, 34, hud.GOLD)))
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(sp)
-	head.add_child(_one_line(hud._label("Spirit stones %s    Sect merit %d    Timed pills working %d / %d" % [G.fmt(G.stones), G.merit, G.buffs.size(), G.buff_limit()], hud.sans, 20, hud.DIM)))
+	head.add_child(_one_line(hud._label("Spirit stones %s    Sect merit %d    Timed pills working %d / %d" % [G.fmt(G.stones), G.merit, G.pills_on(), G.buff_limit()], hud.sans, 20, hud.DIM)))
 
 	var body := HBoxContainer.new(); body.add_theme_constant_override("separation", 24); body.size_flags_vertical = Control.SIZE_EXPAND_FILL; root.add_child(body)
 
@@ -264,6 +264,7 @@ func _show_detail() -> void:
 		var b: Button = hud._btn(detail, "▸ %s  (click, Enter or A)" % it.use_n, func(): _use(sel))
 		b.focus_mode = Control.FOCUS_NONE
 	if sel.begins_with("pill:"): _hot_row(sel.substr(5))
+	if sel == "mat:blood": hud.blood_row(detail, _refresh)
 
 ## Hotkeys for the selected pill: click a number (or press 1-5 here) to put it on that key, again to take it off.
 func _hot_row(pk: String) -> void:

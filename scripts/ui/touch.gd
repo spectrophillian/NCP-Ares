@@ -342,7 +342,7 @@ func _paint_status(c: Control, m: Main) -> void:
 		c.draw_circle(Vector2(bx, by), 18, Color(0, 0, 0, 0.6))
 		hud._txt(c, hud.brush, Vector2(bx, by + 9), "食" if b.k == "meal" else G.RECIPES[b.k].g, 24, Color("e0a050") if b.k == "meal" else hud.JADE, HORIZONTAL_ALIGNMENT_CENTER)
 		hud._txt(c, hud.pix, Vector2(bx + 22, by + 8), "%dm" % ceili(b.t / 60.0) if b.t > 60.0 else "%ds" % int(b.t), 24, hud.DIM); bx += 80.0
-	if G.blood_t > 0.0: hud._txt(c, hud.pix, Vector2(bx, by + 8), "Blood ×%.1f %ds" % [G.blood_mult(), int(G.blood_t)], 24, Color("ff5a6a"))
+	if G.blood_fire() > 0: hud._txt(c, hud.pix, Vector2(bx, by + 8), "Blood ×%.3f %s" % [G.blood_mult(), hud.clock(G.blood_left())], 24, Color("ff5a6a"))
 
 # ───────────── menus: taps, scrolling, the map ─────────────
 func _mouse_ev(ev: InputEventMouse, p: Vector2) -> void:

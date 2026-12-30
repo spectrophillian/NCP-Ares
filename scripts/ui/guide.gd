@@ -77,7 +77,7 @@ const PAGES := [
 		"From Qi Condensation you may choose a path. Each forks again at Foundation.",
 		"Righteous (Elder Wen): unbroken cultivation builds up to ×3, and renown boosts qi.",
 		"Beast (Elder Wen): eat herbs raw and refine beast cores at the alchemist.",
-		"Demonic (the Veiled Man at the Sunken Shrine): more health, damage and stones; blood stones from kills burn for a surge.",
+		"Demonic (the Veiled Man at the Sunken Shrine): more health, damage and stones; blood stones from kills can be burnt (Tab, or the inventory). Each stone burnt at once adds ×0.001 to qi, training and breakthrough speed for ten minutes; the same number again adds ten minutes. With different numbers the largest burns first and the rest wait.",
 		"Each path has a hall at the edge of the valley and a land of its own behind it: the Vale of Clear Light in the south (Righteous), the Drowned Garden in the north (Demonic) and the Roaring Wilds in the east (Beast).",
 		"A road leads past the stops of that land. Counting the hall there are seven, and each has a qi array and a training ring that open step by step, the last at Golden Immortal and Starsteel Hide. They are as strong as the public grounds of the same realm, and only the path's own walkers can draw on them. Three hunting grounds lie beside the road, open to all.",
 		"Missions give renown, and so does every enemy you defeat; elites give five times as much. Guards and civilians never do: killing the valley guards or taking dark contracts gives infamy.",
@@ -93,7 +93,7 @@ const PAGES := [
 		"Each herb has a nature (Earth, Heaven, Yin, Yang), a rarity and an age. Older and rarer herbs make stronger pills. The rare ones (Dragon-Bone Moss, Cloud-Veil Orchid, Nightbloom Cereus, Sun Peach) grow only in harsh places: the Frost Pass, the Scorched Ridge and the far outer lands.",
 		"At Alchemist Lu's cauldron every pill has its own recipe of four named herbs (the cauldron lists them, green when you carry enough): healing, qi, calm, essence, thunder wards, faster breakthroughs, more qi, better training, strike, health, speed, mastery or stones. Every pill can be brewed, even the ones Alchemist Lu sells.",
 		"A pill's grade follows from the age of its herbs alone: 1 year Low, 10 Middle, 100 High, 1,000 Expert, 10,000 Master, 100,000 and older Peak. Mixed ages count as their average, rounded down. Take pills from the inventory (I), one after another as fast as you like; meditating or training goes on.",
-		"Instant pills (healing, qi, calm, essence) need no room. Only a few timed pills work at once; a stronger body holds more.",
+		"Instant pills (healing, qi, calm, essence) need no room. At first one timed pill works at a time. Alchemist Lu has five tasks that open one more meridian each, up to six pills at once: from Qi Condensation, Golden Core, Spirit Severing, Body Integration and Tribulation Crossing on. What works on you, and for how long, stands under the weather and your quest.",
 		"The higher your Alchemy mastery when you brew, the stronger the pill and the longer a timed one lasts; rarer herbs help too. Mastery never changes the grade. See Weapons and masteries."]],
 	["isles", "Floating Isles and waystones", [
 		"From Spirit Severing on, every step of the grounds has a pair of places of its own: one with a qi array and a proving ring, and a hunting ground beside it with foes of your realm.",

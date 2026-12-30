@@ -692,7 +692,7 @@ func _sheet_herbs(v: Control) -> void:
 		var best := ""
 		for k in G.herbs: if best == "" or int(k.get_slice(":", 1)) > int(best.get_slice(":", 1)): best = k
 		_btn(v, "妖 Eat a %s %s raw    qi ×%.2f for 60 s" % [G.AGES[int(best.get_slice(":", 1))], G.HERBS[best.get_slice(":", 0)].n, 1.1 + 0.05 * (int(best.get_slice(":", 1)) + 1)], func(): G.eat_herb(best); Sfx.play("orb0", -4.0, 0.7); _show_sheet("herbs"))
-	v.add_child(_label("Timed pills  ·  active %d / %d" % [G.buffs.size(), G.buff_limit()], serif, 24, GOLD))
+	v.add_child(_label("Timed pills  ·  active %d / %d" % [G.pills_on(), G.buff_limit()], serif, 24, GOLD))
 	for b in G.buffs:
 		var bn: String = "Herb meal" if b.k == "meal" else G.RECIPES[b.k].n
 		v.add_child(_label("   %s  ×%.2f %s  ·  %ds left" % [bn, b.mult, "qi" if b.k == "meal" else G.RECIPES[b.k].d, int(b.t)], sans, 18, JADE))
@@ -806,7 +806,7 @@ func _sheet_body(v: Control) -> void:
 		ps = "%s %s%s\n" % [pd.g, pd.n, (" · " + pd.subs[G.sub].n) if G.sub != "" else ""]
 		match G.path:
 			"righteous": ps += "Unbroken cultivation ×%.2f · renown ×%.2f" % [G.serene_mult(), G.rep_mult()]
-			"demonic": ps += "Infamy's gift %d%% · health ×%.2f · blood stones ×%.2f (%d)%s" % [roundi(G.infamy_k() * 100.0), G.path_hp(), G.blood_gain_mult(), G.blood, ("  ·  surge ×%.1f for %ds" % [G.blood_mult(), int(G.blood_t)]) if G.blood_t > 0.0 else ""]
+			"demonic": ps += "Infamy's gift %d%% · health ×%.2f · blood stones ×%.2f (%d)%s" % [roundi(G.infamy_k() * 100.0), G.path_hp(), G.blood_gain_mult(), G.blood, ("  ·  burning ×%.3f for %s" % [G.blood_mult(), clock(G.blood_left())]) if G.blood_fire() > 0 else ""]
 			"beast": ps += "Beast core refined %d× · qi ×%s · renown: speed and gathering +%d%%" % [G.core, G.fmt(G.core_mult()) if G.core_mult() >= 10.0 else "%.2f" % G.core_mult(), roundi(G.beast_k() * 100.0)]
 	ps += "\n%s %s" % ["Renown" if G.rep >= 0.0 else "Infamy", G.fmt(absf(G.rep))]
 	var mt := G.method_tier()
@@ -816,9 +816,9 @@ func _sheet_body(v: Control) -> void:
 	for k in G.MANUALS: ms += "%s %s   " % ["●".repeat(int(G.manuals[k])) + "○".repeat(3 - int(G.manuals[k])), G.MANUALS[k].n]
 	_section(rc, "Manuals")
 	rc.add_child(_label(ms.strip_edges().replace("   ", "\n"), sans, 18, DIM))
-	if G.path == "demonic" and G.blood >= 5 and G.blood_t <= 0.0:
-		var n := mini(G.blood, 15)
-		_btn(v, "Burn %d blood stones    cultivation and breakthroughs ×%.1f for 90 s" % [n, 2.0 + 0.1 * (n - 5)], func(): G.burn_blood(n); Sfx.play("cast", -4.0, 0.7); _show_sheet("status"))
+	if G.blood > 0:
+		_section(rc, "Blood stones  ·  %s" % G.fmt(G.blood))
+		blood_row(rc, func(): _show_sheet("status"))
 	var next := "Next: "
 	match G.realm():
 		0: next += "reach Qi Condensation to learn Mountain Fall, the double jump and to choose a path."
@@ -829,6 +829,21 @@ func _sheet_body(v: Control) -> void:
 			elif G.lvl < G.LAST: next += "climb on toward %s. Seek richer qi zones and harsher training grounds." % G.qname(G.realm() + 1)
 			else: next += "you stand at the peak. Wander as you will."
 	v.add_child(_label(next, sans, 19, JADE))
+
+## Buttons that burn blood stones, a handful or many at once, and what burns already.
+func blood_row(v: Control, after: Callable) -> void:
+	var line := "Every stone burnt at once adds ×0.001 to qi, training and breakthrough speed for 10 min"
+	var fires := G.blood_fires.keys(); fires.sort_custom(func(a, b): return int(a) > int(b))
+	for i in fires.size(): line += "\n%s %s stone%s, ×%.3f for %s" % ["Burning:" if i == 0 else "Waiting:", fires[i], "" if int(fires[i]) == 1 else "s", G.blood_worth(int(fires[i])), clock(G.blood_left(int(fires[i])))]
+	v.add_child(_label(line, sans, 18, Color("ff8a8a")))
+	var row := HFlowContainer.new(); row.add_theme_constant_override("h_separation", 8); v.add_child(row)
+	var sizes := [1, 5, 10, 20, 50, 100].filter(func(n): return n <= G.blood)
+	if not G.blood in sizes: sizes.append(G.blood)
+	for n: int in sizes:
+		var b := _btn(row, "All %s" % G.fmt(n) if n == G.blood and n > 1 else str(n), func():
+			if G.burn_blood(n): Sfx.play("cast", -4.0, 0.7); G.save()
+			after.call())
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER; b.custom_minimum_size = Vector2(64, 60 if Touch.on else 40)
 
 # ───────────── dialogue and shops ─────────────
 func open_npc(n: Node) -> void:
@@ -1003,6 +1018,8 @@ func _npc_page(id: String, who: String, note := "") -> void:
 					G.stones -= price; G.add_pill(k, 0, G.SHOP_Q); Sfx.play("coin", -4.0)
 					_npc_page(id, who, "A %s. Use it well." % p.n), G.stones >= price)
 			_btn(v, "Use the cauldron (alchemy)", func(): _concoct_page(id, who))
+			if G.meridians < G.PILL_QUESTS.size():
+				_btn(v, "Open your meridians    timed pills at once: %d of %d%s" % [G.buff_limit(), G.PILL_QUESTS.size() + 1, "  ·  task done" if G.pq_ready() else ""], func(): _meridian_page(id, who))
 			if G.path == "beast":
 				var cc := G.core_cost()
 				_btn(v, "妖 Refine your beast core    %s stones\n      Qi gathering ×1.48 (now ×%.2f). Each refinement costs ten times the last." % [G.fmt(cc), G.core_mult()], func():
@@ -1162,6 +1179,25 @@ func _smith_page(id: String, who: String, note := "") -> void:
 				G.stones -= cost; G.give_gear(slot, tier); G.save(); Sfx.play("coin", -4.0); Sfx.play("clank", -6.0)
 				_smith_page(id, who, "Good steel. Look after it."), G.stones >= cost and G.gear_req(slot, tier))
 			break
+	_btn(v, "Farewell", close_dialog)
+	_focus_first(v)
+
+## Alchemist Lu's five tasks: each opens a meridian, so one more timed pill can work at once.
+func _meridian_page(id: String, who: String, note := "") -> void:
+	var v: VBoxContainer; var q := G.pill_quest(); var now := "You can bear %d timed pill%s at once." % [G.buff_limit(), "" if G.buff_limit() == 1 else "s"]; var head := note + "\n\n" if note != "" else ""
+	if q.is_empty(): v = _page(who, head + "All six of your meridians stand open. No body holds more. " + now)
+	elif G.realm() < q.req: v = _page(who, "%s%s The next meridian would tear if I touched it now. Come back when you have broken through to %s." % [head, now, G.qname(q.req)])
+	elif not G.pq_on:
+		v = _page(who, "%s%s\n\nTask: %s" % [head, now, q.text])
+		_btn(v, "Accept: %s" % q.n, func(): G.pq_on = true; G.pq_n = 0; G.changed.emit(); G.save(); toast("New task: " + q.n, Color("a8f0a0")); _meridian_page(id, who))
+	else:
+		v = _page(who, "%s%s\n\nProgress: %d / %d." % [head, q.text, G.pq_count(), q.count])
+		_btn(v, "Hand over %d herbs (the youngest that will do)" % q.count if q.kind == "deliver" else "Let her open the meridian", func():
+			if not G.open_meridian(): return
+			Sfx.play("gong", -10.0, 1.4, 0.0); Fx.ring(Main.I.player.global_position, JADE, 4.0, 0.6)
+			banner("A meridian opens", "You can bear %d timed pills at once now." % G.buff_limit(), 3.0)
+			_meridian_page(id, who, "Breathe. There. It holds."), G.pq_ready())
+	_btn(v, "Back", func(): _npc_page(id, who))
 	_btn(v, "Farewell", close_dialog)
 	_focus_first(v)
 
@@ -1548,7 +1584,7 @@ func _paint_status(c: Control, S: Vector2, m: Main) -> void:
 	var p := m.player
 	var x := 70.0; var y := S.y - 200.0
 	var r: Dictionary = G.realm_data()
-	c.draw_style_box(frame_sb, Rect2(x - 20, y - 40, 620, 214))
+	c.draw_style_box(frame_sb, Rect2(x - 20, y - 40, 620, 216))
 	if G.char_name != "": _txt(c, sans_b, Vector2(x - 8, y - 50), G.char_name, 18, GOLD, HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
 	# realm seal
 	var sc := Vector2(x + 46, y + 50)
@@ -1581,16 +1617,30 @@ func _paint_status(c: Control, S: Vector2, m: Main) -> void:
 	var ek := clampf(ck + G.ess / maxf(1e-9, G.need()), 0.0, 1.0)
 	_bar(c, Rect2(bx, y + 62, bw, 6), _smooth("cult", ck, 4.0), Color(GOLD, 0.7 + 0.3 * sin(t * 6.0)) if G.full() else Color("d8c890"), Color(0, 0, 0, 0.5), _smooth("ess", ek, 4.0), Color(0.56, 0.94, 0.82, 0.55))
 	_bar(c, Rect2(bx, y + 74, bw, 5), _smooth("body", bk, 4.0), Color("ffd0a0").lerp(Color.WHITE, 0.3 + 0.3 * sin(t * 6.0)) if G.bfull() else Color("e08850"), Color(0, 0, 0, 0.5))
-	var txt := "Max qi %s / %s  ·  %s" % [G.fmt(G.qi_power()), G.fmt(G.qi_req(G.lvl)), odds_text(false)] if G.lvl < G.LAST else "Qi at its peak"
-	if G.ess > 0.5: txt += "  +%s essence" % G.fmt(G.ess)
-	_txt(c, sans, Vector2(bx, y + 102), txt, 14, odds_col(false, t), HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
-	var bt := "%s · Tempering %s / %s · %s" % [G.body_name(), G.fmt(G.body_power()), G.fmt(G.body_req(G.blvl)), odds_text(true)] if G.blvl < G.BLAST else G.body_name()
-	_txt(c, sans, Vector2(bx, y + 124), bt, 14, odds_col(true, t), HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
+	# what the bars say in numbers; big numbers and leaps leave out what matters least, so that nothing runs over the frame
+	var room := 600.0 - 112.0 - 18.0
+	var qs := PackedStringArray(["Qi at its peak"])
+	if G.lvl < G.LAST:
+		var have := "Max qi " + G.fmt(G.qi_power()); var odds := odds_text(false); var full := "%s / %s  ·  %s" % [have, G.fmt(G.qi_req(G.lvl)), odds]; var es := "  +%s essence" % G.fmt(G.ess)
+		qs = PackedStringArray([full, "%s  ·  %s" % [have, odds], "Max qi  ·  " + odds])
+		if G.ess > 0.5: qs = PackedStringArray([full + es, "%s  ·  %s%s" % [have, odds, es]]) + qs
+	_txt(c, sans, Vector2(bx, y + 100), fit(sans, qs, 14, room), 14, odds_col(false, t), HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
+	_txt(c, sans, Vector2(bx, y + 121), fit(sans, PackedStringArray([G.body_name()]), 14, room), 14, odds_col(true, t), HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
+	if G.blvl < G.BLAST:
+		var have := "Tempering " + G.fmt(G.body_power()); var odds := odds_text(true)
+		_txt(c, sans, Vector2(bx, y + 142), fit(sans, PackedStringArray(["%s / %s  ·  %s" % [have, G.fmt(G.body_req(G.blvl)), odds], "%s  ·  %s" % [have, odds], "Tempering  ·  " + odds]), 14, room), 14, odds_col(true, t), HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
 	if G.fatigue > 0.5:
 		var fc := Color("ff9070") if G.fatigue > 20.0 else DIM
-		_txt(c, sans, Vector2(bx, y + 146), "Fatigue %d%s" % [int(G.fatigue), "  ·  too tired to breach" if G.fatigue > 20.0 else ""], 15, fc, HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
-	if G.blood_t > 0.0:
-		_txt(c, sans, Vector2(bx + bw, y + 146), "Blood surge ×%.1f  %ds" % [G.blood_mult(), int(G.blood_t)], 15, Color("ff5a6a"), HORIZONTAL_ALIGNMENT_RIGHT, -1, 4)
+		_txt(c, sans, Vector2(bx, y + 163), "Fatigue %d%s" % [int(G.fatigue), "  ·  too tired to breach" if G.fatigue > 20.0 else ""], 15, fc, HORIZONTAL_ALIGNMENT_LEFT, -1, 4)
+
+## The first of these lines that is no wider than `room` as _txt draws it (or the last one, cut off with dots).
+func fit(f: Font, lines: PackedStringArray, size: int, room: float) -> String:
+	if f == serif and size < 26: f = pix
+	var px := _fs(f, size)
+	for l in lines: if f.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= room: return l
+	var s: String = lines[-1]
+	while s.length() > 1 and f.get_string_size(s + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room: s = s.left(-1)
+	return s.strip_edges() + "…"
 
 ## After the breakthrough bar: what gathering on is good for (not at a realm's ninth stage, where nothing can be leapt).
 static func _gate_note(body: bool) -> String:
@@ -1664,7 +1714,7 @@ func _paint_hotbar(c: Control, x: float, y: float) -> void:
 func _paint_techs(c: Control, S: Vector2, m: Main) -> void:
 	var p := m.player
 	var have := G.TECH_KEYS.filter(func(k): return G.techs.has(k))
-	if have.is_empty() and G.buffs.is_empty() and G.refine_t <= 0.0: return
+	if have.is_empty(): return
 	var size := 50.0; var gap := 36.0
 	var x := maxf(S.x * 0.5 - 300.0, 650.0); var y := S.y - 200.0
 	for k: String in have:
@@ -1684,15 +1734,38 @@ func _paint_techs(c: Control, S: Vector2, m: Main) -> void:
 		_key(c, r.position + Vector2(-6, -10), tc.key)
 		_txt(c, sans, Vector2(r.get_center().x, r.end.y + 15), {heavy = "Fist", burst = "Burst", refine = "Boil", pressure = "Pressure"}[k], 13, Color(1, 1, 1, 0.7) if ok else Color(1, 1, 1, 0.3), HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
 		x += size + gap
-	# active elixirs
-	x += 16
-	for b in G.buffs:
-		var col: Color = Color("e0a050") if b.k == "meal" else JADE
-		var g: String = "食" if b.k == "meal" else G.RECIPES[b.k].g
-		c.draw_circle(Vector2(x + 16, y + 30), 16, Color(0, 0, 0, 0.6))
-		_txt(c, brush, Vector2(x + 16, y + 40), g, 24, col, HORIZONTAL_ALIGNMENT_CENTER)
-		_txt(c, sans, Vector2(x + 16, y + 62), "%dm" % ceili(b.t / 60.0) if b.t > 60.0 else "%ds" % int(b.t), 13, DIM, HORIZONTAL_ALIGNMENT_CENTER, -1, 3)
-		x += 40
+
+## What works on you now, the pills first: {g, n, what, t (seconds left), col}.
+static func effects() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for b: Dictionary in G.buffs:
+		var meal: bool = b.k == "meal"; var r: Dictionary = {} if meal else G.RECIPES[b.k]; var pill := G.is_pill(b.k)
+		var kind: String = {mast = "mastery", stones = "stones", bt = "breakthrough", qi = "qi", body = "training", war = "strike, health", calm = "calm", speed = "speed", def = "toughness", hp = "health", maxqi = "max qi", str = "strike"}.get(b.stat, "")
+		out.append({g = "食" if meal else r.g, n = "Herb meal" if meal else str(r.n).trim_suffix(" Pill"), what = kind if b.stat == "calm" else "%s ×%.2f" % [kind, b.mult], t = b.t, pill = pill, col = Color("e0a050") if meal else (r.get("col", JADE) as Color).lightened(0.25) if pill else GOLD})
+	out.sort_custom(func(a, b): return a.pill and not b.pill)
+	if G.blood_fire() > 0: out.append({g = "血", n = "Blood stones", what = "×%.3f" % G.blood_mult(), t = G.blood_left(), pill = false, col = Color("ff5a6a")})
+	if G.refine_t > 0.0: out.append({g = "沸", n = "Blood-Boiling Art", what = "×%.1f" % G.refine_mult(), t = G.refine_t, pill = false, col = Color("ff6a5a")})
+	return out
+static func clock(s: float) -> String:
+	var n := maxi(0, ceili(s))
+	return "%d:%02d:%02d" % [n / 3600, n / 60 % 60, n % 60] if n >= 3600 else "%d:%02d" % [n / 60, n % 60]
+
+var _fx_end := 0.0   # how far down the list reaches (the messages start below it)
+func _paint_effects(c: Control, x: float, y: float) -> void:
+	_fx_end = 0.0
+	var list := effects()
+	if list.is_empty(): return
+	var pills := list.filter(func(e): return e.pill).size(); var px := _fs(sans, 17); var wide := 0.0
+	for e in list: e.w = sans.get_string_size("%s  %s" % [e.n, e.what], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x; wide = maxf(wide, e.w)
+	c.draw_rect(Rect2(x - 96.0 - wide - 46.0, y - 26.0, wide + 160.0, 36.0 + list.size() * 30.0), Color(0.03, 0.035, 0.04, 0.5))
+	_txt(c, sans, Vector2(x, y), "Pills %d / %d" % [pills, G.buff_limit()] if pills > 0 else "At work", 17, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, -1, 4)
+	for e in list:
+		y += 30.0
+		var soon: bool = e.t < 30.0 and fmod(t, 1.0) > 0.5
+		_txt(c, sans_b, Vector2(x, y), clock(e.t), 17, CINNABAR.lightened(0.35) if soon else PAPER, HORIZONTAL_ALIGNMENT_RIGHT, -1, 4)
+		_txt(c, sans, Vector2(x - 96.0, y), "%s  %s" % [e.n, e.what], 17, e.col, HORIZONTAL_ALIGNMENT_RIGHT, -1, 4)
+		_txt(c, brush, Vector2(x - 96.0 - e.w - 22.0, y + 3.0), e.g, 26, e.col, HORIZONTAL_ALIGNMENT_CENTER, -1, 4)
+	_fx_end = y
 
 func _paint_corner(c: Control, S: Vector2, m: Main) -> void:
 	var x := S.x - 70.0; var y := 60.0
@@ -1709,6 +1782,8 @@ func _paint_corner(c: Control, S: Vector2, m: Main) -> void:
 		var dayc := at.day_k > 0.5
 		_txt(c, sans, Vector2(x + 18, y + 80), "%s %s  ·  %s" % ["☀" if dayc else "☾", at.clock_text(), at.WEATHER[at.weather].n], 17, Color("f0e0b0") if dayc else Color("aab8e0"), HORIZONTAL_ALIGNMENT_RIGHT, -1, 4)
 	y += 118
+	var busy := G.mission != "" or not G.met_elder or (G.lvl >= G.BOSS_LVL and not G.won) or (G.realm() >= 1 and G.path == "")   # a quest stands here
+	if not touch: _paint_effects(c, x, y + (62.0 if busy else 0.0) + (62.0 if G.dark != "" else 0.0) + (62.0 if G.pq_on else 0.0))
 	if G.mission != "":
 		var ms: Dictionary = G.MISSIONS[G.mission]
 		_txt(c, serif, Vector2(x, y), ms.n, 21, PAPER, HORIZONTAL_ALIGNMENT_RIGHT, -1, 5)
@@ -1723,7 +1798,12 @@ func _paint_corner(c: Control, S: Vector2, m: Main) -> void:
 	elif G.realm() >= 1 and G.path == "":
 		_txt(c, serif, Vector2(x, y), "Choose your path", 21, PAPER, HORIZONTAL_ALIGNMENT_RIGHT, -1, 5)
 		_txt(c, sans, Vector2(x, y + 26), "Elder Wen, or the Veiled Man at the shrine", 17, DIM, HORIZONTAL_ALIGNMENT_RIGHT, -1, 4)
-	_paint_dark(c, x, y + 62)
+	if not busy: y -= 62.0
+	if G.dark != "": _paint_dark(c, x, y + 62); y += 62.0
+	if G.pq_on:   # Alchemist Lu's task
+		var q := G.pill_quest()
+		_txt(c, serif, Vector2(x, y + 62), q.n, 19, Color("a8f0a0"), HORIZONTAL_ALIGNMENT_RIGHT, -1, 5)
+		_txt(c, sans, Vector2(x, y + 86), "Return to Alchemist Lu" if G.pq_ready() else "%d / %d" % [G.pq_count(), q.count], 16, GOLD if G.pq_ready() else DIM, HORIZONTAL_ALIGNMENT_RIGHT, -1, 4)
 
 func _paint_dark(c: Control, x: float, y: float) -> void:
 	if G.dark == "": return
@@ -1832,6 +1912,7 @@ func _paint_toasts(c: Control, S: Vector2) -> void:
 			var a := minf(smoothstep(0.0, 0.3, x.t), 1.0 - smoothstep(4.2, 5.0, x.t)); var col: Color = x.col; col.a = a * x.a
 			for line in _wrap(x.text, 56): _txt(c, sans_b, Vector2(touch.inset.x + 8.0, y), line, 20, col); y += 30.0
 		return
+	if _fx_end > 0.0: y = maxf(y, _fx_end + 40.0)
 	for x in toasts:
 		var a := minf(smoothstep(0.0, 0.3, x.t), 1.0 - smoothstep(4.2, 5.0, x.t))
 		var col: Color = x.col; col.a = a * x.a

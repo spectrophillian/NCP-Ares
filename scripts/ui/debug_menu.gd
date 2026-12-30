@@ -128,11 +128,11 @@ func _items() -> void:
 	r = _row("Herbs", "%d kinds" % G.herbs.size())
 	for age in [0, 2, 4, 8]: _b(r, "All %s" % G.AGES[age], func(): for h in G.HERBS: G.herbs["%s:%d" % [h, age]] = int(G.herbs.get("%s:%d" % [h, age], 0)) + 4)
 	_b(r, "Clear", func(): G.herbs.clear())
-	r = _row("Elixirs", "%d kinds  ·  %d working" % [G.elixirs.size(), G.buffs.size()])
+	r = _row("Elixirs", "%d kinds  ·  %d working" % [G.elixirs.size(), G.pills_on()])
 	_b(r, "One of each (High)", func():
 		for k in G.RECIPES:
 			if k != "failed": G.add_pill(k, 2, 120))
-	_b(r, "Clear buffs", func(): G.buffs.clear())
+	_b(r, "Clear buffs", func(): G.buffs.clear(); G.blood_fires.clear())
 	r = _row("Harvest mastery", "%d" % G.harvest_lvl())
 	_b(r, "+500 xp", func(): G.harvest_xp += 500)
 	_head("Masteries and weapons")

@@ -64,6 +64,16 @@ static func collect() -> Array[Dictionary]:
 			if d.ready: d.where = "Return to Herb-mistress Yun, beside Alchemist Lu"
 		else: d.merge({group = "open", note = "Ask Herb-mistress Yun, beside Alchemist Lu, for it."})
 		add.call(d)
+	# Alchemist Lu's five tasks, one meridian after another
+	for i in mini(G.meridians + 1, G.PILL_QUESTS.size()):
+		var q: Dictionary = G.PILL_QUESTS[i]
+		var d := {id = "p_%d" % i, title = q.n, giver = "Alchemist Lu", text = q.text, where = q.where, reward = "%d timed pills at once" % (i + 2)}
+		if i < G.meridians: d.merge({group = "done", note = "Completed: the meridian stands open.", reward = "", where = ""}, true)
+		elif G.pq_on:
+			d.merge({group = "active", n = G.pq_count(), count = q.count, ready = G.pq_ready()})
+			if d.ready: d.where = "Return to Alchemist Lu, in the sect"
+		else: d.merge({group = "open", locked = G.realm() < q.req, note = "Needs %s." % G.qname(q.req) if G.realm() < q.req else "Ask Alchemist Lu in the sect for it."})
+		add.call(d)
 	# the Veiled Man's contracts
 	if G.path == "demonic":
 		for k: String in G.DARK:

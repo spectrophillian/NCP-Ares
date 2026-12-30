@@ -618,7 +618,7 @@ func _regen(H: float, Q: float, dt: float) -> void:
 
 ## Timers and drains that run whatever the cultivator is doing, and the note on what this place offers.
 func _step_cultivation(dt: float) -> void:
-	if G.blood_t > 0.0: G.blood_t = maxf(0.0, G.blood_t - dt)
+	G.tick_blood(dt)
 	var was_hp := max_hp()
 	G.tick_buffs(dt)
 	if max_hp() < was_hp: hp = minf(hp, max_hp())
