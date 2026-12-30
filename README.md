@@ -16,9 +16,10 @@ Everything is on the [releases page](https://github.com/spectrophillian/NCP-Ares
 | | File | How to start |
 |---|---|---|
 | **Windows** | `NineCloudPeak-windows.zip` | Unzip the whole folder and open `NineCloudPeak.exe`. If Windows warns you, choose *More info*, then *Run anyway*: the game isn't signed. |
+| **Mac** | `NineCloudPeak-mac.zip` | Unzip it and move the app to *Applications*. The game isn't signed by Apple, so macOS stops it the first time: open *System Settings → Privacy & Security* and choose *Open Anyway*. |
 | **Android** | the newest `APK-BUILD` release | Open the `.apk` on your phone and allow installing unknown apps. A newer build installs over the old one and keeps your saves. |
 
-**You need:** on a PC, a graphics card with Vulkan or DirectX 12 (most from the last 8 years). On Android, a 64-bit phone with Vulkan; the layout is made for the Galaxy S24 Ultra. There is no Mac download yet.
+**You need:** on a PC, a graphics card with Vulkan or DirectX 12 (most from the last 8 years). On a Mac, macOS 11 or newer with Metal. On Android, a 64-bit phone with Vulkan; the layout is made for the Galaxy S24 Ultra.
 
 What changed lately is in the [patch notes](PATCH_NOTES.md).
 

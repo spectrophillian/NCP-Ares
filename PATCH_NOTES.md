@@ -2,6 +2,23 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 30 December 2026: Six pills at once, and a Mac version
+
+**New**
+- There is a Mac version: `NineCloudPeak-mac.zip`, for Apple silicon and Intel Macs.
+- You can have more than one timed pill at work. You start with one, and Alchemist Lu has five tasks that each open one more meridian, up to six pills at once. The tasks open at Qi Condensation, Golden Core, Spirit Severing, Body Integration and Tribulation Crossing.
+- What works on you is listed under the weather and your quest: every pill, blessing and blood stone fire with its strength and the time it has left.
+
+**Changed**
+- Blood stones work differently. Every stone you burn at once adds ×0.001 to qi, training and breakthrough speed for ten minutes: 10 stones give ×1.01, 20 give ×1.02. Burning the same number again adds ten minutes. If you burn different numbers, the largest fire burns first and the others wait for their turn. Burn them from the cultivation record (Tab) or the inventory (I).
+- The body no longer decides how many pills you can take. Characters who already had room for more keep it.
+- A hall's blessing and a herb eaten raw no longer take up room for a pill.
+- The circles under you turn without pulsing, and the arrays in the ground glow steadily.
+
+**Fixed**
+- The waterfall at the Hanging Cloud Monastery comes out of a cave in the mountain, falls into a basin on the shelf halfway down and goes over its edge from there. It no longer starts in mid-air or sinks into the ground.
+- The text about your body realm no longer runs out of the box in the bottom left, at any realm.
+
 ## 29 December 2026, second update: Settlements, falls and guards
 
 **New**
