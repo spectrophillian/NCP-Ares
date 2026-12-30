@@ -103,7 +103,10 @@ for _ in range(3): # majority vote removes specks
     reg=new
 print(ID,{r:int((reg==r).sum()) for r in sorted(set(reg))})
 # ---- armature
-bpy.ops.import_scene.gltf(filepath='/home/spectro/Projects/nine-cloud-peak-perf/assets/chars/mh/hero_m.gltf')
+import os,subprocess,tempfile   # (the hero these joints were measured on, from the history of this repository: later heroes have other bones)
+_d=tempfile.mkdtemp();_r=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..')
+subprocess.run('git -C "%s" archive ec6d5d6 assets/chars/mh/hero_m.gltf assets/chars/mh/hero_m.bin assets/chars/mh/tex | tar -x -C "%s"'%(_r,_d),shell=True,check=True)
+bpy.ops.import_scene.gltf(filepath=_d+'/assets/chars/mh/hero_m.gltf')
 arm=[a for a in bpy.data.objects if a.type=='ARMATURE'][0]
 for q in list(bpy.data.objects):
     if q not in(o,arm): bpy.data.objects.remove(q,do_unlink=True)
