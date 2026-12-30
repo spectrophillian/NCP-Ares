@@ -43,7 +43,8 @@ var col := Color.WHITE
 var style := ""
 var shown := 0.0
 var on := false
-var _pulse_time := 0.0
+var _clock := 0.0
+const DIM := 0.85               # how solid the rings are beside the heart of the seal
 var _layers: Array[MeshInstance3D] = []
 var _defs: Array = []
 var _ang: Array[float] = []
@@ -176,19 +177,16 @@ func step(dt: float, active: bool, at: Vector3) -> void:
 	if on and at.distance_squared_to(_laid) > 0.09: _lay(at)
 	var e := 1.0 - pow(1.0 - shown, 3.0)
 	var n := _layers.size()
-	_pulse_time += dt
+	_clock += dt
 	for i in n:
 		_ang[i] += dt * float(_defs[i][2])
 		var l := _layers[i]
 		# rings open outward one after another
 		var k := clampf(e * (1.0 + i * 0.3) - i * 0.3, 0.0, 1.0)
 		l.rotation.y = _ang[i]
-		var wide := float(_defs[i][1]) * maxf(0.01, k * (1.0 + 0.015 * sin(_pulse_time * 1.7 + i))); l.scale = Vector3(wide, 1.0, wide)
-		# a slow wave of light runs outward through the rings
-		var wave := 0.5 + 0.5 * sin(_pulse_time * 2.2 - i * 0.9)
-		var pulse := 0.65 + 0.35 * wave
-		set_opacity(l, k * (1.0 if i == 0 else pulse))
-	if _crown and _crown.visible: _crown.step(e, _pulse_time, at)
+		var wide := float(_defs[i][1]) * maxf(0.01, k); l.scale = Vector3(wide, 1.0, wide)   # steady: it turns, it does not breathe
+		set_opacity(l, k * (1.0 if i == 0 else DIM))
+	if _crown and _crown.visible: _crown.step(e, _clock, at)
 	if _motes: _motes.global_position = at + Vector3(0, 0.1, 0)
 
 # ───────────── textures ─────────────

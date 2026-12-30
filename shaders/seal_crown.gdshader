@@ -76,10 +76,8 @@ void fragment() {
 		}
 	}
 
-	// a slow wave of light runs outward through the rings, on from the inner seal's
-	float pulse = 0.65 + 0.35 * (0.5 + 0.5 * sin(beat * 2.2 - (ring.x + 10.0) * 0.9));
 	float alpha = paint + haze + wash + line + star;
 	vec3 color = pigment * paint * 1.35 + pigment * haze + COLOR.rgb * wash + COLOR.rgb * line * 1.85 + star_color * star * 1.6;
 	ALBEDO = color / max(alpha, 0.001);
-	ALPHA = min(alpha * 1.2, 0.86) * shown * pulse;
+	ALPHA = min(alpha * 1.2, 0.86) * shown * 0.85;   // as steady as the inner seal (Taiji.DIM)
 }

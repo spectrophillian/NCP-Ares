@@ -91,8 +91,7 @@ void fragment() {
 	else if (r < 0.3) col = mix(ink_dark, ink_light, yy);
 	// rune ring glow
 	float runes = ring(r, 0.93, 0.03) * (0.6 + 0.4 * sin(ang * 24.0 + TIME * 1.5));
-	float pulse = 0.55 + 0.45 * sin(TIME * 2.0);
-	float g = (runes + tri * 0.6 + ring(r, 0.34, 0.012)) * (0.35 + active * 0.9) * pulse;
+	float g = (runes + tri * 0.6 + ring(r, 0.34, 0.012)) * (0.35 + active * 0.9) * 0.6;   // a steady glow
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 	EMISSION = glow_col * g * energy * 3.0;

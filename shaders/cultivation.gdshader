@@ -34,8 +34,7 @@ void fragment() {
 	float pixel = max(fwidth(r), 0.0001);
 	if (r > 1.0 || (!heart && r < 0.65)) { discard; }
 
-	// Fit the brushwork between rims, allowing for the neighbouring
-	// rings expanding and contracting out of phase.
+	// Fit the brushwork between rims, with a little room to the neighbouring rings.
 	float edge = double_rim ? 0.937 : 0.952;
 	float inset = mix(-0.032 * inner, 1.0 - edge, (r - inner) / (edge - inner));
 	vec2 uv = 0.5 + 0.5 * p * (1.0 + inset / max(0.001, r));
