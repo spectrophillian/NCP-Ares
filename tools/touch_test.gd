@@ -177,6 +177,7 @@ func _people() -> void:
 		await tap(btn("interact")); ok("speak to " + id, hud.screen == "dialog"); await wait(0.8 if id in ["elder", "alchemist", "gambler"] else 0.1)
 		if id in ["elder", "alchemist", "smith", "gambler"]: await shot("20_" + id)
 		await fits(id)
+		if id == "herbmaster": G.assistants = 3; hud._herbmaster_page(id, "Herb-mistress Yun"); await wait(0.2); await fits("herbmaster with a crew"); await row("Tell your assistants what to gather"); ok("assistants open", hud.screen == "crew"); await shot("21_crew"); await fits("assistants"); ok("assistants not squeezed", hud.ui.find_children("*", "PanelContainer", true, false).all(func(c): return c.scale.x > 0.99))
 		if id == "alchemist": await row("Use the cauldron"); await shot("21_cauldron"); await fits("cauldron")
 		hud.back(); await wait(0.1)
 	# a fight

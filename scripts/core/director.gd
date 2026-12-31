@@ -659,19 +659,22 @@ func _physics_process(dt: float) -> void:
 	G.time += dt
 
 
-var _asst := 0.0
+var _asst := [0.0, 1.0 / 3.0, 2.0 / 3.0]   # how far each assistant is with the next harvest; apart, so they don't all come at once
 var _beacon_t := 0.0
-## Harvesting assistants: gather from a random ready herb patch at the crew's pace.
+## Harvesting assistants: each gathers from a random ready patch of the herb they were given (or of any herb).
 func _step_assistants(dt: float) -> void:
-	if G.assistants <= 0: return
-	_asst += G.assistant_rate() * dt
-	if _asst < 1.0: return
-	_asst -= 1.0
-	var ready := []
-	for pk in world().pickups:
-		if is_instance_valid(pk) and pk.kind == "herb" and pk.available(): ready.append(pk)
-	if ready.is_empty(): return
-	ready.pick_random().harvest(true)
+	for i in mini(G.assistants, G.crew.size()):
+		var want: String = G.crew[i]
+		if want == "rest": continue
+		_asst[i] += dt / G.assistant_time()
+		if _asst[i] < 1.0: continue
+		var yours: Node = player().gather_node if player().state == "gather" else null   # not the patch you are at yourself
+		var ready := []
+		for pk in world().pickups:
+			if is_instance_valid(pk) and pk.kind == "herb" and (want == "" or pk.herb == want) and pk != yours and pk.available(): ready.append(pk)
+		if ready.is_empty(): _asst[i] = 1.0 - 1.0 / G.assistant_time(); continue   # all cut: look again in a second
+		_asst[i] -= 1.0
+		ready.pick_random().harvest(true)
 
 ## Bodies far away, or behind the camera, move their bones at 30 or 15 poses a second instead of 60.
 var _rate_t := 0.0

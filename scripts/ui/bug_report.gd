@@ -25,6 +25,7 @@ static func save(note: String, shot: Image, category: String) -> String:
 	var f := FileAccess.open(path.path_join("report.md"), FileAccess.WRITE); f.store_string(md); f.close()
 	var index := dir().path_join("INDEX.md")
 	var lines := FileAccess.get_file_as_string(index) if FileAccess.file_exists(index) else "# Bug reports\n\nStatus is `open` until fixed. One folder per report.\n\n"
+	if not lines.ends_with("\n"): lines += "\n"
 	var first := note.strip_edges().split("\n")[0].left(100) if note.strip_edges() != "" else "(no description)"
 	lines += "- [ ] `%s` [%s] %s\n" % [id, category, first]
 	f = FileAccess.open(index, FileAccess.WRITE); f.store_string(lines); f.close()

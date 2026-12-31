@@ -607,6 +607,12 @@ func toggle_quests() -> void:
 	_clear(); screen = "quests"
 	ui.add_child(QuestLog.new(self))
 
+const Crew := preload("res://scripts/ui/crew.gd")
+func open_crew() -> void:
+	if screen == "game": Main.I.dialog(true)
+	_clear(); screen = "crew"
+	ui.add_child(Crew.new(self))
+
 func toggle_map() -> void:
 	if screen == "map": close_dialog(); return
 	if screen != "game" or Main.I.mode != "play": return
@@ -633,11 +639,12 @@ func _show_sheet(tab: String) -> void:
 	var v := _center_panel(1300 if touch else 1080)
 	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 6); v.add_child(hb)
 	var act: Button
-	for tb in [["status", "Cultivation"], ["mast", "Masteries"], ["techs", "Techniques"], ["quests", "Quests (L)"], ["inv", "Inventory (I)"], ["guide", "Guide (H)"]]:
+	for tb in [["status", "Cultivation"], ["mast", "Masteries"], ["techs", "Techniques"], ["crew", "Assistants"], ["quests", "Quests (L)"], ["inv", "Inventory (I)"], ["guide", "Guide (H)"]]:
 		var b := _btn(hb, ("▸ " if tb[0] == tab else "  ") + tb[1], func():
 			if tb[0] == "inv": toggle_inv()
 			elif tb[0] == "guide": toggle_guide()
 			elif tb[0] == "quests": toggle_quests()
+			elif tb[0] == "crew": open_crew()
 			else: _show_sheet(tb[0]))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if tb[0] == tab: act = b
@@ -1201,15 +1208,15 @@ func _meridian_page(id: String, who: String, note := "") -> void:
 	_btn(v, "Farewell", close_dialog)
 	_focus_first(v)
 
-## Herb-mistress Yun: three tasks, each hires a harvesting assistant.
+## Herb-mistress Yun: three tasks, each hires a harvesting assistant; the crew takes its orders here too.
 func _herbmaster_page(id: String, who: String, note := "") -> void:
-	var crew := "You have %d of 3 assistants%s." % [G.assistants, ("; together they gather %d time%s every 10 s" % [G.assistants, "" if G.assistants == 1 else "s"]) if G.assistants > 0 else ""]
+	var crew := "You have %d of 3 assistants%s." % [G.assistants, (", and each gathers once every %d seconds" % roundi(G.assistant_time())) if G.assistants > 0 else ""]
 	var v: VBoxContainer
 	if G.assistants >= 3:
-		v = _page(who, (note + "\n\n" if note != "" else "") + "All three of my best pickers work for you now. They roam the patches and bring you what they cut. " + crew)
+		v = _page(who, (note + "\n\n" if note != "" else "") + "All three of my best pickers work for you now. They roam the patches and bring you what they cut. The better you know herbs, the faster they work. " + crew)
 	elif not G.hq_on:
 		var q: Dictionary = G.HERB_QUESTS[G.assistants]
-		v = _page(who, (note + "\n\n" if note != "" else "") + "My pickers can work your herb patches while you cultivate, if you prove you respect the craft. Each of them gathers once every ten seconds. " + crew + "\n\nTask: " + q.text)
+		v = _page(who, (note + "\n\n" if note != "" else "") + "My pickers can work your herb patches while you cultivate, if you prove you respect the craft. The better you know herbs yourself, the faster they work. " + crew + "\n\nTask: " + q.text)
 		_btn(v, "Accept: %s" % q.n, func(): G.hq_on = true; G.hq_n = 0; G.changed.emit(); toast("New task: " + q.n, Color("a8f0a0")); _herbmaster_page(id, who))
 	else:
 		var q: Dictionary = G.HERB_QUESTS[G.assistants]
@@ -1229,13 +1236,14 @@ func _herbmaster_page(id: String, who: String, note := "") -> void:
 			_btn(v, "Claim your assistant", func(): _hire(id, who))
 		else:
 			v = _page(who, "%s\n\nProgress: %d / %d. %s" % [q.text, G.hq_n, q.count, crew])
+	if G.assistants > 0: _btn(v, "Tell your assistants what to gather", open_crew)
 	_btn(v, "Farewell", close_dialog)
 	_focus_first(v)
 
 func _hire(id: String, who: String) -> void:
 	G.assistants += 1; G.hq_on = false; G.hq_n = 0; G.changed.emit(); G.save()
 	Sfx.play("coin", -4.0); Sfx.play("gong", -14.0, 1.6, 0.0)
-	banner("Harvesting assistant hired", "%d of 3: they gather from the herb patches on their own." % G.assistants, 3.0)
+	banner("Harvesting assistant hired", "%d of 3: tell them what to gather in the record (Tab, Assistants)." % G.assistants, 3.0)
 	_herbmaster_page(id, who, "A picker joins your service.")
 
 func _page_simple(who: String, text: String) -> void:

@@ -2,6 +2,16 @@
 
 Newest first. The latest entry is also shown on the release page.
 
+## 31 December 2026: Orders for your assistants
+
+**New**
+- A menu for your harvesting assistants: open the cultivation record (Tab) and choose Assistants, or talk to Herb-mistress Yun. Tell each of them which herb to gather, to take whatever is ready, or to rest. The menu shows how many patches every herb has and how many herbs you own.
+- What your assistants gather teaches you too: a quarter of the Herb Gathering mastery you would get for the same harvest by hand.
+
+**Changed**
+- Herbs come in more slowly at first. An assistant gathers once every 30 seconds (it was 10) and gets faster as your Herb Gathering mastery grows, up to once every 5 seconds at mastery 100.
+- Assistants leave the patch you are gathering from to you.
+
 ## 30 December 2026: Six pills at once, and a Mac version
 
 **New**

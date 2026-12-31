@@ -669,9 +669,14 @@ const HERB_QUESTS := [
 	{n = "Proof of age", text = "Bring me six herbs of a hundred years or older. Only old roots teach patience.", count = 6, kind = "deliver"},
 	{n = "Clear the fields", text = "Maddened fox spirits trample the herb beds. Drive off fifteen of them.", count = 15, kind = "fox"},
 ]
-## Harvests a second: each assistant gathers once every 10 s, so the full crew of three makes 3 every 10 s.
-func assistant_rate() -> float:
-	return maxi(0, assistants) / 10.0
+var crew := ["", "", ""]   # what each assistant gathers: a herb's id, "" for whatever is ready, "rest" for nothing
+const ASSIST_SLOW := 30.0  # seconds an assistant takes for one harvest while you are a novice at it
+const ASSIST_FAST := 5.0   # and at best, from Herb Gathering mastery ASSIST_LVL on
+const ASSIST_LVL := 100
+const ASSIST_XP := 0.25    # the share of a harvest's mastery you get when an assistant makes it
+## Seconds each assistant takes for one harvest: they learn from you.
+func assistant_time() -> float:
+	return lerpf(ASSIST_SLOW, ASSIST_FAST, minf(1.0, float(mast_lvl("gather")) / ASSIST_LVL))
 var perm_n := {hp = 0, qi = 0, str = 0}         # how many of each were taken (kept: see pink())
 
 ## Cultivators who swallowed more than ten of the old permanent health or qi pills glow bright pink, for ever.
@@ -802,7 +807,7 @@ const MASTERIES := {
 	qi = {n = "Qi Gathering", g = "气", per = 0.01, d = "qi gathered in meditation", how = "Meditate (C) and break through."},
 	body = {n = "Body Training", g = "练", per = 0.01, d = "body points from training", how = "Train your body (T)."},
 	alchemy = {n = "Alchemy", g = "丹", per = 0.03, d = "pill strength, duration and success", how = "Concoct pills at the cauldron."},
-	gather = {n = "Herb Gathering", g = "采", per = 0.03, d = "herb gathering speed, older herbs and double finds", how = "Gather herbs by hand (F at a glowing patch)."},
+	gather = {n = "Herb Gathering", g = "采", per = 0.03, d = "herb gathering speed, older herbs and double finds", how = "Gather herbs (F). Assistants earn you a quarter."},
 	swim = {n = "Swimming", g = "泳", per = 0.01, d = "swimming speed", how = "Swim (faster while sprinting)."},
 }
 const MAST_RANKS := [[0, "Novice"], [10, "Adept"], [25, "Expert"], [50, "Master"], [75, "Grandmaster"], [100, "Perfected"], [150, "Sage"], [200, "Saint"], [250, "Immortal"], [300, "Transcendent"]]
@@ -1227,7 +1232,7 @@ func to_dict() -> Dictionary:
 		kills = kills, time = time, won = won, sat = sat, stones = stones, merit = merit,
 		manuals = manuals, mission = mission, mission_n = mission_n, missions_done = missions_done, female = female, met_elder = met_elder,
 		gear = gear, herbs = herbs, elixirs = elixirs, buffs = buffs, techs = techs, harvest_xp = harvest_xp, alch_xp = alch_xp, chest_t = chest_t, seen = seen,
-		weapon = weapon, weapons = weapons, sheathed = sheathed, mast = mast, perm = perm, perm_n = perm_n, pace = pace, sense_on = sense_on, ways = ways, assistants = assistants, hq_on = hq_on, hq_n = hq_n, meridians = meridians, pq_on = pq_on, pq_n = pq_n, hotbar = hotbar}
+		weapon = weapon, weapons = weapons, sheathed = sheathed, mast = mast, perm = perm, perm_n = perm_n, pace = pace, sense_on = sense_on, ways = ways, assistants = assistants, crew = crew, hq_on = hq_on, hq_n = hq_n, meridians = meridians, pq_on = pq_on, pq_n = pq_n, hotbar = hotbar}
 
 func save() -> void:
 	if slot == "": return
@@ -1266,6 +1271,8 @@ func load_game() -> bool:
 			for kk in d[k]: if perm_n.has(kk): perm_n[kk] = int(d[k][kk])
 		elif k in ["assistants", "hq_n", "meridians", "pq_n"]:
 			set(k, int(d[k]))
+		elif k == "crew":
+			for i in mini(crew.size(), (d[k] as Array).size()): if HERBS.has(str(d[k][i])) or str(d[k][i]) == "rest": crew[i] = str(d[k][i])
 		elif k == "blood_fires":
 			for kk: String in d[k]: blood_fires[kk] = float(d[k][kk])
 		elif k == "buffs":
@@ -1330,7 +1337,7 @@ func reset() -> void:
 	weapon = "jian"; weapons = {jian = true}; sheathed = false
 	mast = {sword = 0.0, blade = 0.0, fist = 0.0, qi = 0.0, body = 0.0, alchemy = 0.0, gather = 0.0, swim = 0.0}
 	perm = {hp = 1.0, qi = 1.0, str = 1.0}; perm_n = {hp = 0, qi = 0, str = 0}
-	assistants = 0; hq_on = false; hq_n = 0; meridians = 0; pq_on = false; pq_n = 0; pace = 1.0; sense_on = true; ways = {}
+	assistants = 0; crew = ["", "", ""]; hq_on = false; hq_n = 0; meridians = 0; pq_on = false; pq_n = 0; pace = 1.0; sense_on = true; ways = {}
 	changed.emit()
 
 func wipe() -> void:

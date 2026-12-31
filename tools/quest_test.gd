@@ -57,13 +57,13 @@ func _ready() -> void:
 		check("the old file is kept", JSON.parse_string(FileAccess.get_file_as_string(G.PATH + ".before300")).lvl == 1012 * 9 - 1); DirAccess.remove_absolute(ProjectSettings.globalize_path(G.PATH + ".before300"))
 	keep.lvl = 100; keep.cult = 0.3 * G.qi_need(100); _put(keep); check("a new save is left alone", G.lvl == 100 and absf(G.cult / G.need() - 0.3) < 0.001 and not FileAccess.file_exists(G.PATH + ".before300"))
 	G.lvl = 20; G.won = false
-	# the crew: 3 harvests every 10 s (a harvest may bring two herbs, so count patches)
-	G.hq_on = false; G.assistants = 3
+	# the crew at its best: 3 harvests every 5 s (a harvest may bring two herbs, so count patches); more in crew_test
+	G.hq_on = false; G.assistants = 3; G.mast.gather = G.mast_xp(100)
 	var pk: Array = m.world.pickups.filter(func(p): return is_instance_valid(p) and p.kind == "herb"); var t0 := G.time
 	print("herb patches ", pk.size())
 	while G.time < t0 + 20.5: await get_tree().process_frame   # by the game's clock: it runs behind the wall's when frames are slow
 	var got := pk.filter(func(p): return p.ready_t >= t0 + 60.0).size()
-	check("harvests in 20 s (want 6)", got in [6, 7], got)
+	check("harvests in 20 s (want 12)", got in [11, 12, 13], got)
 	var tt: Array = m.hud.toasts; check("see-through popups", tt.any(func(x): return x.a < 1.0 and x.text.begins_with("Assistant")))
 	m.hud.toast("An ordinary message, for comparison"); await wait(0.5); await shot("toast")
 	for i in 3: m.hud.toast("Important %d" % i)

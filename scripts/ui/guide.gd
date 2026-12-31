@@ -102,7 +102,9 @@ const PAGES := [
 		"Waystones stand at the sect, the valley crossroads, every settlement, along each path's land and on every cultivation isle. Touch one to attune, then travel between attuned stones (not mid-fight)."]],
 	["assist", "Harvesting assistants", [
 		"Herb-mistress Yun stands beside Alchemist Lu. Finish her tasks to hire up to three assistants.",
-		"Assistants gather from ready herb patches on their own, wherever you are. Each of them gathers once every ten seconds."]],
+		"Assistants gather from ready herb patches on their own, wherever you are. Tell each of them which herb to bring, to take whatever is ready, or to rest: in the record (Tab, Assistants) or with Herb-mistress Yun.",
+		"At first each of them gathers once every 30 seconds. They get faster as your Herb Gathering mastery grows, up to once every 5 seconds at mastery 100. A patch grows back a minute after it is cut, so a rare herb keeps fewer hands busy.",
+		"Every harvest of theirs teaches you a quarter of what the same harvest by your own hand would."]],
 	["sword", "Sword flight", [
 		"From Foundation, press jump three times to step onto your flying sword.",
 		"Hold Space to rise and Ctrl to sink; it holds its height when you let go. Double-tap W for full speed.",

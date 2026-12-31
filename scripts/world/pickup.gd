@@ -148,11 +148,11 @@ func harvest(by_assistant := false) -> void:
 	G.add_herb(herb, age, n)
 	ready_t = G.time + 60.0
 	Fx.burst(global_position + Vector3(0, 0.5, 0), glow.light_color, 14, 2.0, 0.08, 0.6, -1.0)
+	G.add_mast("gather", 10.0 * (age + 1) * (G.ASSIST_XP if by_assistant else 1.0))
 	if by_assistant:
 		Main.I.hud.toast("Assistant gathered %s%s %s" % ["2× " if n > 1 else "", G.AGES[age], title], G.AFF[G.HERBS[herb].aff].col.lerp(Color.WHITE, 0.3), true)
 	else:
 		G.harvest_xp += 1
-		G.add_mast("gather", 10.0 * (age + 1))
 		Sfx.play("orb0", -6.0, 1.2)
 		Main.I.hud.toast("%s%s %s" % ["2× " if n > 1 else "", G.AGES[age], title], G.AFF[G.HERBS[herb].aff].col)
 		if G.hq_on and G.assistants < 3 and G.HERB_QUESTS[G.assistants].kind == "gather": G.hq_progress()

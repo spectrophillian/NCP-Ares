@@ -107,7 +107,7 @@ Open from Qi Condensation, the second realm. Each has its own hall and clothes, 
 ### Herbs, pills and gear
 - **Pills:** each has a recipe of four herbs. Older herbs make a better grade; rarer herbs and alchemy mastery make the pill stronger.
 - **Gear:** sword, robe, pendant, ring and weights, in six tiers. Better finds are equipped by themselves.
-- **Helpers:** Herb-mistress Yun's tasks earn you assistants who gather herbs for you.
+- **Helpers:** Herb-mistress Yun's tasks earn you up to three assistants. Tell each of them which herb to gather; they get faster as your own gathering mastery grows, and their work teaches you a little too.
 
 ### The world
 - **The valley:** the sect, the tea house, the Sunken Shrine, the Frost Pass and the summit.

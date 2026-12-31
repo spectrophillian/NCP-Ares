@@ -441,7 +441,7 @@ func _process(dt: float) -> void:
 			_scroll_y = clampf(_scroll_y + _fling_v * dt, 0.0, _fling.get_v_scroll_bar().max_value); _fling.scroll_vertical = int(_scroll_y)
 			_fling_v *= exp(-4.0 * dt)
 	# the close button, for every page that Esc closes on a PC
-	close_btn.visible = Main.I != null and not Main.I.mode in ["loading", "play"] and (hud.screen in ["inv", "map", "quests", "guide", "sheet", "dialog", "debug", "pause", "bug"])
+	close_btn.visible = Main.I != null and not Main.I.mode in ["loading", "play"] and (hud.screen in ["inv", "map", "quests", "crew", "guide", "sheet", "dialog", "debug", "pause", "bug"])
 	if close_btn.visible:
 		close_btn.size = Vector2(72, 72); close_btn.position = Vector2(hud.logical.x - inset.y - 66, 10)
 	_keyboard()
@@ -476,7 +476,7 @@ static var _rx: RegEx
 const SWAPS := [
 	["Press F near people to speak.", "Walk up to people and tap Speak."],
 	["Press H for the guidebook.", "The guidebook is under More."],
-	["(Tab, Masteries)", "(tap your status panel, Masteries)"],
+	["(Tab, Masteries)", "(tap your status panel, Masteries)"], ["(Tab, Assistants)", "(tap your status panel, Assistants)"],
 	["from the Cultivation sheet (Tab)", "from your cultivation record"],
 	["  (sheathed, Y to draw)", "  (sheathed)"], ["  (Y to sheathe and fight bare-handed)", ""],
 	["Train (T) to raise", "Train to raise"], ["Hotkey  (press 1-5 in play to take it)", "Quick slot  (a button in play)"],

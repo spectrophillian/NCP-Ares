@@ -754,7 +754,7 @@ func _ready() -> void:
 	var herbs0 := 0
 	for k in G.herbs: herbs0 += int(G.herbs[k])
 	G.assistants = 3
-	print("3 assistants: %.1f s per herb" % (1.0 / G.assistant_rate()))
+	print("3 assistants: %.1f s per harvest each" % G.assistant_time())
 	await wait(25.0)
 	var herbs1 := 0
 	for k in G.herbs: herbs1 += int(G.herbs[k])
